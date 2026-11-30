@@ -184,6 +184,22 @@ test('officials: gold badge, message requests instead of friend requests; hometo
   await efua.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(kofi.getByText('Yes my son, ask.')).toBeVisible();
 
+  // Hold (right-click) a chat for its menu: delete it; a new message brings it back.
+  await kofi.goto('/chat');
+  const row = kofi.getByRole('link', { name: /Efua/ }).first();
+  await row.click({ button: 'right' });
+  await kofi.getByRole('button', { name: 'Delete chat' }).click();
+  await kofi.getByRole('button', { name: 'Delete chat' }).click(); // confirm
+  await expect(kofi.getByText('Chat deleted.')).toBeVisible();
+  await expect(kofi.getByRole('link', { name: /Efua/ })).toHaveCount(0);
+  await efua.waitForTimeout(1100);
+  await efua.getByLabel('Message', { exact: true }).fill('One more thing');
+  await efua.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(kofi.getByRole('link', { name: /Efua/ }).first()).toBeVisible();
+  await kofi.getByRole('link', { name: /Efua/ }).first().click();
+  await expect(kofi.getByText('One more thing')).toBeVisible();
+  await expect(kofi.getByText('Yes my son, ask.')).toHaveCount(0); // older messages stay deleted for Kofi
+
   // The hometown can't be changed in Settings.
   await kofi.goto('/settings/profile');
   await expect(kofi.getByText("Your hometown can't be changed")).toBeVisible();

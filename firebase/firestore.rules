@@ -889,8 +889,12 @@ service cloud.firestore {
     // Per-user read markers for unread badges.
     match /users/{uid}/chatState/{chatId} {
       allow read, delete: if signedIn() && uid == me();
+      // lastReadAt: unread counts. clearedAt: "Delete chat" — the chat and older messages are hidden for this member.
       allow create, update: if signedIn() && uid == me()
-        && exactKeys(['lastReadAt']) && d().lastReadAt == request.time;
+        && d().keys().hasOnly(['lastReadAt', 'clearedAt'])
+        && d().lastReadAt == request.time
+        && (!('clearedAt' in d()) || d().clearedAt == request.time
+            || (resource != null && d().clearedAt == resource.data.get('clearedAt', null)));
     }
 
     // ---------- stories (disappear after 24 hours) ----------

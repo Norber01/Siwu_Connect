@@ -9,7 +9,7 @@ import { useMe } from '../auth/AuthProvider';
 import { api } from '../lib/api';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
-import { MESSAGE_REACTIONS, answerMessageRequest, deleteMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
+import { MESSAGE_REACTIONS, answerMessageRequest, clearChat, deleteMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
 import { activeLabel, isOnline } from '../lib/activity';
 import { useFriendships } from '../lib/friends';
 import { VoicePlayer, VoiceRecorder, canRecordVoice } from '../components/voice';
@@ -84,6 +84,7 @@ export function useChats() {
   const [rooms, setRooms] = useState<Chat[] | null>(null);
   const [dms, setDms] = useState<Chat[] | null>(null);
   const [reads, setReads] = useState<Record<string, Date | null>>({});
+  const [cleared, setCleared] = useState<Record<string, Date | null>>({});
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     // Only the rooms the member belongs to: All Akpafu and their hometown (Super Admins: every town).
@@ -107,7 +108,10 @@ export function useChats() {
       setError,
     );
     const u3 = onSnapshot(collection(db, 'users', user.uid, 'chatState'), (s) =>
-      setReads(Object.fromEntries(s.docs.map((d) => [d.id, toDate(d.data().lastReadAt)]))),
+      {
+        setReads(Object.fromEntries(s.docs.map((d) => [d.id, toDate(d.data().lastReadAt)])));
+        setCleared(Object.fromEntries(s.docs.map((d) => [d.id, toDate(d.data().clearedAt)])));
+      },
     );
     return () => {
       u1();
@@ -117,7 +121,12 @@ export function useChats() {
   }, [user.uid, roomIds]);
   const isUnread = (c: Chat) =>
     !!c.lastMessage && c.lastMessage.senderId !== user.uid && (!reads[c.id] || (c.updatedAt?.getTime() ?? 0) > reads[c.id]!.getTime());
-  return { rooms, dms, error, isUnread, reads };
+  // Chats I deleted stay hidden until someone writes again.
+  const visibleDms = dms?.filter((c) => {
+    const at = cleared[c.id];
+    return !at || (c.lastMessage?.at ?? c.updatedAt ?? new Date()).getTime() > at.getTime();
+  }) ?? null;
+  return { rooms, dms: visibleDms, error, isUnread, reads, cleared };
 }
 
 /** "4:32 PM" today, "Yesterday", weekday this week, else "24 Nov". */
@@ -170,8 +179,37 @@ function RowShell({
   chatId: string;
   since: Date | null | undefined;
 }) {
+  // Hold a chat (or right-click) for its menu, like WhatsApp: mark as read, delete chat.
+  const [menu, setMenu] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const held = useRef(false);
   return (
-    <Link to={to} className="flex items-center gap-3 px-4 pt-3 hover:bg-sand-100">
+    <>
+    <Link
+      to={to}
+      onPointerDown={() => {
+        held.current = false;
+        timer.current = window.setTimeout(() => {
+          held.current = true;
+          navigator.vibrate?.(10);
+          setMenu(true);
+        }, 500);
+      }}
+      onPointerUp={() => clearTimeout(timer.current)}
+      onPointerLeave={() => clearTimeout(timer.current)}
+      onPointerCancel={() => clearTimeout(timer.current)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu(true);
+      }}
+      onClick={(e) => {
+        if (held.current) {
+          e.preventDefault();
+          held.current = false;
+        }
+      }}
+      className="flex select-none items-center gap-3 px-4 pt-3 [-webkit-touch-callout:none] hover:bg-sand-100"
+    >
       {avatar}
       <span className="min-w-0 flex-1 border-b border-sand-200 pb-3">
         <span className="flex items-baseline justify-between gap-2">
@@ -184,6 +222,55 @@ function RowShell({
         </span>
       </span>
     </Link>
+    {menu && <ChatRowMenu chatId={chatId} title={title} onClose={() => setMenu(false)} />}
+    </>
+  );
+}
+
+function ChatRowMenu({ chatId, title, onClose }: { chatId: string; title: React.ReactNode; onClose: () => void }) {
+  const { user } = useMe();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const room = chatId.startsWith('room_');
+  const run = async (fn: () => Promise<void>, done: string) => {
+    try {
+      await fn();
+      toast(done);
+      onClose();
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    }
+  };
+  return (
+    <Modal open onClose={onClose} title={typeof title === 'string' ? title : 'Chat'}>
+      {confirm ? (
+        <>
+          <p className="text-sm text-gray-700">
+            Delete this chat? It and its messages so far disappear from your Chats. The other person keeps their copy. If they write
+            again, the chat comes back with the new messages.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={() => void run(() => clearChat(db, user.uid, chatId), 'Chat deleted.')}>
+              Delete chat
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="-mx-2 flex flex-col">
+          <button type="button" onClick={() => void run(() => markChatRead(db, user.uid, chatId), 'Marked as read.')} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left font-semibold text-gray-900 hover:bg-sand-100">
+            <Icon name="check" className="h-5 w-5" /> Mark as read
+          </button>
+          {!room && (
+            <button type="button" onClick={() => setConfirm(true)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left font-semibold text-red-700 hover:bg-red-50">
+              <Icon name="trash" className="h-5 w-5" /> Delete chat
+            </button>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -699,6 +786,18 @@ export function ChatRoomPage() {
   const lastTyping = useRef(0);
   const isRoom = chatId.startsWith('room_');
 
+  // "Delete chat": messages from before it stay hidden for me.
+  const [clearedAt, setClearedAt] = useState<number>(0);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'users', user.uid, 'chatState', chatId),
+        (d) => setClearedAt(toDate(d.data()?.clearedAt)?.getTime() ?? 0),
+        () => setClearedAt(0),
+      ),
+    [chatId, user.uid],
+  );
+
   // Typing and "seen" of the other members (private and group chats).
   useEffect(() => {
     if (isRoom) return;
@@ -835,7 +934,7 @@ export function ChatRoomPage() {
   const messageList = useMemo(() => {
     if (!chat || !messages) return null;
     return messages
-      .filter((m) => !blocked.has(m.senderId))
+      .filter((m) => !blocked.has(m.senderId) && !(clearedAt && m.createdAt && m.createdAt.getTime() <= clearedAt))
       .map((m, i, arr) => (
         <Bubble
           key={m.id}
@@ -882,7 +981,7 @@ export function ChatRoomPage() {
         />
       ));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, chat, blocked, user.uid, chatId, canSend, lastMineId, isRoom, othersReadAt, role]);
+  }, [messages, chat, blocked, user.uid, chatId, canSend, lastMineId, isRoom, othersReadAt, role, clearedAt]);
 
   if (chat === undefined || messages === null) return <PageSpinner />;
   if (chat === null) return <EmptyState title="Chat not found" icon="message" />;

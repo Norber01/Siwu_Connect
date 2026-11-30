@@ -11,6 +11,14 @@ import { initTheme } from './components/theme';
 
 initTheme();
 
+// Like an app, not a web page: holding a link doesn't open the browser's "Copy link / Download link" menu.
+// (Photos and videos keep theirs, so people can still save them; text boxes keep copy and paste.)
+document.addEventListener('contextmenu', (e) => {
+  const t = e.target as HTMLElement | null;
+  if (!t || t.closest('input, textarea, img, video, [contenteditable="true"]')) return;
+  if (t.closest('a, button, [role="button"]')) e.preventDefault();
+});
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

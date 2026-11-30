@@ -821,6 +821,14 @@ describe('chat', () => {
     await assertFails(getDocs(collection(db('bob'), 'users', 'alice', 'stickers')));
   });
 
+  it('delete chat: my own record only', async () => {
+    await assertSucceeds(ops.markChatRead(db('alice'), 'alice', 'room_odomi'));
+    await assertSucceeds(ops.clearChat(db('alice'), 'alice', 'room_odomi'));
+    await assertSucceeds(ops.markChatRead(db('alice'), 'alice', 'room_odomi')); // keeps the cleared time
+    await assertFails(ops.clearChat(db('bob'), 'alice', 'room_odomi'));
+    await assertFails(setDoc(doc(db('alice'), 'users', 'alice', 'chatState', 'room_odomi'), { lastReadAt: serverTimestamp(), clearedAt: Timestamp.fromMillis(1) }, { merge: true }));
+  });
+
   const befriend = async (a: string, b: string) => {
     await ops.sendFriendRequest(db(a), a, b);
     await ops.acceptFriendRequest(db(b), b, a);

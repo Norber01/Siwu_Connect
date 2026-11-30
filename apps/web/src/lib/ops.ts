@@ -758,9 +758,14 @@ export async function deleteMessage(db: Firestore, chatId: string, messageId: st
 }
 
 export async function markChatRead(db: Firestore, uid: string, chatId: string): Promise<void> {
-  await setDoc(doc(db, 'users', uid, 'chatState', chatId), { lastReadAt: serverTimestamp() });
+  await setDoc(doc(db, 'users', uid, 'chatState', chatId), { lastReadAt: serverTimestamp() }, { merge: true });
   // Private and group chats also tell the other members you have seen the messages.
   if (!chatId.startsWith('room_')) await setDoc(doc(db, 'chats', chatId, 'presence', uid), { readAt: serverTimestamp() }, { merge: true });
+}
+
+/** "Delete chat" (like WhatsApp): hides the chat and its messages so far for me only; new messages bring it back. */
+export async function clearChat(db: Firestore, uid: string, chatId: string): Promise<void> {
+  await setDoc(doc(db, 'users', uid, 'chatState', chatId), { lastReadAt: serverTimestamp(), clearedAt: serverTimestamp() }, { merge: true });
 }
 
 export const MESSAGE_REACTIONS = ['❤️', '😂', '👍', '🔥', '😮', '😢', '🙏🏾'] as const;

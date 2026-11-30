@@ -93,3 +93,8 @@ label,
 [role='button'] {
   touch-action: manipulation;
 }
+
+/* iPhone: no "open link / copy link" pop-up when holding a link. */
+a {
+  -webkit-touch-callout: none;
+}
