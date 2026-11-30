@@ -77,9 +77,10 @@ test('Phase 1 journeys', async ({ page }, info) => {
   const carol = { email: `carol-${run}@example.com`, name: 'Siwu Admin', username: `boss_${run}`.slice(0, 20), town: 'Akpafu Adokor' };
   const postText = `Clean-up day at the Odomi market on Saturday ${run}`;
 
-  // Journey 1–2: register, choose town, see own town feed (empty state).
+  // Journey 1–2: register, choose town; the home page opens on the All Akpafu feed (empty state).
   await register(page, { ...alice, photo: true });
-  await expect(page.getByText('No posts in Akpafu Odomi yet')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'All Akpafu' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('No posts yet')).toBeVisible();
   await page.screenshot({ path: `test-results/${info.project.name}-1-home-empty.png` });
 
   // Journey 4: publish a text post.
@@ -118,6 +119,7 @@ test('Phase 1 journeys', async ({ page }, info) => {
 
   // Bob from Todzi: town feed must NOT show the Odomi post; Akpafu-wide feed must.
   await register(page, bob);
+  await page.getByRole('tab', { name: 'Akpafu Todzi' }).click();
   await expect(page.getByText('No posts in Akpafu Todzi yet')).toBeVisible();
   await expect(page.getByText(postText)).toHaveCount(0);
   await page.getByRole('tab', { name: 'All Akpafu' }).click();

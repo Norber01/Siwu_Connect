@@ -241,6 +241,23 @@ describe('roles', () => {
   });
 });
 
+describe('officials and hometowns', () => {
+  it('only a Super Admin makes officials or changes a hometown; officials take no friend requests', async () => {
+    expect((await call('POST', '/admin/users/alice/official', 'mod', { title: 'Chief of Akpafu Odomi' })).status).toBe(403);
+    expect((await call('POST', '/admin/users/alice/official', 'boss', { title: 'Chief of Akpafu Odomi' })).status).toBe(200);
+    expect((await fs().get<{ official: boolean; officialTitle: string }>('users/alice'))!.data).toMatchObject({ official: true, officialTitle: 'Chief of Akpafu Odomi' });
+    const r = await call('POST', '/friends/alice', 'bob', {});
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { error: string }).error).toMatch(/Officials don’t take friend requests/);
+    expect((await call('POST', '/admin/users/alice/unofficial', 'boss', {})).status).toBe(200);
+    expect((await fs().get<{ official: boolean }>('users/alice'))!.data.official).toBe(false);
+    expect((await call('POST', '/admin/users/bob/hometown', 'mod', { townId: 'sokpo' })).status).toBe(403);
+    expect((await call('POST', '/admin/users/bob/hometown', 'boss', { townId: 'sokpo' })).status).toBe(200);
+    expect((await fs().get<{ hometownId: string }>('users/bob'))!.data.hometownId).toBe('sokpo');
+    expect(await auditActions()).toEqual(expect.arrayContaining(['user.official', 'user.unofficial', 'user.hometown']));
+  });
+});
+
 describe('avatars', () => {
   const webp = () => {
     const b = new Uint8Array(64);

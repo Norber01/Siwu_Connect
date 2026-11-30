@@ -31,7 +31,7 @@ export function PeopleSuggest({ text, onPick, max = 5 }: { text: string; onPick?
             <Avatar url={p.photoUrl} name={p.displayName} size={36} />
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold text-gray-900">
-                {p.displayName} {p.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+                {p.displayName} {(p.verified || p.official) && <VerifiedBadge gold={!!p.official} className="h-3.5 w-3.5" />}
               </span>
               <span className="block truncate text-xs text-gray-600">
                 @{p.username} · {townShortName(p.hometownId)}

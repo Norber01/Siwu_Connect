@@ -122,7 +122,7 @@ function MemberRow({ rank, uid, points, exact, me }: { rank: number; uid: string
       <span className="w-6 text-center font-black tabular-nums text-gray-500">{rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</span>
       <Avatar url={p?.photoUrl} name={p?.displayName ?? '…'} size={32} />
       <Link to={p ? `/u/${p.username}` : '#'} className="min-w-0 flex-1 truncate font-semibold text-gray-900">
-        {p?.displayName ?? '…'} {p?.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+        {p?.displayName ?? '…'} {(p?.verified || p?.official) && <VerifiedBadge gold={!!p?.official} className="h-3.5 w-3.5" />}
         <span className="block text-xs font-normal text-gray-600">{exact} exact {exact === 1 ? 'score' : 'scores'}</span>
       </Link>
       <span className="font-black tabular-nums text-brand-700">{points}</span>

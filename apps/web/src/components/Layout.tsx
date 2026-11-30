@@ -344,7 +344,7 @@ function Drawer({ onClose, onFeedback, admin }: { onClose: () => void; onFeedbac
         <Link to="/me" className="block">
           <Avatar url={profile.photoUrl} name={profile.displayName} size={44} />
           <span className="mt-2 block font-black text-gray-900">
-            {profile.displayName} {profile.verified && <VerifiedBadge className="h-4 w-4" />} {profile.vibe}
+            {profile.displayName} {(profile.verified || profile.official) && <VerifiedBadge gold={!!profile.official} className="h-4 w-4" />} {profile.vibe}
           </span>
           <span className="block text-sm text-gray-600">@{profile.username}</span>
         </Link>

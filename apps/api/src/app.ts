@@ -20,6 +20,8 @@ import {
   ROLE_LABELS,
   pushNotifySchema,
   pushPrefsSchema,
+  officialSchema,
+  hometownChangeSchema,
   pushSubscribeSchema,
 } from '@siwu/shared';
 import {
@@ -717,6 +719,9 @@ export function createApp() {
     const [iBlocked, theyBlocked] = await Promise.all([fs.get(`users/${me}/blocks/${other}`), fs.get(`users/${other}/blocks/${me}`)]);
     if (iBlocked) fail(403, 'You blocked this member. Unblock them in Settings first.');
     if (theyBlocked) fail(403, 'You cannot send a request to this member.');
+    if ((theirs!.data as UserDoc & { official?: boolean }).official) {
+      fail(403, 'Officials don’t take friend requests. Tap Message on their profile to send them a message instead.');
+    }
     const members = [me, other].sort();
     const path = `friendships/${members.join('_')}`;
     const existing = await fs.get<{ status: string; requesterId: string }>(path);
@@ -1018,6 +1023,50 @@ export function createApp() {
       return c.json({ ok: true });
     });
   }
+
+  // Officials (chiefs, assembly members and other leaders): gold badge and title. Super Admins only.
+  admin.post('/users/:uid/official', async (c) => {
+    if (!isSuperAdmin(c.get('role'))) fail(403, 'Only a Super Admin can make someone an official');
+    const { title } = await body(c.req.raw, officialSchema);
+    const fs = c.get('fs');
+    const path = `users/${c.req.param('uid')}`;
+    const user = await fs.get<UserDoc>(path);
+    if (!user) fail(404, 'User not found');
+    await fs.commit([
+      { kind: 'update', path, data: { official: true, officialTitle: title, officialSince: FieldValue.serverTimestamp() } },
+      audit(fs, c.get('uid'), 'user.official', path, user!.data.hometownId, { title }),
+    ]);
+    return c.json({ ok: true });
+  });
+  admin.post('/users/:uid/unofficial', async (c) => {
+    if (!isSuperAdmin(c.get('role'))) fail(403, 'Only a Super Admin can change officials');
+    const fs = c.get('fs');
+    const path = `users/${c.req.param('uid')}`;
+    const user = await fs.get<UserDoc>(path);
+    if (!user) fail(404, 'User not found');
+    await fs.commit([
+      { kind: 'update', path, data: { official: false, officialTitle: null } },
+      audit(fs, c.get('uid'), 'user.unofficial', path, user!.data.hometownId, {}),
+    ]);
+    return c.json({ ok: true });
+  });
+
+  // Members can't change their hometown themselves (it decides town chats and posting); a Super Admin can.
+  admin.post('/users/:uid/hometown', async (c) => {
+    if (!isSuperAdmin(c.get('role'))) fail(403, 'Only a Super Admin can change a hometown');
+    const { townId } = await body(c.req.raw, hometownChangeSchema);
+    const fs = c.get('fs');
+    const target = c.req.param('uid');
+    const path = `users/${target}`;
+    const user = await fs.get<UserDoc>(path);
+    if (!user) fail(404, 'User not found');
+    await fs.commit([
+      { kind: 'update', path, data: { hometownId: townId, updatedAt: FieldValue.serverTimestamp() } },
+      audit(fs, c.get('uid'), 'user.hometown', path, townId, { from: user!.data.hometownId, to: townId }),
+    ]);
+    await later(c, refreshDevices(fs, target)); // town news and matches follow the new hometown
+    return c.json({ ok: true });
+  });
 
   // Verified badge: Super Admins (any member) and Town Admins (members from their towns).
   for (const route of ['verify', 'unverify'] as const) {

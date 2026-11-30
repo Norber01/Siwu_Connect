@@ -15,24 +15,24 @@ function jitter(id: string, seed: number): number {
   return (Math.imul(h, 0xc2b2ae35) >>> 0) / 2 ** 32;
 }
 
+/** Posts newer than this are shown first, newest at the top. */
+export const RECENT_HOURS = 24;
+
 /**
- * Mixes a batch of recent posts: newer and livelier posts (reactions, comments) tend to come first,
- * with a random shuffle so the feed is different each visit.
+ * Feed order: posts from the last day come first, newest first; older posts follow in a shuffle that changes
+ * each visit (stable while the app stays open).
  */
 export function mixPosts<T extends { id: string; createdAt: Date | null; reactionCount: number; commentCount: number }>(
   posts: T[],
   seed = feedSeed(),
   now = Date.now(),
 ): T[] {
-  const score = (p: T) => {
-    const hours = Math.max(0, (now - (p.createdAt?.getTime() ?? now)) / 3_600_000);
-    const fresh = 1 / (1 + hours / 24);
-    const lively = Math.log1p(p.reactionCount + 2 * p.commentCount) / 4;
-    return fresh + lively + jitter(p.id, seed) * 0.9;
-  };
-  return posts
-    .map((p) => ({ p, s: score(p) }))
+  const time = (p: T) => p.createdAt?.getTime() ?? now; // a post being saved right now counts as newest
+  const recent = posts.filter((p) => now - time(p) < RECENT_HOURS * 3_600_000).sort((a, b) => time(b) - time(a));
+  const older = posts
+    .filter((p) => now - time(p) >= RECENT_HOURS * 3_600_000)
+    .map((p) => ({ p, s: jitter(p.id, seed) }))
     .sort((a, b) => b.s - a.s)
     .map((x) => x.p);
+  return [...recent, ...older];
 }
-

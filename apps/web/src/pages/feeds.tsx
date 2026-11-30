@@ -17,10 +17,10 @@ import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
 import { friendlyError } from '../lib/util';
 
 export function HomePage() {
-  const { profile } = useMe();
   const [params, setParams] = useSearchParams();
   const requested = params.get('town');
-  const selected = requested === 'all' || isTownId(requested) ? requested : profile.hometownId;
+  // Opens on the All Akpafu feed; the town tabs switch to one town.
+  const selected = isTownId(requested) ? requested : 'all';
 
   return (
     <div className="space-y-3">
@@ -36,7 +36,7 @@ export function HomePage() {
       <TownChips
         variant="tabs"
         value={selected}
-        onChange={(v) => setParams(v === profile.hometownId ? {} : { town: v }, { replace: true })}
+        onChange={(v) => setParams(v === 'all' ? {} : { town: v }, { replace: true })}
       />
       <Announcements townId={selected === 'all' ? null : selected} />
       <WordOfTheDay />

@@ -195,3 +195,10 @@ export type MatchUpdateInput = z.infer<typeof matchUpdateSchema>;
 export const feedbackSchema = z.object({
   text: z.string().transform(cleanMultiline).pipe(z.string().min(3, 'Tell us a little more').max(EXTRA_LIMITS.feedbackMax)),
 });
+
+/** Officials (chiefs, assembly members, leaders): gold badge, title shown on their profile. */
+export const officialSchema = z.object({
+  title: z.string().transform(cleanSingleLine).pipe(z.string().min(2, 'Add a title, e.g. Chief of Akpafu Odomi').max(60)),
+});
+
+export const hometownChangeSchema = z.object({ townId: townIdSchema });

@@ -487,6 +487,26 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
       });
     }
 
+    case 'officialpost': {
+      // An official's post reaches everyone (members who keep "Announcements" on), once.
+      if (parts.length !== 2 || parts[0] !== 'posts') return 0;
+      const [post, author] = await Promise.all([
+        fs.get<{ authorId: string; status: string; official?: boolean; text?: string; createdAt?: Date }>(input.path),
+        fs.get<{ displayName?: string; official?: boolean; officialTitle?: string | null }>(`users/${uid}`),
+      ]);
+      if (!post || post.data.authorId !== uid || post.data.status !== 'published' || !post.data.official || !author?.data.official) return 0;
+      if (!recent(post.data.createdAt)) return 0;
+      if (!(await once(fs, input.path))) return 0;
+      const who = [author.data.displayName, author.data.officialTitle].filter(Boolean).join(' · ');
+      return deliver(
+        env,
+        fs,
+        { topics: townTopics('ann', 'all') },
+        { title: `🟡 ${who || 'An official'} posted`, body: clip(post.data.text) || 'Tap to see the post.', url: `/p/${parts[1]}`, ttl: 2 * 86400 },
+        { exclude: uid },
+      );
+    }
+
     case 'story': {
       if (parts.length !== 2 || parts[0] !== 'stories') return 0;
       const s = await fs.get<{ authorId: string; status: string; text?: string; audience?: string[]; createdAt?: Date }>(input.path);

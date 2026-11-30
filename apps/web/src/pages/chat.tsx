@@ -9,7 +9,7 @@ import { useMe } from '../auth/AuthProvider';
 import { api } from '../lib/api';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
-import { MESSAGE_REACTIONS, deleteMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
+import { MESSAGE_REACTIONS, answerMessageRequest, deleteMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
 import { activeLabel, isOnline } from '../lib/activity';
 import { useFriendships } from '../lib/friends';
 import { VoicePlayer, VoiceRecorder, canRecordVoice } from '../components/voice';
@@ -33,6 +33,8 @@ interface Chat {
   townId?: string;
   lastMessage: { id: string; senderId: string; text: string; at: Date | null } | null;
   updatedAt: Date | null;
+  /** A message request to an official (no friendship): the official accepts or declines it. */
+  request?: { from: string; status: 'pending' | 'accepted' | 'declined' } | null;
 }
 interface Message {
   id: string;
@@ -71,6 +73,7 @@ function toChat(id: string, d: Record<string, unknown>): Chat {
     townId: d.townId as string | undefined,
     lastMessage: lm ? { ...lm, at: toDate(lm.at) } : null,
     updatedAt: toDate(d.updatedAt),
+    request: (d.request as Chat['request']) ?? null,
   };
 }
 
@@ -203,7 +206,7 @@ function DmRow({ chat, unread, since }: { chat: Chat; unread: boolean; since: Da
       }
       title={
         <>
-          {p?.displayName ?? '…'} {p?.verified && <VerifiedBadge className="h-4 w-4" />}
+          {p?.displayName ?? '…'} {(p?.verified || p?.official) && <VerifiedBadge gold={!!p?.official} className="h-4 w-4" />}
         </>
       }
       preview={chat.lastMessage ? `${chat.lastMessage.senderId === user.uid ? 'You: ' : ''}${chat.lastMessage.text}` : 'Say hello 👋'}
@@ -264,7 +267,10 @@ export function ChatListPage() {
   if (error) return <ErrorState message={friendlyError(error)} />;
   if (!rooms || !dms) return <PageSpinner />;
   const sortedRooms = [...rooms].sort((a, b) => ROOM_ORDER.indexOf(a.townId ?? '') - ROOM_ORDER.indexOf(b.townId ?? ''));
-  const visibleDms = dms.filter((c) => c.lastMessage || c.members.includes(user.uid));
+  // Message requests sent to me (I'm an official) wait under Requests until I accept them.
+  const isIncomingRequest = (c: Chat) => !!c.request && c.request.from !== user.uid && c.request.status !== 'accepted';
+  const messageRequests = dms.filter((c) => isIncomingRequest(c) && c.request!.status === 'pending' && c.lastMessage);
+  const visibleDms = dms.filter((c) => (c.lastMessage || c.members.includes(user.uid)) && !isIncomingRequest(c));
   const time = (c: Chat) => (c.lastMessage?.at ?? c.updatedAt)?.getTime() ?? 0;
   const people = visibleDms.filter((c) => c.type === 'dm');
   const groups = visibleDms.filter((c) => c.type === 'group');
@@ -278,7 +284,7 @@ export function ChatListPage() {
     { id: 'all', label: 'All' },
     { id: 'friends', label: 'Friends' },
     { id: 'groups', label: 'Groups' },
-    { id: 'requests', label: 'Requests', count: f.incoming.length },
+    { id: 'requests', label: 'Requests', count: f.incoming.length + messageRequests.length },
   ];
 
   return (
@@ -313,7 +319,20 @@ export function ChatListPage() {
 
       {filter === 'requests' ? (
         <div className="px-4 pt-2">
-          {f.incoming.length + f.outgoing.length === 0 ? (
+          {messageRequests.length > 0 && (
+            <section aria-label="Message requests" className="mb-4">
+              <h2 className="mb-1 text-sm font-bold text-gray-900">Message requests</h2>
+              <p className="mb-2 text-xs text-gray-600">People who wrote to you. Open one to read it, then accept or decline.</p>
+              <ul className="-mx-4">
+                {messageRequests.map((c) => (
+                  <li key={c.id}>
+                    <DmRow chat={c} unread since={reads[c.id]} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {f.incoming.length + f.outgoing.length === 0 && messageRequests.length === 0 ? (
             <EmptyState title="No friend requests" icon="user">
               Find people with the search icon and tap <strong>Add friend</strong> on their profile.
             </EmptyState>
@@ -390,7 +409,7 @@ function RequestRow({ uid, incoming }: { uid: string; incoming: boolean }) {
         <Avatar url={p?.photoUrl} name={p?.displayName ?? '…'} size={44} />
         <span className="min-w-0">
           <span className="block truncate font-semibold text-gray-900">
-            {p?.displayName ?? '…'} {p?.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+            {p?.displayName ?? '…'} {(p?.verified || p?.official) && <VerifiedBadge gold={!!p?.official} className="h-3.5 w-3.5" />}
           </span>
           <span className="block text-xs text-gray-600">{incoming ? 'Wants to be friends and chat' : 'Request sent'}</span>
         </span>
@@ -473,7 +492,7 @@ function MemberRow({ uid, admin }: { uid: string; admin: boolean }) {
     <Link to={p ? `/u/${p.username}` : '#'} className="flex items-center gap-3 rounded-xl p-2 hover:bg-sand-100">
       <Avatar url={p?.photoUrl} name={p?.displayName ?? '…'} size={40} />
       <span className="min-w-0 flex-1 truncate font-semibold">
-        {p?.displayName ?? '…'} {p?.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+        {p?.displayName ?? '…'} {(p?.verified || p?.official) && <VerifiedBadge gold={!!p?.official} className="h-3.5 w-3.5" />}
       </span>
       {admin && <span className="rounded-full bg-gold-100 px-2 text-xs font-bold text-gold-800">Admin</span>}
     </Link>
@@ -488,7 +507,7 @@ function FriendPickRow({ uid, onPick, checked }: { uid: string; onPick: () => vo
         <Avatar url={p?.photoUrl} name={p?.displayName ?? '…'} size={40} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">
-            {p?.displayName ?? '…'} {p?.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+            {p?.displayName ?? '…'} {(p?.verified || p?.official) && <VerifiedBadge gold={!!p?.official} className="h-3.5 w-3.5" />}
           </span>
           <span className="block text-xs text-gray-600">{p ? `@${p.username}` : ''}</span>
         </span>
@@ -796,8 +815,12 @@ export function ChatRoomPage() {
 
   const lastMineId = [...(messages ?? [])].reverse().find((m) => m.senderId === user.uid && m.status === 'sent')?.id;
   const blockedOther = !!otherUid && blocked.has(otherUid);
-  const notFriends = !!otherUid && !friends.loading && friends.get(otherUid)?.status !== 'accepted';
+  const request = chat?.request ?? null;
+  // A message request: the sender may write while it waits; once accepted both may; a declined one is closed.
+  const requestOpen = !!request && (request.status === 'accepted' || (request.status === 'pending' && request.from === user.uid));
+  const notFriends = !!otherUid && !friends.loading && friends.get(otherUid)?.status !== 'accepted' && !requestOpen;
   const canSend = profile.status === 'active' && !blockedOther && !notFriends;
+  const awaitingMyAnswer = !!request && request.status === 'pending' && request.from !== user.uid;
   // When the others last read the chat (for "Seen"), as one number so the list below only redraws when it changes.
   const othersReadAt = Math.max(0, ...others.map((p) => p.readAt?.getTime() ?? 0));
   const saveStickerRef = useRef(saveSticker);
@@ -926,7 +949,7 @@ export function ChatRoomPage() {
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-1">
-                  <span className="truncate">{other.displayName}</span> {other.verified && <VerifiedBadge className="h-4 w-4" />}
+                  <span className="truncate">{other.displayName}</span> {(other.verified || other.official) && <VerifiedBadge gold={!!other.official} className="h-4 w-4" />}
                 </span>
                 <span className="block text-xs font-normal text-gray-600">
                   {typingUids.length ? <span className="font-semibold text-brand-600">typing…</span> : (activeLabel(other.lastActiveAt) ?? '')}
@@ -958,6 +981,34 @@ export function ChatRoomPage() {
       />
       </div>
       {chat.type === 'room' && <p className="mb-2 mt-2 text-xs text-gray-600">Visible to all Siwu Connect members. Be kind — the community rules apply.</p>}
+      {awaitingMyAnswer && (
+        <div role="status" className="mt-2 rounded-2xl bg-gold-100 p-3 text-sm text-gray-900">
+          <p>
+            <strong>{other?.displayName ?? 'This member'}</strong> sent you a message request. Read it below, then decide.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button small onClick={() => void answerMessageRequest(db, chatId, request!.from, true).catch((e) => toast(friendlyError(e), 'error'))}>
+              Accept
+            </Button>
+            <Button
+              small
+              variant="secondary"
+              onClick={() =>
+                void answerMessageRequest(db, chatId, request!.from, false)
+                  .then(() => toast('Request declined. They can no longer write to you here.'))
+                  .catch((e) => toast(friendlyError(e), 'error'))
+              }
+            >
+              Decline
+            </Button>
+          </div>
+        </div>
+      )}
+      {request?.status === 'pending' && request.from === user.uid && (
+        <p role="status" className="mt-2 rounded-2xl bg-sand-100 p-3 text-sm text-gray-700">
+          ⏳ Message request sent. <strong>{other?.displayName ?? 'They'}</strong> will read it and decide whether to accept.
+        </p>
+      )}
 
       <div className="flex-1 space-y-2 pb-3">
         {messages.length >= max && (
@@ -1054,8 +1105,14 @@ export function ChatRoomPage() {
           <p className="py-2 text-center text-sm text-gray-600">
             {blockedOther
               ? 'You blocked this person. Unblock them in Settings to send messages.'
-              : notFriends
-                ? 'You are not friends any more. Send a friend request from their profile to chat again.'
+              : awaitingMyAnswer
+                ? 'Accept the request above to reply.'
+                : request?.status === 'declined'
+                  ? request.from === user.uid
+                    ? 'Your message request was not accepted.'
+                    : 'You declined this message request.'
+                  : notFriends
+                    ? 'You are not friends any more. Send a friend request from their profile to chat again.'
                 : 'You cannot send messages while suspended.'}
           </p>
         )}
@@ -1401,7 +1458,7 @@ function Bubble({
       <div className={`group max-w-[78%] ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
         {showSender && !mine && sender && (
           <Link to={`/u/${sender.username}`} className="mb-0.5 ml-1 text-xs font-bold text-brand-700">
-            {sender.displayName} {sender.verified && <VerifiedBadge className="h-3 w-3" />}
+            {sender.displayName} {(sender.verified || sender.official) && <VerifiedBadge gold={!!sender.official} className="h-3 w-3" />}
           </Link>
         )}
         <div className="flex items-center gap-1">

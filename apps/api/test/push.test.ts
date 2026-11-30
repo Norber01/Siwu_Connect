@@ -217,6 +217,22 @@ describe('what notifies whom', () => {
     expect(await inbox('carolphone')).toEqual([]);
   });
 
+  it('an official’s post notifies everyone (with Announcements on), once', async () => {
+    await seedUser('chief', 'odomi', { official: true, officialTitle: 'Chief of Akpafu Odomi' });
+    await device('bob', 'bobphone'); // Odomi
+    await device('carol', 'carolphone'); // Todzi
+    await set('posts/op1', { authorId: 'chief', townId: 'odomi', status: 'published', official: true, text: 'Durbar on Saturday at 10am', createdAt: new Date() });
+    await notify('chief', 'officialpost', 'posts/op1');
+    await notify('chief', 'officialpost', 'posts/op1');
+    const msg = { title: '🟡 CHIEF · Chief of Akpafu Odomi posted', body: 'Durbar on Saturday at 10am', url: '/p/op1', tag: null };
+    expect(await inbox('bobphone')).toEqual([msg]);
+    expect(await inbox('carolphone')).toEqual([msg]);
+    // A regular member's post is not sent to everyone.
+    await set('posts/p9', { authorId: 'bob', townId: 'odomi', status: 'published', official: true, text: 'Fake', createdAt: new Date() });
+    await notify('bob', 'officialpost', 'posts/p9');
+    expect(await inbox('carolphone')).toEqual([]);
+  });
+
   it('every hour: reminders for events people are going to, and friends’ birthdays at 7am', async () => {
     await device('bob', 'bobphone');
     const now = new Date();

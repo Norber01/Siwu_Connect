@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { COUNTRIES, RESIDENCE_OPTIONS, ROLE_LABELS, TOWNS, canSuspend, hasAdminAccess, profileSchema, townName, townShortName } from '@siwu/shared';
+import { COUNTRIES, RESIDENCE_OPTIONS, ROLE_LABELS, TOWNS, canSuspend, hasAdminAccess, isSuperAdmin, profileSchema, townName, townShortName } from '@siwu/shared';
 import { useAuth, useMe } from '../auth/AuthProvider';
 import { api } from '../lib/api';
 import { db } from '../lib/firebase';
@@ -156,9 +156,14 @@ export function ProfilePage() {
             <Menu items={items} label="Profile actions" />
           </div>
           <h1 className="mt-2 text-xl font-bold text-gray-900">
-            {p.displayName} {p.verified && <VerifiedBadge className="h-5 w-5" />} {p.vibe && <span aria-label="vibe">{p.vibe}</span>}
+            {p.displayName} {(p.verified || p.official) && <VerifiedBadge gold={!!p.official} className="h-5 w-5" />} {p.vibe && <span aria-label="vibe">{p.vibe}</span>}
           </h1>
           <p className="text-sm text-gray-600">@{p.username}</p>
+          {p.official && p.officialTitle && (
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-gold-100 px-3 py-1 text-sm font-bold text-gold-800">
+              <VerifiedBadge gold className="h-4 w-4" /> {p.officialTitle}
+            </p>
+          )}
           {p.bio && <p className="mt-2 whitespace-pre-wrap text-[15px] text-gray-800">{p.bio}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             {p.homeVisitUntil && p.homeVisitUntil.getTime() > Date.now() && p.homeVisitTown && (
@@ -201,6 +206,15 @@ export function ProfilePage() {
                   <Button small variant="secondary" onClick={toggleTester}>
                     {p.tester ? 'Remove from pilot' : '🧪 Make pilot tester'}
                   </Button>
+                  {isSuperAdmin(role) && (
+                    <SuperAdminTools
+                      uid={p.uid}
+                      official={p.official}
+                      officialTitle={p.officialTitle}
+                      hometownId={p.hometownId}
+                      onDone={() => void q.refetch()}
+                    />
+                  )}
                 </>
               ) : (
                 <span className="text-xs text-gray-700">
@@ -371,7 +385,7 @@ export function SearchPage() {
                 <Avatar url={p.photoUrl} name={p.displayName} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-gray-900">
-                    {p.displayName} {p.verified && <VerifiedBadge className="h-4 w-4" />}
+                    {p.displayName} {(p.verified || p.official) && <VerifiedBadge gold={!!p.official} className="h-4 w-4" />}
                   </span>
                   <span className="block text-sm text-gray-600">
                     @{p.username} · {townName(p.hometownId)}
@@ -525,7 +539,7 @@ export function SettingsPage() {
                 <p className="text-sm text-gray-600">
                   Username: <strong>@{profile.username}</strong> (cannot be changed)
                 </p>
-                <ProfileFields draft={draft} set={(patch) => setDraft((d) => ({ ...d, ...patch }))} errors={errors} />
+                <ProfileFields draft={draft} set={(patch) => setDraft((d) => ({ ...d, ...patch }))} errors={errors} lockHometown />
                 <Button type="submit" busy={busy}>
                   Save profile
                 </Button>
@@ -622,6 +636,89 @@ function InstallAppButton() {
       </Button>
       <Modal open={steps} onClose={() => setSteps(false)} title="Install on iPhone">
         <IosInstallSteps />
+      </Modal>
+    </>
+  );
+}
+
+/** Super Admins: make someone an official (gold badge + title), or correct their hometown. */
+function SuperAdminTools({
+  uid,
+  official,
+  officialTitle,
+  hometownId,
+  onDone,
+}: {
+  uid: string;
+  official: boolean;
+  officialTitle: string | null;
+  hometownId: string;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState<null | 'official' | 'town'>(null);
+  const [title, setTitle] = useState(officialTitle ?? '');
+  const [town, setTown] = useState(hometownId);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast(done);
+      setOpen(null);
+      onDone();
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {official ? (
+        <Button small variant="secondary" busy={busy} onClick={() => void run(() => api(`/admin/users/${uid}/unofficial`, { json: {} }), 'No longer an official.')}>
+          Remove official
+        </Button>
+      ) : (
+        <Button small variant="secondary" onClick={() => setOpen('official')}>
+          👑 Make official
+        </Button>
+      )}
+      <Button small variant="secondary" onClick={() => setOpen('town')}>
+        Change hometown
+      </Button>
+      <Modal open={open === 'official'} onClose={() => setOpen(null)} title="Make official">
+        <p className="mb-3 text-sm text-gray-700">
+          Officials get a gold badge. Nobody can send them friend requests; anyone can send them a message, which they accept or
+          decline. Their posts show first in every feed for two days and notify everyone.
+        </p>
+        <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Chief of Akpafu Odomi, Assembly Member" maxLength={60} />
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setOpen(null)}>
+            Cancel
+          </Button>
+          <Button busy={busy} disabled={title.trim().length < 2} onClick={() => void run(() => api(`/admin/users/${uid}/official`, { json: { title } }), 'Now an official 🟡')}>
+            Make official
+          </Button>
+        </div>
+      </Modal>
+      <Modal open={open === 'town'} onClose={() => setOpen(null)} title="Change hometown">
+        <p className="mb-3 text-sm text-gray-700">Members can't change their hometown themselves. It decides their town chat and where they post.</p>
+        <SelectField label="Hometown" value={town} onChange={(e) => setTown(e.target.value)}>
+          {TOWNS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </SelectField>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setOpen(null)}>
+            Cancel
+          </Button>
+          <Button busy={busy} disabled={town === hometownId} onClick={() => void run(() => api(`/admin/users/${uid}/hometown`, { json: { townId: town } }), 'Hometown changed.')}>
+            Save
+          </Button>
+        </div>
       </Modal>
     </>
   );

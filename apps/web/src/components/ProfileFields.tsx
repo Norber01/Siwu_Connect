@@ -101,10 +101,13 @@ export function ProfileFields({
   draft,
   set,
   errors,
+  lockHometown = false,
 }: {
   draft: ProfileDraft;
   set: (patch: Partial<ProfileDraft>) => void;
   errors: Partial<Record<keyof ProfileDraft, string>>;
+  /** After sign-up the hometown is shown, not chosen. */
+  lockHometown?: boolean;
 }) {
   return (
     <div className="space-y-5">
@@ -117,7 +120,17 @@ export function ProfileFields({
         error={errors.displayName}
         hint="The name people will see on your posts."
       />
-      <HometownPicker value={draft.hometownId} onChange={(t) => set({ hometownId: t })} error={errors.hometownId} />
+      {lockHometown ? (
+        <div>
+          <p className="text-sm font-medium text-gray-800">Your hometown</p>
+          <p className="mt-1 rounded-xl bg-sand-100 px-3 py-2.5 font-semibold text-gray-900">
+            {TOWNS.find((t) => t.id === draft.hometownId)?.name ?? draft.hometownId}
+          </p>
+          <p className="mt-1 text-xs text-gray-600">Your hometown can't be changed. If it's wrong, ask an admin (Settings → Help and feedback).</p>
+        </div>
+      ) : (
+        <HometownPicker value={draft.hometownId} onChange={(t) => set({ hometownId: t })} error={errors.hometownId} />
+      )}
       <SelectField
         label="Where do you live now? (optional)"
         value={draft.residence}

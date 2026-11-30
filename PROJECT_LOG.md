@@ -207,6 +207,14 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
   working, so existing links, installed apps and photos/videos posted earlier still load. The setup version now
   includes the website addresses, so a new address shows the "Run setup again" banner (it allows the address for
   sign-in). The live check (`scripts/check-live.mjs`) now checks the new addresses by default.
+- **Officials** (chiefs, assembly members, leaders; set by a Super Admin on the profile: "👑 Make official" + title):
+  gold badge and title; nobody can send them friend requests (rules + API); anyone can send them a **message request**
+  (`chats/{id}.request = {from, status}`): the sender can write while it waits, the official reads it under Chat →
+  Requests and accepts (both can chat) or declines (closed). Their posts are marked `official` (rules check the flag),
+  stay at the top of every feed for 48 h and notify everyone with Announcements on. New index (official, status,
+  createdAt) → **Run setup again**.
+- **Hometown fixed after sign-up** (rules); a Super Admin can change it on the profile ("Change hometown").
+- **Feed:** opens on All Akpafu; posts from the last 24 h come first, newest first; older posts shuffled per visit.
 - **Chat stickers** (😊 button): 22 small built-in stickers with everyday Twi/English greetings (no Siwu words until
   speakers confirm them), **My stickers** made from gallery photos (cropped square, ~320 px; up to 60 per member,
   private in `users/{uid}/stickers`), "Save to my stickers" on picture stickers others send, and an emoji tab.

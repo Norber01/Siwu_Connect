@@ -306,7 +306,7 @@ function CommentAuthor({ uid }: { uid: string }) {
   if (!data) return <span className="text-sm font-bold text-gray-500">{data === null ? 'Deleted account' : '…'}</span>;
   return (
     <Link to={`/u/${data.username}`} className="truncate text-sm font-bold text-gray-900 hover:underline">
-      {data.displayName} {data.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+      {data.displayName} {(data.verified || data.official) && <VerifiedBadge gold={!!data.official} className="h-3.5 w-3.5" />}
     </Link>
   );
 }

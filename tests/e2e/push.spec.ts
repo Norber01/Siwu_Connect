@@ -138,3 +138,55 @@ test('iPhone visitors are shown how to install the app', async ({ browser }, inf
   await expect(page.getByRole('dialog', { name: 'Install Siwu Connect' })).toHaveCount(0); // not again for two weeks
   await ctx.close();
 });
+
+test('officials: gold badge, message requests instead of friend requests; hometown is fixed', async ({ page, browser }, info) => {
+  test.skip(info.project.name !== 'desktop');
+  test.setTimeout(150_000);
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const signIn = async (p: typeof page, u: string) => {
+    await p.goto('/login');
+    await p.getByLabel('Email').fill(`${u}@example.com`);
+    await p.getByLabel('Password').fill('demo-password-1');
+    await p.getByRole('button', { name: 'Sign in' }).click();
+    await expect(p.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  };
+  // The Super Admin makes Efua an official.
+  await signIn(page, 'demo_admin');
+  await page.goto('/u/efua_adokor');
+  await page.getByRole('button', { name: '👑 Make official' }).click();
+  await page.getByLabel('Title').fill('Queen Mother of Akpafu Adokor');
+  await page.getByRole('button', { name: 'Make official', exact: true }).click();
+  await expect(page.getByText('Queen Mother of Akpafu Adokor')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Official account' }).first()).toBeVisible();
+
+  // Kofi can't add her as a friend, but can message her.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const kofi = await ctx.newPage();
+  await signIn(kofi, 'kofi_mensah');
+  await kofi.goto('/u/efua_adokor');
+  await expect(kofi.getByRole('button', { name: 'Add friend' })).toHaveCount(0);
+  await kofi.getByRole('button', { name: 'Message' }).click();
+  await kofi.getByLabel('Message', { exact: true }).fill('Good afternoon Nana, may I ask about the festival?');
+  await kofi.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(kofi.getByText('Message request sent')).toBeVisible();
+
+  // Efua sees it under Requests, reads it, accepts, replies.
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const efua = await ctx2.newPage();
+  await signIn(efua, 'efua_adokor');
+  await efua.goto('/chat');
+  await efua.getByRole('tab', { name: /Requests/ }).click();
+  await efua.getByRole('region', { name: 'Message requests' }).getByRole('link').first().click();
+  await expect(efua.getByText('may I ask about the festival?')).toBeVisible();
+  await expect(efua.getByText('Accept the request above to reply.')).toBeVisible();
+  await efua.getByRole('button', { name: 'Accept' }).click();
+  await efua.getByLabel('Message', { exact: true }).fill('Yes my son, ask.');
+  await efua.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(kofi.getByText('Yes my son, ask.')).toBeVisible();
+
+  // The hometown can't be changed in Settings.
+  await kofi.goto('/settings/profile');
+  await expect(kofi.getByText("Your hometown can't be changed")).toBeVisible();
+  await ctx.close();
+  await ctx2.close();
+});

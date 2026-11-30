@@ -4,7 +4,8 @@ import { useMe } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
 import { useFriendships } from '../lib/friends';
 import { api } from '../lib/api';
-import { openDm, removeFriendship } from '../lib/ops';
+import { openDm, openRequestDm, removeFriendship } from '../lib/ops';
+import { useProfileById } from '../lib/hooks';
 import { friendlyError, isPermissionDenied } from '../lib/util';
 import { useToast } from './Toast';
 import { Button, Modal } from './ui';
@@ -22,6 +23,7 @@ export function FriendActions({ uid, name, small = true }: { uid: string; name: 
   const [confirm, setConfirm] = useState(false);
   const rel = f.get(uid);
   const first = name.split(' ')[0];
+  const { data: target } = useProfileById(uid);
 
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -42,6 +44,20 @@ export function FriendActions({ uid, name, small = true }: { uid: string; name: 
 
   if (uid === user.uid || f.loading) return null;
   const active = profile.status === 'active';
+
+  // Officials don't take friend requests: anyone can send them a message, which they accept or decline.
+  if (target?.official && rel?.status !== 'accepted')
+    return (
+      <Button
+        small={small}
+        icon="message"
+        busy={busy}
+        disabled={!active}
+        onClick={() => act(async () => navigate(`/chat/${await openRequestDm(db, user.uid, uid)}`))}
+      >
+        Message
+      </Button>
+    );
 
   if (!rel)
     return (

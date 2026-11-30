@@ -700,7 +700,7 @@ function UsersTab() {
       <Avatar url={p.photoUrl} name={p.displayName} size={40} />
       <Link to={`/u/${p.username}`} className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">
-          {p.displayName} {p.verified && <VerifiedBadge className="h-4 w-4" />}
+          {p.displayName} {(p.verified || p.official) && <VerifiedBadge gold={!!p.official} className="h-4 w-4" />}
         </span>
         <span className="block truncate text-xs text-gray-600">
           @{p.username} · {townName(p.hometownId)} · joined {p.createdAt ? p.createdAt.toLocaleDateString('en-GB') : '—'}

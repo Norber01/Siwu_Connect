@@ -180,9 +180,13 @@ describe('profiles', () => {
   it('users can edit their own profile but not status, username or others', async () => {
     await seedUser('alice');
     await seedUser('bob');
-    const edit = { displayName: 'Alice A', hometownId: 'todzi' as const, residence: 'abroad' as const, countryCode: 'GB', photoUrl: null, username: 'alice' };
+    const edit = { displayName: 'Alice A', hometownId: 'odomi' as const, residence: 'abroad' as const, countryCode: 'GB', photoUrl: null, username: 'alice' };
     await assertSucceeds(ops.updateProfile(db('alice'), 'alice', edit));
     await assertFails(ops.updateProfile(db('bob'), 'alice', edit));
+    // The hometown is fixed after sign-up (a Super Admin changes it through the API).
+    await assertFails(ops.updateProfile(db('alice'), 'alice', { ...edit, hometownId: 'todzi' }));
+    // Nobody makes themselves an official.
+    await assertFails(updateDoc(doc(db('alice'), 'users', 'alice'), { official: true, officialTitle: 'Chief' }));
     await assertFails(updateDoc(doc(db('alice'), 'users', 'alice'), { status: 'active' , username: 'new' }));
     await assertFails(updateDoc(doc(db('alice'), 'users', 'alice'), { username: 'newname' }));
   });
@@ -191,6 +195,50 @@ describe('profiles', () => {
     await assertSucceeds(ops.createProfile(db('alice'), 'alice', profile('alice')));
     await assertSucceeds(getDoc(doc(db('alice'), 'users_private', 'alice')));
     await assertFails(getDoc(doc(db('bob'), 'users_private', 'alice')));
+  });
+});
+
+describe('officials', () => {
+  beforeEach(async () => {
+    await seedUser('chief', 'odomi');
+    await seed((a) => updateDoc(doc(a, 'users', 'chief'), { official: true, officialTitle: 'Chief of Akpafu Odomi' }));
+    await seedUser('ama', 'todzi');
+  });
+
+  it('take no friend requests, but anyone can send them a message request to accept or decline', async () => {
+    await assertFails(ops.sendFriendRequest(db('ama'), 'ama', 'chief'));
+    const id = await ops.openRequestDm(db('ama'), 'ama', 'chief');
+    await assertSucceeds(ops.sendMessage(db('ama'), 'ama', id, 'Good morning Nana, I want to ask about the festival.', null));
+    // The official reads it but can't reply until accepting.
+    await assertSucceeds(getDocs(collection(db('chief'), 'chats', id, 'messages')));
+    await new Promise((r) => setTimeout(r, 1100));
+    await assertFails(ops.sendMessage(db('chief'), 'chief', id, 'Hello', null));
+    // Only the official answers; the sender can't accept their own request.
+    await assertFails(ops.answerMessageRequest(db('ama'), id, 'ama', true));
+    await assertSucceeds(ops.answerMessageRequest(db('chief'), id, 'ama', true));
+    await assertSucceeds(ops.sendMessage(db('chief'), 'chief', id, 'You are welcome, my daughter.', null));
+  });
+
+  it('a declined request is closed', async () => {
+    const id = await ops.openRequestDm(db('ama'), 'ama', 'chief');
+    await assertSucceeds(ops.sendMessage(db('ama'), 'ama', id, 'Hello', null));
+    await assertSucceeds(ops.answerMessageRequest(db('chief'), id, 'ama', false));
+    await new Promise((r) => setTimeout(r, 1100));
+    await assertFails(ops.sendMessage(db('ama'), 'ama', id, 'Please?', null));
+  });
+
+  it('message requests only go to officials; posts carry the official mark truthfully', async () => {
+    await seedUser('kofi', 'odomi');
+    await assertFails(ops.openRequestDm(db('ama'), 'ama', 'kofi')); // a regular member: friends only
+    const pid = await ops.createPost(db('chief'), 'chief', { townId: 'odomi', text: 'Festival on Saturday', visibility: 'akpafu' });
+    expect((await getDoc(doc(db('chief'), 'posts', pid))).data()?.official).toBe(true);
+    await assertFails(
+      setDoc(doc(db('kofi'), 'posts', 'fake'), {
+        authorId: 'kofi', townId: 'odomi', text: 'I am official', imageUrl: null, media: [], visibility: 'akpafu', status: 'published',
+        pinned: false, reactionCount: 0, commentCount: 0, lastCommentOp: null, searchTokens: [], official: true,
+        createdAt: serverTimestamp(), updatedAt: serverTimestamp(), editedAt: null,
+      }),
+    );
   });
 });
 

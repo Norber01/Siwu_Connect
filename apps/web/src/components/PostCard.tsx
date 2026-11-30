@@ -124,7 +124,7 @@ export function AuthorLine({ uid, townId, date }: { uid: string; townId?: string
       <div className="min-w-0">
         {author ? (
           <Link to={`/u/${author.username}`} className="block truncate font-bold text-gray-900 hover:underline">
-            {name} {author.verified && <VerifiedBadge className="h-4 w-4" />}
+            {name} {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-4 w-4" />}
           </Link>
         ) : (
           <span className="block font-bold text-gray-500">{name}</span>
@@ -181,7 +181,7 @@ function PostHeader({ uid, townId, date }: { uid: string; townId: string; date: 
       {author ? (
         <Link to={`/u/${author.username}`} className="truncate font-bold text-gray-900 hover:underline">
           {name}
-          {author.verified && <VerifiedBadge className="ml-0.5 h-[17px] w-[17px]" />}
+          {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="ml-0.5 h-[17px] w-[17px]" />}
           {author.vibe && <span className="ml-1 font-normal">{author.vibe}</span>}
         </Link>
       ) : (
@@ -215,7 +215,7 @@ export function QuotedPost({ id }: { id: string }) {
         <div className="flex min-w-0 items-center gap-1.5 text-[14px]">
           <Avatar url={author?.photoUrl} name={author?.displayName ?? '…'} size={20} />
           <span className="truncate font-bold text-gray-900">{author?.displayName ?? '…'}</span>
-          {author?.verified && <VerifiedBadge className="h-3.5 w-3.5" />}
+          {(author?.verified || author?.official) && <VerifiedBadge gold={!!author?.official} className="h-3.5 w-3.5" />}
           <span className="truncate text-gray-600">@{author?.username} · {shortAgo(p.createdAt)}</span>
         </div>
         {p.text && <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words pb-2.5 text-[15px] text-gray-900">{p.text}</p>}

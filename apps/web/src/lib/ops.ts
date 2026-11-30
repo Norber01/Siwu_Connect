@@ -130,6 +130,8 @@ export async function createPost(
   extras: PostExtras = {},
 ): Promise<string> {
   const ref = doc(collection(db, 'posts'));
+  // Officials' posts are marked, so every feed shows them first for a while (the rules check the flag).
+  const official = (await getDoc(doc(db, 'users', uid))).data()?.official === true;
   const batch = writeBatch(db);
   const mentions = (extras.mentions ?? []).filter((m) => m !== uid).slice(0, 10);
   const quoteOf = extras.quoteOf ?? null;
@@ -140,6 +142,7 @@ export async function createPost(
     mentions,
     reactions: {},
     ...(quoteOf ? { quoteOf: quoteOf.id } : {}),
+    ...(official ? { official: true } : {}),
     authorId: uid,
     townId: input.townId,
     text: input.text,
@@ -179,6 +182,7 @@ export async function createPost(
   }
   await batch.commit();
   if (quoteOf && quoteOf.authorId !== uid) ping('notification', `users/${quoteOf.authorId}/notifications/repost_${ref.id}`);
+  if (official) ping('officialpost', `posts/${ref.id}`);
   for (const m of mentions) ping('notification', `users/${m}/notifications/mention_${ref.id}`);
   return ref.id;
 }
@@ -652,6 +656,31 @@ export async function setMatchScore(db: Firestore, id: string, homeScore: number
 /** Direct-message chat id: the two user ids, sorted, joined with "_". */
 export function dmId(a: string, b: string): string {
   return [a, b].sort().join('_');
+}
+
+/**
+ * A message request to an official (no friendship needed): the official reads it and accepts or declines.
+ * Returns the chat id (an existing chat between the two is reused).
+ */
+export async function openRequestDm(db: Firestore, uid: string, officialUid: string): Promise<string> {
+  const id = dmId(uid, officialUid);
+  const ref = doc(db, 'chats', id);
+  if (!(await getDoc(ref)).exists()) {
+    await setDoc(ref, {
+      type: 'dm',
+      members: [uid, officialUid].sort(),
+      lastMessage: null,
+      request: { from: uid, status: 'pending' },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  return id;
+}
+
+/** The official accepts (both can then chat) or declines a message request. */
+export async function answerMessageRequest(db: Firestore, chatId: string, from: string, accept: boolean): Promise<void> {
+  await updateDoc(doc(db, 'chats', chatId), { request: { from, status: accept ? 'accepted' : 'declined' } });
 }
 
 /** Opens (creating if needed) the private chat between the caller and another member. */

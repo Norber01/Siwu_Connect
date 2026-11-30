@@ -15,6 +15,9 @@ export interface Profile {
   vibe: string;
   /** Verified by a Siwu Connect admin (blue tick). */
   verified: boolean;
+  /** Officials (chiefs, assembly members, leaders): gold badge, title, message requests instead of friend requests. */
+  official: boolean;
+  officialTitle: string | null;
   /** Chosen by an admin for the pilot group. */
   tester: boolean;
   /** Last time the app was open (null when the member hides it). */
@@ -118,6 +121,8 @@ export function toProfile(s: DocumentSnapshot): Profile {
     bio: d.bio ?? '',
     vibe: d.vibe ?? '',
     verified: d.verified === true,
+    official: d.official === true,
+    officialTitle: d.officialTitle ?? null,
     tester: d.tester === true,
     lastActiveAt: date(d.lastActiveAt),
     birthdayKey: d.birthdayKey ?? null,

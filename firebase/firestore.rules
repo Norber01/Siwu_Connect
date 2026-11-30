@@ -142,7 +142,8 @@ service cloud.firestore {
         && d().updatedAt == request.time;
       // Username, status and createdAt are immutable from the client.
       allow update: if (isActive() && uid == me()
-        && changed().hasOnly(['displayName', 'displayNameLower', 'photoUrl', 'hometownId',
+        // The hometown is chosen once at sign-up (it decides town chats and posting); only a Super Admin can change it.
+        && changed().hasOnly(['displayName', 'displayNameLower', 'photoUrl',
                               'residence', 'countryCode', 'bio', 'vibe', 'updatedAt', 'nameTokens',
                               'birthdayKey', 'homeVisitTown', 'homeVisitUntil'])
         && validProfile(d(), uid)
@@ -297,7 +298,9 @@ service cloud.firestore {
         && tagsOk(d())
         && d().get('reactions', {}) == {}
         && quoteOk(d())
-        && d().keys().hasOnly(['authorId', 'townId', 'text', 'imageUrl', 'media', 'poll', 'tags', 'mentions', 'reactions', 'quoteOf', 'visibility',
+        // Posts by officials are marked, so every feed shows them first for a while.
+        && d().get('official', false) == get(userPath(me())).data.get('official', false)
+        && d().keys().hasOnly(['authorId', 'townId', 'text', 'imageUrl', 'media', 'poll', 'tags', 'mentions', 'reactions', 'quoteOf', 'visibility', 'official',
                       'status', 'pinned', 'reactionCount', 'commentCount', 'lastCommentOp', 'searchTokens', 'createdAt', 'updatedAt', 'editedAt'])
         && d().keys().hasAll(['authorId', 'townId', 'text', 'imageUrl', 'media', 'visibility', 'status', 'pinned', 'reactionCount',
                               'commentCount', 'lastCommentOp', 'searchTokens', 'createdAt', 'updatedAt', 'editedAt'])
@@ -722,6 +725,14 @@ service cloud.firestore {
     // cancel, decline or unfriend by deleting the document.
     function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
     function friendPath(a, b) { return /databases/$(database)/documents/friendships/$(pairId(a, b)); }
+    // Officials (chiefs, assembly members, leaders): set by a Super Admin through the API.
+    function isOfficial(uid) { return get(userPath(uid)).data.get('official', false) == true; }
+    // A private chat started as a message request to an official: the sender may write while it waits; once the
+    // official accepts, both may write; a declined request is closed.
+    function requestOk(c) {
+      return c.get('request', null) != null
+        && (c.request.status == 'accepted' || (c.request.status == 'pending' && c.request.from == me()));
+    }
     function areFriends(other) {
       return exists(friendPath(me(), other)) && get(friendPath(me(), other)).data.status == 'accepted';
     }
@@ -740,6 +751,7 @@ service cloud.firestore {
         && id == d().members[0] + '_' + d().members[1]
         && exists(userPath(d().members[0])) && exists(userPath(d().members[1]))
         && notBlockedWith(d().members[0] == me() ? d().members[1] : d().members[0])
+        && !isOfficial(d().members[0] == me() ? d().members[1] : d().members[0])
         && d().requesterId == me()
         && d().status == 'pending'
         && d().acceptedAt == null
@@ -778,7 +790,6 @@ service cloud.firestore {
       allow get: if signedIn() && (resource == null || canUseChat(resource.data));
       allow list: if signedIn() && ((resource.data.type == 'room' && roomOk(resource.data)) || me() in resource.data.get('members', []));
       allow create: if isActive()
-        && exactKeys(['type', 'members', 'lastMessage', 'createdAt', 'updatedAt'])
         && d().type == 'dm'
         && d().members is list && d().members.size() == 2
         && me() in d().members
@@ -786,11 +797,24 @@ service cloud.firestore {
         && chatId == d().members[0] + '_' + d().members[1]
         && exists(userPath(d().members[0])) && exists(userPath(d().members[1]))
         && notBlockedDm(d())
-        && areFriends(d().members[0] == me() ? d().members[1] : d().members[0])
+        && ((exactKeys(['type', 'members', 'lastMessage', 'createdAt', 'updatedAt'])
+              && areFriends(d().members[0] == me() ? d().members[1] : d().members[0]))
+            || (exactKeys(['type', 'members', 'lastMessage', 'createdAt', 'updatedAt', 'request'])
+              && isOfficial(d().members[0] == me() ? d().members[1] : d().members[0])
+              && d().request == {'from': me(), 'status': 'pending'}))
         && d().lastMessage == null
         && d().createdAt == request.time && d().updatedAt == request.time;
+      // The official answers a message request (after reading it).
+      allow update: if (isActive() && resource.data.get('request', null) != null
+          && me() in resource.data.members
+          && resource.data.request.from != me()
+          && resource.data.request.status == 'pending'
+          && changed().hasOnly(['request'])
+          && d().request.keys().hasOnly(['from', 'status'])
+          && d().request.from == resource.data.request.from
+          && d().request.status in ['accepted', 'declined'])
       // The chat preview moves together with a new message the caller just sent.
-      allow update: if isActive() && canUseChat(resource.data)
+        || (isActive() && canUseChat(resource.data)
         && changed().hasOnly(['lastMessage', 'updatedAt'])
         && d().updatedAt == request.time
         && d().lastMessage.keys().hasOnly(['id', 'senderId', 'text', 'at'])
@@ -798,7 +822,7 @@ service cloud.firestore {
         && d().lastMessage.at == request.time
         && str(d().lastMessage.text, 0, 120)
         && !exists(msgPath(chatId, d().lastMessage.id))
-        && getAfter(msgPath(chatId, d().lastMessage.id)).data.senderId == me();
+        && getAfter(msgPath(chatId, d().lastMessage.id)).data.senderId == me());
       allow delete: if false;
 
       match /messages/{mid} {
@@ -808,7 +832,8 @@ service cloud.firestore {
         allow create: if isActive()
           && canUseChat(get(chatPath(chatId)).data)
           && notBlockedDm(get(chatPath(chatId)).data)
-          && (get(chatPath(chatId)).data.type != 'dm' || areFriends(dmOther(get(chatPath(chatId)).data)))
+          && (get(chatPath(chatId)).data.type != 'dm' || areFriends(dmOther(get(chatPath(chatId)).data))
+              || requestOk(get(chatPath(chatId)).data))
           && d().keys().hasAll(['senderId', 'text', 'imageUrl', 'status', 'createdAt'])
           && d().keys().hasOnly(['senderId', 'text', 'imageUrl', 'status', 'createdAt', 'audioUrl', 'audioSeconds', 'replyTo', 'story', 'post', 'sticker', 'stickerUrl'])
           // A built-in sticker (by name) or a picture sticker.

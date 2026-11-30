@@ -12,21 +12,19 @@ const post = (id: string, hoursAgo: number, reactionCount = 0, commentCount = 0)
 describe('feed mixing', () => {
   const posts = Array.from({ length: 12 }, (_, i) => post(`p${i}`, i * 2, i % 3, i % 2));
 
-  it('is stable for one visit and different between visits', () => {
+  it('is stable for one visit and keeps every post', () => {
     expect(mixPosts(posts, 1, now).map((p) => p.id)).toEqual(mixPosts(posts, 1, now).map((p) => p.id));
-    const orders = new Set([1, 2, 3, 4, 5].map((seed) => mixPosts(posts, seed, now).map((p) => p.id).join(',')));
-    expect(orders.size).toBeGreaterThan(1);
     expect(mixPosts(posts, 7, now).map((p) => p.id).sort()).toEqual(posts.map((p) => p.id).sort());
   });
 
-  it('favours new, lively posts over old quiet ones', () => {
-    const fresh = post('fresh', 0.5, 20, 10);
-    const old = post('old', 24 * 6);
-    let freshFirst = 0;
-    for (let seed = 0; seed < 50; seed++) {
-      const ids = mixPosts([old, fresh], seed, now).map((p) => p.id);
-      if (ids[0] === 'fresh') freshFirst++;
-    }
-    expect(freshFirst).toBe(50);
+  it('shows the last day newest first, then older posts shuffled', () => {
+    const mixed = mixPosts(posts, 3, now).map((p) => p.id);
+    // p0..p11 are 0, 2, 4 … 22 hours old: all recent, so newest first.
+    expect(mixed).toEqual(posts.map((p) => p.id));
+    const old = Array.from({ length: 8 }, (_, i) => post(`o${i}`, 30 + i * 5));
+    const withOld = mixPosts([...old, post('new2', 2), post('new1', 1)], 9, now).map((p) => p.id);
+    expect(withOld.slice(0, 2)).toEqual(['new1', 'new2']);
+    const orders = new Set([1, 2, 3, 4, 5].map((seed) => mixPosts(old, seed, now).map((p) => p.id).join(',')));
+    expect(orders.size).toBeGreaterThan(1);
   });
 });
