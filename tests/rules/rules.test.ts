@@ -1018,6 +1018,12 @@ describe('Gen Z features', () => {
     const views = await getDocs(collection(db('bob'), 'stories', id, 'views'));
     expect(views.docs.map((d) => d.id)).toEqual(['alice']);
     await assertFails(getDocs(collection(db('alice'), 'stories', id, 'views')));
+    // Reactions: viewers react with one emoji (from the list), only on their own view.
+    await assertSucceeds(ops.reactToStory(db('alice'), 'alice', id, '❤️'));
+    await assertSucceeds(ops.reactToStory(db('alice'), 'alice', id, '🔥'));
+    await assertFails(updateDoc(doc(db('alice'), 'stories', id, 'views', 'alice'), { reaction: '🍆', reactedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db('alice'), 'stories', id, 'views', 'alice'), { viewedAt: serverTimestamp() }));
+    expect((await getDoc(doc(db('bob'), 'stories', id, 'views', 'alice'))).data()?.reaction).toBe('🔥');
     await assertFails(ops.deleteStory(db('alice'), id));
     await assertSucceeds(ops.deleteStory(db('bob'), id));
   });

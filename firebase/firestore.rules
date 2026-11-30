@@ -948,7 +948,12 @@ service cloud.firestore {
           && get(storyPath(id)).data.authorId != me()
           && get(storyPath(id)).data.get('audience', []).hasAny(myStoryKeys())
           && exactKeys(['viewedAt']) && d().viewedAt == request.time;
-        allow update, delete: if false;
+        // A viewer reacts to the story with one emoji (or changes it); the author sees it in the viewers list.
+        allow update: if signedIn() && viewerId == me()
+          && changed().hasOnly(['reaction', 'reactedAt'])
+          && d().reaction in ['❤️', '😂', '😮', '😢', '🔥', '👏🏾', '🙏🏾']
+          && d().reactedAt == request.time;
+        allow delete: if false;
       }
     }
 

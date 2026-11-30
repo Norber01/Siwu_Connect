@@ -3,12 +3,12 @@ import { useCrop } from '../components/Cropper';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type Timestamp, collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { type Timestamp, collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { EXTRA_LIMITS, TOWNS, canModerate, isSuperAdmin, townShortName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
-import { type StoryBg, createStory, deleteStory, openDm, recordStoryView, sendMessage } from '../lib/ops';
+import { STORY_REACTIONS, type StoryBg, createStory, deleteStory, openDm, reactToStory, recordStoryView, sendMessage } from '../lib/ops';
 import { fetchFriendIds, useFriendships } from '../lib/friends';
 import { friendlyError, isPermissionDenied, preparePhoto, timeAgo } from '../lib/util';
 import { inspectVideo, uploadWithProgress } from '../components/media';
@@ -230,6 +230,25 @@ function StoryViewer({
   const mine = group.authorId === user.uid;
   const friends = useFriendships();
   const friendsWithAuthor = friends.get(group.authorId)?.status === 'accepted';
+  // Quick reactions (like WhatsApp/Instagram): one emoji per story, shown to its author.
+  const [reacted, setReacted] = useState<string | null>(null);
+  const [burst, setBurst] = useState<{ emoji: string; key: number } | null>(null);
+  useEffect(() => {
+    setReacted(null);
+    if (mine) return;
+    void getDoc(doc(db, 'stories', story.id, 'views', user.uid))
+      .then((d) => setReacted((d.data()?.reaction as string) ?? null))
+      .catch(() => {});
+  }, [story.id, mine, user.uid]);
+  const react = async (emoji: string) => {
+    setReacted(emoji);
+    setBurst({ emoji, key: Date.now() });
+    try {
+      await reactToStory(db, user.uid, story.id, emoji);
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    }
+  };
   const [reply, setReply] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const sendReply = async () => {
@@ -313,6 +332,36 @@ function StoryViewer({
             <p className="whitespace-pre-wrap break-words text-center text-3xl font-black leading-tight text-white drop-shadow">{story.text}</p>
           </div>
         )}
+        {!mine && (
+          <div
+            role="group"
+            aria-label="React to this story"
+            className={`absolute inset-x-3 z-10 flex justify-center gap-1.5 ${friendsWithAuthor ? 'bottom-[68px]' : 'bottom-4'}`}
+          >
+            {STORY_REACTIONS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => void react(e)}
+                aria-label={`React ${e}`}
+                aria-pressed={reacted === e}
+                className={`rounded-full p-1.5 text-2xl transition-transform active:scale-125 ${reacted === e ? 'bg-white/35 ring-2 ring-white' : 'bg-black/25'}`}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        )}
+        {burst && (
+          <span
+            key={burst.key}
+            aria-hidden
+            onAnimationEnd={() => setBurst(null)}
+            className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 animate-story-burst text-8xl"
+          >
+            {burst.emoji}
+          </span>
+        )}
         {!mine && friendsWithAuthor && (
           <form
             className="absolute inset-x-3 bottom-3 z-10 flex gap-2"
@@ -346,10 +395,15 @@ function StoryViewer({
             aria-label="See who viewed your story"
           >
             <Icon name="eye" className="h-4 w-4" /> {viewers.data ? viewers.data.length : '…'} {viewers.data?.length === 1 ? 'view' : 'views'}
+            {(viewers.data ?? []).some((v) => v.reaction) && (
+              <span className="ml-1">· {[...new Set((viewers.data ?? []).map((v) => v.reaction).filter(Boolean))].slice(0, 3).join('')} {(viewers.data ?? []).filter((v) => v.reaction).length}</span>
+            )}
           </button>
         )}
         {story.type !== 'text' && story.text && (
-          <p className="absolute inset-x-0 bottom-16 bg-black/40 px-4 py-3 text-center text-lg font-semibold text-white">{story.text}</p>
+          <p className={`absolute inset-x-0 bg-black/40 px-4 py-3 text-center text-lg font-semibold text-white ${mine ? 'bottom-16' : friendsWithAuthor ? 'bottom-[124px]' : 'bottom-16'}`}>
+            {story.text}
+          </p>
         )}
 
         {/* tap zones */}
@@ -409,7 +463,7 @@ function StoryViewer({
           {viewers.data?.length === 0 && <p className="py-6 text-center text-sm text-gray-600">No views yet. Your friends will show here when they watch.</p>}
           <ul className="divide-y divide-sand-200">
             {(viewers.data ?? []).map((v) => (
-              <ViewerRow key={v.uid} uid={v.uid} at={v.viewedAt} />
+              <ViewerRow key={v.uid} uid={v.uid} at={v.viewedAt} reaction={v.reaction} />
             ))}
           </ul>
         </div>
@@ -425,12 +479,12 @@ function StoryViewer({
   );
 }
 
-async function fetchStoryViews(storyId: string): Promise<{ uid: string; viewedAt: Date | null }[]> {
+async function fetchStoryViews(storyId: string): Promise<{ uid: string; viewedAt: Date | null; reaction: string | null }[]> {
   const snap = await getDocs(query(collection(db, 'stories', storyId, 'views'), orderBy('viewedAt', 'desc'), limit(500)));
-  return snap.docs.map((d) => ({ uid: d.id, viewedAt: toDate(d.data().viewedAt) }));
+  return snap.docs.map((d) => ({ uid: d.id, viewedAt: toDate(d.data().viewedAt), reaction: (d.data().reaction as string) ?? null }));
 }
 
-function ViewerRow({ uid, at }: { uid: string; at: Date | null }) {
+function ViewerRow({ uid, at, reaction }: { uid: string; at: Date | null; reaction: string | null }) {
   const { data: p } = useProfileById(uid);
   return (
     <li className="flex items-center gap-3 py-2">
@@ -439,6 +493,11 @@ function ViewerRow({ uid, at }: { uid: string; at: Date | null }) {
         <span className="block truncate font-semibold">{p?.displayName ?? '…'}</span>
         <span className="block text-xs text-gray-600">{p ? `@${p.username} · ` : ''}{timeAgo(at)}</span>
       </span>
+      {reaction && (
+        <span className="text-2xl" aria-label={`Reacted ${reaction}`}>
+          {reaction}
+        </span>
+      )}
     </li>
   );
 }

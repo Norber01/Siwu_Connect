@@ -97,7 +97,7 @@ export function pushTopics(prefs: PushPrefs, hometownId: string, role: AdminRole
 }
 
 /** What the app tells the server after it saved something that should notify people. */
-export const PUSH_NOTIFY_KINDS = ['notification', 'message', 'match', 'event', 'report', 'approval', 'homevisit', 'story', 'officialpost'] as const;
+export const PUSH_NOTIFY_KINDS = ['notification', 'message', 'match', 'event', 'report', 'approval', 'homevisit', 'story', 'officialpost', 'storyreaction'] as const;
 export const pushNotifySchema = z
   .object({
     kind: z.enum(PUSH_NOTIFY_KINDS),

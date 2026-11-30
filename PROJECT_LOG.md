@@ -207,6 +207,11 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
   working, so existing links, installed apps and photos/videos posted earlier still load. The setup version now
   includes the website addresses, so a new address shows the "Run setup again" banner (it allows the address for
   sign-in). The live check (`scripts/check-live.mjs`) now checks the new addresses by default.
+- **Story reactions:** viewers tap one of ❤️ 😂 😮 😢 🔥 👏🏾 🙏🏾 on a story (big pop-up animation); saved on their
+  view record (`stories/{id}/views/{uid}.reaction`), shown to the author in the viewers list ("❤️🔥 3" on the views
+  button) and sent as a phone notification. Rules changed → **Run setup again**.
+- **Back button like an app** (`lib/back.ts`): pop-ups close first; tabs don't pile up; no going back into saved forms;
+  the top arrow stays in the app. **Chat list:** hold a chat → Mark as read / Delete chat (`chatState.clearedAt`).
 - **Officials** (chiefs, assembly members, leaders; set by a Super Admin on the profile: "👑 Make official" + title):
   gold badge and title; nobody can send them friend requests (rules + API); anyone can send them a **message request**
   (`chats/{id}.request = {from, status}`): the sender can write while it waits, the official reads it under Chat →

@@ -217,6 +217,16 @@ describe('what notifies whom', () => {
     expect(await inbox('carolphone')).toEqual([]);
   });
 
+  it('a story reaction notifies the story’s author', async () => {
+    await device('bob', 'bobphone');
+    await set('stories/s1', { authorId: 'bob', status: 'active', audience: ['bob', 'alice'] });
+    await set('stories/s1/views/alice', { viewedAt: new Date(), reaction: '❤️', reactedAt: new Date() });
+    await notify('alice', 'storyreaction', 'stories/s1/views/alice');
+    expect(await inbox('bobphone')).toEqual([expect.objectContaining({ title: 'ALICE reacted ❤️ to your story' })]);
+    await notify('carol', 'storyreaction', 'stories/s1/views/alice'); // not Carol's reaction
+    expect(await inbox('bobphone')).toEqual([]);
+  });
+
   it('an official’s post notifies everyone (with Announcements on), once', async () => {
     await seedUser('chief', 'odomi', { official: true, officialTitle: 'Chief of Akpafu Odomi' });
     await device('bob', 'bobphone'); // Odomi

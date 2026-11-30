@@ -250,3 +250,41 @@ test('the Back button works like in an app', async ({ page }, info) => {
   await page.goBack();
   await expect(page).not.toHaveURL(/\/new/);
 });
+
+test('reactions on stories', async ({ page, browser }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  test.setTimeout(120_000);
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const signIn = async (p: typeof page, u: string) => {
+    await p.goto('/login');
+    await p.getByLabel('Email').fill(`${u}@example.com`);
+    await p.getByLabel('Password').fill('demo-password-1');
+    await p.getByRole('button', { name: 'Sign in' }).click();
+    await expect(p.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  };
+  // The admin shares a story with everyone.
+  await signIn(page, 'demo_admin');
+  await page.goto('/stories/new');
+  await page.getByLabel('Story text').fill('Akwaaba to the festival!');
+  await page.getByLabel('Who can see this story?').selectOption('all');
+  await page.getByRole('button', { name: 'Share to your story' }).click();
+  await expect(page.getByText('Your story is up for 24 hours')).toBeVisible();
+
+  // Kofi watches it and reacts.
+  const ctx = await browser.newContext({ ...(test.info().project.use as object) });
+  const kofi = await ctx.newPage();
+  await signIn(kofi, 'kofi_mensah');
+  await kofi.getByRole('button', { name: 'View story' }).first().click();
+  await kofi.getByRole('button', { name: 'React ❤️' }).click();
+  await expect(kofi.getByRole('button', { name: 'React ❤️' })).toHaveAttribute('aria-pressed', 'true');
+  await kofi.screenshot({ path: '/tmp/claude-0/story-react.png' });
+  await kofi.waitForTimeout(1500); // let the reaction reach the server before closing
+  await ctx.close();
+
+  // The admin sees who reacted.
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Add to your story' }).waitFor();
+  await page.getByRole('button', { name: 'View story' }).first().click();
+  await page.getByRole('button', { name: 'See who viewed your story' }).click();
+  await expect(page.getByLabel('Reacted ❤️')).toBeVisible();
+});

@@ -897,6 +897,15 @@ export async function recordStoryView(db: Firestore, uid: string, storyId: strin
   await setDoc(ref, { viewedAt: serverTimestamp() });
 }
 
+export const STORY_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👏🏾', '🙏🏾'] as const;
+
+/** React to someone's story with one emoji (the author sees it among the viewers, and gets a notification). */
+export async function reactToStory(db: Firestore, uid: string, storyId: string, emoji: string): Promise<void> {
+  await recordStoryView(db, uid, storyId).catch(() => {});
+  await updateDoc(doc(db, 'stories', storyId, 'views', uid), { reaction: emoji, reactedAt: serverTimestamp() });
+  ping('storyreaction', `stories/${storyId}/views/${uid}`);
+}
+
 export async function deleteStory(db: Firestore, id: string): Promise<void> {
   await updateDoc(doc(db, 'stories', id), { status: 'deleted' });
 }

@@ -487,6 +487,25 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
       });
     }
 
+    case 'storyreaction': {
+      // "Ama reacted ❤️ to your story" → the story's author.
+      if (parts.length !== 4 || parts[0] !== 'stories' || parts[2] !== 'views' || parts[3] !== uid) return 0;
+      const [story, view] = await Promise.all([
+        fs.get<{ authorId: string; status: string }>(`stories/${parts[1]}`),
+        fs.get<{ reaction?: string; reactedAt?: Date }>(input.path),
+      ]);
+      if (!story || story.data.status !== 'active' || !view?.data.reaction || !recent(view.data.reactedAt, 5)) return 0;
+      if (!(await once(fs, `${input.path}|${view.data.reaction}`))) return 0;
+      const who = await person(fs, uid);
+      return deliver(env, fs, { uids: [story.data.authorId], topic: 'likes' }, {
+        title: `${who.name} reacted ${view.data.reaction} to your story`,
+        body: 'Tap to see who viewed and reacted.',
+        url: '/',
+        tag: `story-${parts[1]}`,
+        urgency: 'low',
+      }, { exclude: uid });
+    }
+
     case 'officialpost': {
       // An official's post reaches everyone (members who keep "Announcements" on), once.
       if (parts.length !== 2 || parts[0] !== 'posts') return 0;
