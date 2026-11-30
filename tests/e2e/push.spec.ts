@@ -288,3 +288,53 @@ test('reactions on stories', async ({ page, browser }, info) => {
   await page.getByRole('button', { name: 'See who viewed your story' }).click();
   await expect(page.getByLabel('Reacted ❤️')).toBeVisible();
 });
+
+test('full-screen videos: swipe up for the next one', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  // Three video posts (straight into the test database).
+  const now = Date.now();
+  const writes = ['one', 'two', 'three'].map((n, i) => ({
+    update: {
+      name: `projects/demo-siwu/databases/(default)/documents/posts/vid${i}`,
+      fields: {
+        authorId: { stringValue: 'demo_admin' },
+        townId: { stringValue: 'odomi' },
+        text: { stringValue: `Video ${n}` },
+        visibility: { stringValue: 'akpafu' },
+        status: { stringValue: 'published' },
+        pinned: { booleanValue: false },
+        reactionCount: { integerValue: '0' },
+        commentCount: { integerValue: '0' },
+        reactions: { mapValue: { fields: {} } },
+        media: { arrayValue: { values: [{ mapValue: { fields: { type: { stringValue: 'video' }, url: { stringValue: `http://localhost:8787/videos/x/${n}.webm` }, posterUrl: { nullValue: null } } } }] } },
+        createdAt: { timestampValue: new Date(now - i * 60_000).toISOString() },
+      },
+    },
+  }));
+  const r = await fetch('http://127.0.0.1:8080/v1/projects/demo-siwu/databases/(default)/documents:commit', {
+    method: 'POST',
+    headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
+    body: JSON.stringify({ writes }),
+  });
+  expect(r.ok).toBe(true);
+
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('kofi_mensah@example.com');
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.getByRole('link', { name: '▶ Videos' }).click();
+  const viewer = page.getByRole('region', { name: 'Videos' });
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByText('Video one')).toBeInViewport();
+  await page.screenshot({ path: '/tmp/claude-0/videos.png' });
+  // Swipe up → the next video fills the screen.
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 900);
+  await expect(viewer.getByText('Video two')).toBeInViewport();
+  await expect(viewer.getByText('Video one')).not.toBeInViewport();
+  // Back closes the viewer.
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+});

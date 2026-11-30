@@ -255,6 +255,7 @@ function BottomNav({
 }
 
 const moreLinks: { to: string; label: string; icon: IconName }[] = [
+  { to: '/videos', label: 'Videos', icon: 'play' },
   { to: '/events', label: 'Events', icon: 'calendar' },
   { to: '/market', label: 'Marketplace', icon: 'cart' },
   { to: '/directory', label: 'Businesses & jobs', icon: 'globe' },

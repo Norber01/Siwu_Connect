@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { type DocumentSnapshot, collection, getDocs, limit, orderBy, query, startAfter, where } from 'firebase/firestore';
+import { useMe } from '../auth/AuthProvider';
+import { CommentsSheet } from '../components/Comments';
+import { Icon } from '../components/Icon';
+import { slowConnection } from '../components/media';
+import { useToast } from '../components/Toast';
+import { Avatar } from '../components/ui';
+import { VerifiedBadge } from '../components/VerifiedBadge';
+import { useBookmarks } from '../lib/bookmarks';
+import { db } from '../lib/firebase';
+import { goBack } from '../lib/back';
+import { useProfileById } from '../lib/hooks';
+import { createPost, setBookmark, setLike } from '../lib/ops';
+import { fetchMyLikes, fetchPost } from '../lib/queries';
+import { type Post, toPost } from '../lib/types';
+import { friendlyError } from '../lib/util';
+
+/** Videos posted for all of Akpafu, newest first, a page at a time (posts without a video are skipped). */
+async function fetchVideoPage(cursor: DocumentSnapshot | null): Promise<{ items: Post[]; cursor: DocumentSnapshot | null }> {
+  const constraints = [where('visibility', '==', 'akpafu'), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(40)];
+  const q = query(collection(db, 'posts'), ...constraints, ...(cursor ? [startAfter(cursor)] : []));
+  const snap = await getDocs(q);
+  const items = snap.docs.map(toPost).filter((p) => p.media.some((m) => m.type === 'video'));
+  return { items, cursor: snap.docs.length === 40 ? snap.docs[snap.docs.length - 1]! : null };
+}
+
+/**
+ * Full-screen videos, like Reels: swipe up for the next one, down for the previous one. The video on screen plays
+ * (muted until you tap the speaker); the next one is loaded in advance; the rest wait.
+ */
+export function VideosPage() {
+  const { user } = useMe();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const startId = params.get('start');
+  const start = useQuery({ queryKey: ['post', startId], queryFn: () => fetchPost(startId!), enabled: !!startId });
+  const pages = useInfiniteQuery({
+    queryKey: ['videos'],
+    queryFn: ({ pageParam }) => fetchVideoPage(pageParam),
+    initialPageParam: null as DocumentSnapshot | null,
+    getNextPageParam: (last) => last.cursor,
+  });
+  const fromFeed = (pages.data?.pages ?? []).flatMap((p) => p.items);
+  const first = start.data && start.data.media.some((m) => m.type === 'video') ? [start.data] : [];
+  const posts = [...first, ...fromFeed.filter((p) => p.id !== first[0]?.id)];
+
+  const likes = useQuery({
+    queryKey: ['videoLikes', posts.map((p) => p.id).join(',')],
+    queryFn: () => fetchMyLikes(user.uid, posts.map((p) => p.id)),
+    enabled: posts.length > 0,
+  });
+
+  const [active, setActive] = useState(0);
+  const [muted, setMuted] = useState(true);
+  const [commentsFor, setCommentsFor] = useState<Post | null>(null);
+
+  // Keep loading while there are few videos (a page of posts may hold only one or two).
+  useEffect(() => {
+    if (pages.hasNextPage && !pages.isFetchingNextPage && active >= posts.length - 3) void pages.fetchNextPage();
+  }, [active, posts.length, pages]);
+
+  // Fill the screen; no page scrolling behind.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const loading = pages.isPending || (!!startId && start.isPending);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black text-white" role="region" aria-label="Videos">
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-3 pb-6 pt-[calc(10px+env(safe-area-inset-top))]">
+        <button type="button" onClick={() => goBack(navigate)} className="rounded-full p-2 hover:bg-white/10" aria-label="Close videos">
+          <Icon name="back" className="h-6 w-6" />
+        </button>
+        <p className="text-lg font-black">Videos</p>
+        <button type="button" onClick={() => setMuted((m) => !m)} className="rounded-full p-2 text-xl hover:bg-white/10" aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
+          {muted ? '🔇' : '🔊'}
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex h-full items-center justify-center text-white/80">Loading videos…</div>
+      ) : posts.length === 0 ? (
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
+          <p className="text-lg font-bold">No videos yet</p>
+          <p className="text-sm text-white/75">When people post videos for all of Akpafu, they appear here. Share one from Create → Post → Record video.</p>
+        </div>
+      ) : (
+        <div className="h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none]">
+          {posts.map((p, i) => (
+            <VideoSlide
+              key={p.id}
+              post={p}
+              index={i}
+              active={i === active}
+              near={Math.abs(i - active) <= 1}
+              muted={muted}
+              liked={likes.data?.get(p.id) ?? null}
+              onVisible={setActive}
+              onComments={() => setCommentsFor(p)}
+            />
+          ))}
+          {pages.isFetchingNextPage && <div className="flex h-24 items-center justify-center text-sm text-white/70">Loading more…</div>}
+        </div>
+      )}
+      {commentsFor && <CommentsSheet post={commentsFor} onClose={() => setCommentsFor(null)} />}
+    </div>
+  );
+}
+
+function VideoSlide({
+  post,
+  index,
+  active,
+  near,
+  muted,
+  liked: initialLiked,
+  onVisible,
+  onComments,
+}: {
+  post: Post;
+  index: number;
+  active: boolean;
+  near: boolean;
+  muted: boolean;
+  liked: string | null;
+  onVisible: (i: number) => void;
+  onComments: () => void;
+}) {
+  const { user, profile } = useMe();
+  const toast = useToast();
+  const box = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [liked, setLiked] = useState(!!initialLiked);
+  const [likes, setLikes] = useState(post.reactionCount);
+  const saved = useBookmarks().has(post.id);
+  const { data: author } = useProfileById(post.authorId);
+  const m = post.media.find((x) => x.type === 'video')!;
+  useEffect(() => setLiked(!!initialLiked), [initialLiked]);
+
+  // Which slide is on screen.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => e && e.intersectionRatio > 0.6 && onVisible(index), { threshold: [0.6] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [index, onVisible]);
+
+  // Only the slide on screen plays; it starts from the beginning each time you come to it.
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (active) {
+      setPaused(false);
+      void v.play().catch(() => setPaused(true));
+    } else {
+      v.pause();
+      if (v.currentTime > 0) v.currentTime = 0;
+    }
+  }, [active, near]);
+
+  const togglePlay = useCallback(() => {
+    const v = video.current;
+    if (!v) return;
+    if (v.paused) {
+      void v.play();
+      setPaused(false);
+    } else {
+      v.pause();
+      setPaused(true);
+    }
+  }, []);
+
+  const like = async () => {
+    const next = !liked;
+    setLiked(next);
+    setLikes((n) => n + (next ? 1 : -1));
+    try {
+      await setLike(db, user.uid, post, next);
+    } catch (e) {
+      setLiked(!next);
+      setLikes((n) => n + (next ? -1 : 1));
+      toast(friendlyError(e), 'error');
+    }
+  };
+  const repost = async () => {
+    try {
+      await createPost(db, user.uid, { townId: profile.hometownId as never, text: '', visibility: 'akpafu' }, [], { quoteOf: { id: post.quoteOf ?? post.id, authorId: post.authorId } });
+      toast('Reposted 🔁');
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    }
+  };
+  const share = async () => {
+    const url = `${window.location.origin}/p/${post.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Siwu Connect', text: post.text.slice(0, 100), url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast('Link copied.');
+      }
+    } catch {
+      // cancelled
+    }
+  };
+  const save = () =>
+    void setBookmark(db, user.uid, post.id, !saved)
+      .then(() => toast(saved ? 'Removed from saved.' : 'Saved 🔖'))
+      .catch((e) => toast(friendlyError(e), 'error'));
+
+  const action = 'flex flex-col items-center gap-0.5 text-xs font-bold drop-shadow';
+  return (
+    <div ref={box} className="relative h-[100dvh] w-full snap-start snap-always" aria-label="Video">
+      <video
+        ref={video}
+        src={near ? (m.lowUrl && slowConnection() ? m.lowUrl : m.url) : undefined}
+        poster={m.posterUrl ?? undefined}
+        muted={muted}
+        loop
+        playsInline
+        preload={near ? 'auto' : 'none'}
+        onClick={togglePlay}
+        className="h-full w-full bg-black object-contain"
+      />
+      {paused && (
+        <button type="button" onClick={togglePlay} aria-label="Play" className="absolute inset-0 flex items-center justify-center">
+          <span className="rounded-full bg-black/40 p-5 text-5xl leading-none">▶</span>
+        </button>
+      )}
+
+      {/* Actions, on the right like Reels */}
+      <div className="absolute bottom-[calc(96px+env(safe-area-inset-bottom))] right-3 z-10 flex flex-col items-center gap-5">
+        <button type="button" onClick={() => void like()} className={action} aria-pressed={liked} aria-label={liked ? 'Unlike' : 'Like'}>
+          <Icon name="heart" filled={liked} className={`h-8 w-8 ${liked ? 'text-pink-500' : ''}`} />
+          {likes > 0 && likes}
+        </button>
+        <button type="button" onClick={onComments} className={action} aria-label="Comments">
+          <Icon name="comment" className="h-8 w-8" />
+          {post.commentCount > 0 && post.commentCount}
+        </button>
+        <button type="button" onClick={() => void repost()} className={action} aria-label="Repost">
+          <Icon name="repeat" className="h-8 w-8" />
+        </button>
+        <button type="button" onClick={() => void share()} className={action} aria-label="Share">
+          <Icon name="share" className="h-8 w-8" />
+        </button>
+        <button type="button" onClick={save} className={action} aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save'}>
+          <Icon name="bookmark" filled={saved} className="h-8 w-8" />
+        </button>
+      </div>
+
+      {/* Who posted it, and the text */}
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/70 to-transparent px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pr-20 pt-12">
+        {author && (
+          <Link to={`/u/${author.username}`} className="flex items-center gap-2 font-bold">
+            <Avatar url={author.photoUrl} name={author.displayName} size={36} />
+            <span className="truncate">{author.displayName}</span>
+            {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-4 w-4" />}
+          </Link>
+        )}
+        {post.text && <p className="mt-2 line-clamp-3 text-sm text-white/95">{post.text}</p>}
+        <Link to={`/p/${post.id}`} className="mt-1 inline-block text-xs font-semibold text-white/75 underline">
+          Open post
+        </Link>
+      </div>
+    </div>
+  );
+}

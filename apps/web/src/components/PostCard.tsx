@@ -506,7 +506,7 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
             ) : (
               <RichText text={post.text} />
             )}
-            <MediaGallery media={post.media} />
+            <MediaGallery media={post.media} postId={post.id} />
             {post.quoteOf && <QuotedPost id={post.quoteOf} />}
             {post.poll && <PollView post={post} />}
             {post.visibility === 'town' && <p className="mt-2 text-xs text-gray-600">Shared in this town's feed only</p>}

@@ -1,3 +1,4 @@
+import { VideosPage } from './pages/videos';
 import { InstallPrompt } from './components/InstallPrompt';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { SavedPage } from './pages/saved';
@@ -144,6 +145,7 @@ function AppRoutes() {
           <Route path="/market/:listingId" element={<ListingDetailPage />} />
           <Route path="/market/:listingId/edit" element={<ListingFormPage />} />
           <Route path="/sports" element={<SportsPage />} />
+          <Route path="/videos" element={<VideosPage />} />
           <Route path="/sports/new" element={<MatchFormPage />} />
           <Route path="/sports/:matchId" element={<MatchDetailPage />} />
           <Route path="/admin/*" element={<Suspense fallback={<PageSpinner />}><AdminPage /></Suspense>} />

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useBackToClose } from '../lib/back';
 import { useCrop } from './Cropper';
 import { autoplayOn } from '../lib/autoplay';
@@ -431,7 +432,7 @@ export function FeedVideo({ m, single }: { m: MediaItem; single: boolean }) {
 }
 
 /** Photos and videos on a post, with a full-screen photo viewer (swipe or arrows to move between photos). */
-export function MediaGallery({ media }: { media: MediaItem[] }) {
+export function MediaGallery({ media, postId }: { media: MediaItem[]; postId?: string }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!media.length) return null;
   const images = media.filter((m) => m.type === 'image');
@@ -459,7 +460,18 @@ export function MediaGallery({ media }: { media: MediaItem[] }) {
                 />
               </button>
             ) : (
-              <FeedVideo m={m} single={single} />
+              <>
+                <FeedVideo m={m} single={single} />
+                {postId && (
+                  <Link
+                    to={`/videos?start=${postId}`}
+                    aria-label="Watch full screen"
+                    className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white"
+                  >
+                    ⛶ Full screen
+                  </Link>
+                )}
+              </>
             )}
           </div>
         ))}

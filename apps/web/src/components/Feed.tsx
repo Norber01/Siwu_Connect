@@ -141,6 +141,9 @@ export function QuickActions({ townId }: { townId?: string }) {
           <Icon name="edit" className="h-4 w-4" /> Post update
         </Link>
       )}
+      <Link to="/videos" className={`${pill} bg-white text-brand-900 shadow-sm ring-1 ring-sand-200`}>
+        ▶ Videos
+      </Link>
       <Link to="/events" className={`${pill} bg-white text-brand-900 shadow-sm ring-1 ring-sand-200`}>
         Events
       </Link>
