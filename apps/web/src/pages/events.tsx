@@ -267,7 +267,7 @@ export function EventDetailPage() {
       setConfirm(null);
       void qc.invalidateQueries({ queryKey: ['events'] });
       if (confirm === 'cancel') void q.refetch();
-      else navigate('/events');
+      else navigate('/events', { replace: true });
     } catch (err) {
       toast(friendlyError(err), 'error');
     }

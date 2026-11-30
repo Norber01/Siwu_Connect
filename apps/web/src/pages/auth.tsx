@@ -136,7 +136,7 @@ export function LoginPage() {
     setError(null);
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -197,7 +197,7 @@ export function RegisterPage() {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       void sendEmailVerification(cred.user).catch(() => {});
-      navigate('/onboarding');
+      navigate('/onboarding', { replace: true });
     } catch (err) {
       setError(friendlyError(err));
     } finally {

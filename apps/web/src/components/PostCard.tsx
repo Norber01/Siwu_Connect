@@ -1,3 +1,4 @@
+import { useBackToClose } from '../lib/back';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { VerifiedBadge } from './VerifiedBadge';
 import { Link, useNavigate } from 'react-router-dom';
@@ -259,6 +260,7 @@ async function sharePost(post: Post, toast: (m: string, k?: 'success' | 'error')
 function ShareButton({ post }: { post: Post }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  useBackToClose(open, () => setOpen(false));
   const [sending, setSending] = useState(false);
   const first = post.media.find((m) => m.type === 'image');
   return (
@@ -316,6 +318,7 @@ function RepostButton({ post, disabled }: { post: Post; disabled: boolean }) {
   const navigate = useNavigate();
   const invalidate = useInvalidatePosts();
   const [open, setOpen] = useState(false);
+  useBackToClose(open, () => setOpen(false));
   const [busy, setBusy] = useState(false);
   // Reposting a repost shares the original.
   const target = post.quoteOf && !post.text && !post.media.length ? post.quoteOf : post.id;
@@ -382,6 +385,7 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
   const pressTimer = useRef<number | undefined>(undefined);
   const held = useRef(false);
   const pickerRef = useRef<HTMLDivElement>(null);
+  useBackToClose(picker, () => setPicker(false));
   // Tapping anywhere else closes the emoji picker.
   useEffect(() => {
     if (!picker) return;
@@ -444,7 +448,7 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
       }
       setConfirm(null);
       invalidate();
-      if (!linkToDetail) navigate('/');
+      if (!linkToDetail) navigate('/', { replace: true });
     } catch (e) {
       toast(friendlyError(e), 'error');
     } finally {

@@ -1,3 +1,4 @@
+import { useBackToClose } from '../lib/back';
 import { useCrop } from '../components/Cropper';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -195,6 +196,7 @@ function StoryViewer({
 }) {
   const { user } = useMe();
   const toast = useToast();
+  useBackToClose(true, onClose);
   const [g, setG] = useState(start);
   const [i, setI] = useState(() => Math.max(0, groups[start]!.items.findIndex((s) => !loadSeen().has(s.id))));
   const [progress, setProgress] = useState(0);
@@ -499,7 +501,7 @@ export function NewStoryPage() {
       }
       void qc.invalidateQueries({ queryKey: ['stories'] });
       toast('Your story is up for 24 hours ✨');
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (e) {
       setError(isPermissionDenied(e) ? 'Wait a few seconds between stories.' : e instanceof Error && !('code' in e) && !('status' in e) ? e.message : friendlyError(e));
     } finally {

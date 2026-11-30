@@ -1,3 +1,4 @@
+import { openTab, useBackToClose, useTrackPages } from '../lib/back';
 import { useShowOnScrollUp } from '../lib/scroll';
 import { usePushNavigation } from './PushSettings';
 import { useCallback, useEffect, useState } from 'react';
@@ -59,6 +60,7 @@ export function AppLayout() {
   const wide = useMedia('(min-width: 640px)');
   useActivityHeartbeat(profile?.uid, profile?.status === 'active');
   usePushNavigation();
+  useTrackPages(location.pathname);
   // Like X: the top and bottom bars slide away while scrolling down the feed, and come back when scrolling up.
   // (Not in a chat, where the message box sits just above the bottom bar.)
   const scrollShow = useShowOnScrollUp();
@@ -166,6 +168,17 @@ function BadgeSource({ onChange }: { onChange: (b: Badges) => void }) {
   return null;
 }
 
+/** Tabs open like in an app (see lib/back.ts): no pile-up in history; Back from a tab returns Home. */
+function useTabClick() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return (to: string) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openTab(navigate, location.pathname, to);
+  };
+}
+
 function BottomNav({
   badges,
   onCreate,
@@ -179,6 +192,7 @@ function BottomNav({
   canCreate: boolean;
   hidden: boolean;
 }) {
+  const tab = useTabClick();
   const item = (isActive: boolean) =>
     `flex h-[60px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${isActive ? 'text-brand-800' : 'text-gray-500'}`;
   return (
@@ -190,7 +204,7 @@ function BottomNav({
     >
       <ul className="grid grid-cols-5 items-end">
         <li>
-          <NavLink to="/" end aria-label="Home" className={({ isActive }) => item(isActive)}>
+          <NavLink to="/" end aria-label="Home" onClick={tab('/')} className={({ isActive }) => item(isActive)}>
             {({ isActive }) => (
               <>
                 <Icon name="home" filled={isActive} className="h-6 w-6" /> Home
@@ -199,7 +213,7 @@ function BottomNav({
           </NavLink>
         </li>
         <li>
-          <NavLink to="/sports" aria-label="Sports" className={({ isActive }) => item(isActive)}>
+          <NavLink to="/sports" aria-label="Sports" onClick={tab('/sports')} className={({ isActive }) => item(isActive)}>
             {({ isActive }) => (
               <>
                 <Icon name="ball" className={`h-6 w-6 ${isActive ? "stroke-[2.4]" : ""}`} /> Sports
@@ -218,7 +232,7 @@ function BottomNav({
           </button>
         </li>
         <li>
-          <NavLink to="/chat" aria-label={badges.chat ? `Chat, ${badges.chat} unread` : 'Chat'} className={({ isActive }) => item(isActive)}>
+          <NavLink to="/chat" aria-label={badges.chat ? `Chat, ${badges.chat} unread` : 'Chat'} onClick={tab('/chat')} className={({ isActive }) => item(isActive)}>
             {({ isActive }) => (
               <>
                 <span className="relative">
@@ -249,6 +263,7 @@ const moreLinks: { to: string; label: string; icon: IconName }[] = [
 ];
 
 function SideNav({ onCreate, onFeedback, badges }: { onCreate: () => void; onFeedback: () => void; badges: Badges }) {
+  const tab = useTabClick();
   const { profile, role } = useMe();
   const items: { to: string; label: string; icon: IconName; end?: boolean; badge?: number; aria?: string }[] = [
     ...tabs.map((t) => ({ ...t, badge: t.to === '/notifications' ? badges.notifications : t.to === '/chat' ? badges.chat : 0 })),
@@ -274,6 +289,7 @@ function SideNav({ onCreate, onFeedback, badges }: { onCreate: () => void; onFee
               <NavLink
                 to={n.to}
                 end={n.end}
+                onClick={tab(n.to)}
                 title={n.label}
                 aria-label={n.badge ? `${n.label}, ${n.badge} unread` : n.aria}
                 className={({ isActive }) =>
@@ -321,6 +337,7 @@ function Drawer({ onClose, onFeedback, admin }: { onClose: () => void; onFeedbac
   const { profile, signOut } = useAuth();
   const f = useFriendships();
   const navigate = useNavigate();
+  useBackToClose(true, onClose);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', key);

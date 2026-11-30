@@ -504,7 +504,7 @@ export function MatchDetailPage() {
             onClick={async () => {
               try {
                 await deleteMatch(db, m.id);
-                navigate('/sports');
+                navigate('/sports', { replace: true });
               } catch (e) {
                 toast(friendlyError(e), 'error');
               }

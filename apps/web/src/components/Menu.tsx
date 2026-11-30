@@ -1,3 +1,4 @@
+import { useBackToClose } from '../lib/back';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
 
@@ -12,6 +13,7 @@ export interface MenuItem {
 export function Menu({ items, label = 'More actions' }: { items: MenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  useBackToClose(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;

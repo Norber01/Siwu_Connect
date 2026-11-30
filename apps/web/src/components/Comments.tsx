@@ -1,3 +1,4 @@
+import { useBackToClose } from '../lib/back';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -315,6 +316,7 @@ function CommentAuthor({ uid }: { uid: string }) {
 /** TikTok-style: comments slide up over the feed; the post stays where it was. */
 export function CommentsSheet({ post, onClose }: { post: Post; onClose: () => void }) {
   const { profile } = useMe();
+  useBackToClose(true, onClose);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const t = requestAnimationFrame(() => setShown(true));

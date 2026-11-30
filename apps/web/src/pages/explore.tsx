@@ -313,7 +313,7 @@ export function EntryDetailPage() {
       else await setEntryStatus(db, e.id, 'deleted');
       setConfirm(null);
       void qc.invalidateQueries({ queryKey: ['directory'] });
-      navigate(`/directory?kind=${e.kind}`);
+      navigate(`/directory?kind=${e.kind}`, { replace: true });
     } catch (x) {
       toast(friendlyError(x), 'error');
     }

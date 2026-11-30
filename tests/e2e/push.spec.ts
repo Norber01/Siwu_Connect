@@ -206,3 +206,47 @@ test('officials: gold badge, message requests instead of friend requests; hometo
   await ctx.close();
   await ctx2.close();
 });
+
+test('the Back button works like in an app', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('kofi_mensah@example.com');
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('article', { name: 'Post' }).first().waitFor();
+
+  // Back closes the comments first, and stays on the page.
+  await page.getByRole('link', { name: /^Comment/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Comments' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'Comments' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+
+  // Back closes the Create window. (Scroll up first: the bottom bar hides while scrolling down.)
+  await page.mouse.wheel(0, -2000);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('dialog', { name: 'Create' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'Create' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+
+  // Tabs don't pile up: Home → Chat → Sports, then Back returns Home.
+  await page.getByRole('link', { name: /^Chat/ }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.getByRole('link', { name: 'Sports' }).click();
+  await expect(page).toHaveURL(/\/sports$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+
+  // After posting, Back doesn't return to the post form.
+  await page.goto('/new');
+  await page.getByLabel('Your post').fill(`Back button check ${Date.now()}`);
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.getByText('Your post is live.')).toBeVisible();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/new/);
+});

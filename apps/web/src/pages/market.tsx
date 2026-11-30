@@ -159,7 +159,7 @@ export function ListingDetailPage() {
       toast('Listing removed.');
       setConfirm(null);
       void qc.invalidateQueries({ queryKey: ['listings'] });
-      navigate('/market');
+      navigate('/market', { replace: true });
     } catch (e) {
       toast(friendlyError(e), 'error');
     }

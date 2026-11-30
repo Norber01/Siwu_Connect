@@ -1,3 +1,4 @@
+import { useBackToClose } from '../lib/back';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react';
 import EasyCrop, { type Area } from 'react-easy-crop';
 import { Button } from './ui';
@@ -72,6 +73,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   const [area, setArea] = useState<Area | null>(null);
   const [busy, setBusy] = useState(false);
   const aspect = SHAPES[shape].aspect ?? natural;
+  useBackToClose(true, () => onDone(null));
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onDone(null);

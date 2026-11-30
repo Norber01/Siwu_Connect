@@ -1,6 +1,7 @@
+import { goBack, useBackToClose } from '../lib/back';
 import { createPortal } from 'react-dom';
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, forwardRef, useEffect, useId, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { townShortName } from '@siwu/shared';
 import { Icon, type IconName } from './Icon';
 
@@ -239,6 +240,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  useBackToClose(open, onClose); // the phone's Back button closes the window
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -274,11 +276,12 @@ export function Modal({
 }
 
 export function PageHeader({ title, back, actions }: { title: ReactNode; back?: boolean; actions?: ReactNode }) {
+  const navigate = useNavigate();
   return (
     <div className="mb-3 flex items-center gap-2">
       {back && (
         <button
-          onClick={() => window.history.length > 1 ? window.history.back() : (window.location.href = '/')}
+          onClick={() => goBack(navigate)}
           className="-ml-2 rounded-lg p-2 text-gray-700 hover:bg-sand-200/60"
           aria-label="Go back"
         >

@@ -1,3 +1,4 @@
+import { useBackToClose } from '../lib/back';
 import { useCrop } from '../components/Cropper';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { VerifiedBadge } from '../components/VerifiedBadge';
@@ -768,6 +769,7 @@ export function ChatRoomPage() {
   const [text, setText] = useState('');
   const crop = useCrop();
   const [picker, setPicker] = useState(false);
+  useBackToClose(picker, () => setPicker(false));
   const saveSticker = useSaveSticker();
   // The message box shrinks back after sending.
   useEffect(() => {
@@ -1410,6 +1412,7 @@ function MessageActions({
   canReact: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  useBackToClose(open, () => setOpen(false));
   // Where the menu goes on screen: always fully visible (never past the left or right edge).
   const [pos, setPos] = useState<{ left: number; top: number; width: number; below: boolean }>({ left: 8, top: 0, width: 264, below: false });
   const ref = useRef<HTMLDivElement>(null);
