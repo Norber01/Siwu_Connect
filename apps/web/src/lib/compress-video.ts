@@ -1,6 +1,6 @@
 /**
- * Makes phone videos smaller before upload: re-encodes to at most 720p H.264 MP4 with the
- * index at the front ("fast start"), so it uploads faster and starts playing sooner.
+ * Makes big phone videos smaller before upload: videos over 20 MB (or 4K) are re-encoded to 720p H.264 MP4 at high
+ * quality, with the index at the front ("fast start"). Smaller videos are uploaded as they are (best quality).
  * Uses the phone's built-in video encoder (WebCodecs). If the phone can't do it, or the
  * result isn't smaller, the original file is used.
  */
@@ -13,8 +13,8 @@ export async function compressVideo(
   const maxSide = opts.maxSide ?? 1280;
   const original = { blob: file as Blob, type: file.type, width: info.width, height: info.height };
   const longSide = Math.max(info.width, info.height);
-  // Already small: nothing to gain.
-  if (!opts.light && file.size < 4 * 1024 * 1024 && longSide <= maxSide) return original;
+  // Up to 20 MB (and not 4K): uploaded as it is — full quality and no waiting on the phone.
+  if (!opts.light && file.size <= 20 * 1024 * 1024 && longSide <= 1920) return original;
   if (opts.light && longSide <= maxSide) return original;
   if (typeof window === 'undefined' || !('VideoEncoder' in window)) return original;
   try {
@@ -32,11 +32,11 @@ export async function compressVideo(
       video: {
         ...(scale < 1 ? (landscape ? { width } : { height }) : {}),
         codec: 'avc',
-        quality: opts.light ? mb.QUALITY_LOW : mb.QUALITY_MEDIUM,
+        quality: opts.light ? mb.QUALITY_LOW : mb.QUALITY_HIGH,
         forceTranscode: true,
         frameRate: 30,
       },
-      audio: { codec: 'aac', quality: opts.light ? mb.QUALITY_LOW : mb.QUALITY_MEDIUM },
+      audio: { codec: 'aac', quality: opts.light ? mb.QUALITY_LOW : mb.QUALITY_HIGH },
     });
     if (!conversion.isValid) return original;
     conversion.onProgress = (p) => onProgress(p);

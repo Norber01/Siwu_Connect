@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { type DocumentSnapshot, collection, getDocs, limit, orderBy, query, startAfter, where } from 'firebase/firestore';
+import { type DocumentSnapshot, type QueryConstraint, collection, getDocs, limit, orderBy, query, startAfter, where } from 'firebase/firestore';
 import { useMe } from '../auth/AuthProvider';
 import { CommentsSheet } from '../components/Comments';
 import { Icon } from '../components/Icon';
@@ -18,13 +18,31 @@ import { fetchMyLikes, fetchPost } from '../lib/queries';
 import { type Post, toPost } from '../lib/types';
 import { friendlyError } from '../lib/util';
 
-/** Videos posted for all of Akpafu, newest first, a page at a time (posts without a video are skipped). */
-async function fetchVideoPage(cursor: DocumentSnapshot | null): Promise<{ items: Post[]; cursor: DocumentSnapshot | null }> {
-  const constraints = [where('visibility', '==', 'akpafu'), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(40)];
-  const q = query(collection(db, 'posts'), ...constraints, ...(cursor ? [startAfter(cursor)] : []));
-  const snap = await getDocs(q);
-  const items = snap.docs.map(toPost).filter((p) => p.media.some((m) => m.type === 'video'));
-  return { items, cursor: snap.docs.length === 40 ? snap.docs[snap.docs.length - 1]! : null };
+type Cursor = DocumentSnapshot | null | 'end';
+interface VideoCursor {
+  all: Cursor;
+  town: Cursor;
+}
+
+/** One page of posts from one source (All Akpafu, or my town), newest first. */
+async function readPage(constraints: QueryConstraint[], cursor: Cursor): Promise<{ posts: Post[]; next: Cursor }> {
+  if (cursor === 'end') return { posts: [], next: 'end' };
+  const snap = await getDocs(query(collection(db, 'posts'), ...constraints, orderBy('createdAt', 'desc'), limit(40), ...(cursor ? [startAfter(cursor)] : [])));
+  return { posts: snap.docs.map(toPost), next: snap.docs.length === 40 ? snap.docs[snap.docs.length - 1]! : 'end' };
+}
+
+/** Videos for all of Akpafu plus my town's own videos, newest first (posts without a video are skipped). */
+async function fetchVideoPage(townId: string, c: VideoCursor): Promise<{ items: Post[]; cursor: VideoCursor | null }> {
+  const [all, town] = await Promise.all([
+    readPage([where('visibility', '==', 'akpafu'), where('status', '==', 'published')], c.all),
+    readPage([where('townId', '==', townId), where('status', '==', 'published')], c.town),
+  ]);
+  const seen = new Set<string>();
+  const items = [...all.posts, ...town.posts]
+    .filter((p) => p.media.some((m) => m.type === 'video') && !seen.has(p.id) && seen.add(p.id))
+    .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+  const cursor = all.next === 'end' && town.next === 'end' ? null : { all: all.next, town: town.next };
+  return { items, cursor };
 }
 
 /**
@@ -32,15 +50,15 @@ async function fetchVideoPage(cursor: DocumentSnapshot | null): Promise<{ items:
  * (muted until you tap the speaker); the next one is loaded in advance; the rest wait.
  */
 export function VideosPage() {
-  const { user } = useMe();
+  const { user, profile } = useMe();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const startId = params.get('start');
   const start = useQuery({ queryKey: ['post', startId], queryFn: () => fetchPost(startId!), enabled: !!startId });
   const pages = useInfiniteQuery({
-    queryKey: ['videos'],
-    queryFn: ({ pageParam }) => fetchVideoPage(pageParam),
-    initialPageParam: null as DocumentSnapshot | null,
+    queryKey: ['videos', profile.hometownId],
+    queryFn: ({ pageParam }) => fetchVideoPage(profile.hometownId, pageParam),
+    initialPageParam: { all: null, town: null } as VideoCursor,
     getNextPageParam: (last) => last.cursor,
   });
   const fromFeed = (pages.data?.pages ?? []).flatMap((p) => p.items);
@@ -90,7 +108,7 @@ export function VideosPage() {
       ) : posts.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
           <p className="text-lg font-bold">No videos yet</p>
-          <p className="text-sm text-white/75">When people post videos for all of Akpafu, they appear here. Share one from Create → Post → Record video.</p>
+          <p className="text-sm text-white/75">Videos for all of Akpafu and from your town appear here. Share one from Create → Post → Record video.</p>
         </div>
       ) : (
         <div className="h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none]">

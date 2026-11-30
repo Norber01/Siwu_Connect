@@ -173,25 +173,31 @@ export function MediaPicker({
           ).catch(() => null);
           if (poster) posterUrl = await uploadWithProgress('/uploads/image', poster, () => {}).catch(() => null);
         }
-        // Shrink big phone videos first (to 720p) so they upload and play much faster.
-        update(id, { stage: 'Preparing video…' });
-        const small = await compressVideo(file, info, (f) => update(id, { progress: f * 0.5 }));
+        // Only big videos (over 20 MB or 4K) are made smaller first; others go up as they are, in full quality.
+        const big = file.size > 20 * 1024 * 1024;
+        if (big) update(id, { stage: 'Preparing video…' });
+        const small = await compressVideo(file, info, (f) => update(id, { progress: f * 0.4 }));
         update(id, { stage: null });
-        const base = small.blob === file ? 0 : 0.5;
+        const base = small.blob === file ? 0 : 0.4;
+        // While the video uploads, the phone makes a light 360p copy for people on slow data (videos over 8 MB only).
+        const lightJob =
+          file.size > 8 * 1024 * 1024
+            ? compressVideo(file, info, () => {}, { maxSide: 640, light: true })
+                .then((light) =>
+                  light.blob !== file ? uploadWithProgress('/uploads/video', new Blob([light.blob], { type: light.type }), () => {}) : null,
+                )
+                .catch(() => null)
+            : Promise.resolve(null);
         const url = await uploadWithProgress(
           '/uploads/video',
           new Blob([small.blob], {
             type: small.blob === file ? type : small.type,
           }),
-          (f) => update(id, { progress: base + f * (1 - base) }),
+          (f) => update(id, { progress: base + f * (1 - base) * 0.95 }),
         );
-        // A light 360p copy for people on slow data (skipped when the phone can't make one).
-        let lowUrl: string | null = null;
-        update(id, { stage: 'Making a data-saver copy…' });
-        const light = await compressVideo(file, info, () => {}, { maxSide: 640, light: true }).catch(() => null);
-        if (light && light.blob !== file)
-          lowUrl = await uploadWithProgress('/uploads/video', new Blob([light.blob], { type: light.type }), () => {}).catch(() => null);
-        update(id, { stage: null });
+        update(id, { stage: 'Finishing…' });
+        const lowUrl = await lightJob;
+        update(id, { stage: null, progress: 1 });
         item = {
           type: 'video',
           url,

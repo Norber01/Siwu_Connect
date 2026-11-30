@@ -294,14 +294,20 @@ test('full-screen videos: swipe up for the next one', async ({ page }, info) => 
   execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
   // Three video posts (straight into the test database).
   const now = Date.now();
-  const writes = ['one', 'two', 'three'].map((n, i) => ({
+  const writes = [
+    ['one', 'akpafu', 'odomi'],
+    ['two', 'akpafu', 'odomi'],
+    ['three', 'akpafu', 'odomi'],
+    ['todzi', 'town', 'todzi'], // Kofi's town only: shown to him
+    ['sokpo', 'town', 'sokpo'], // another town only: not shown
+  ].map(([n, visibility, townId], i) => ({
     update: {
       name: `projects/demo-siwu/databases/(default)/documents/posts/vid${i}`,
       fields: {
         authorId: { stringValue: 'demo_admin' },
-        townId: { stringValue: 'odomi' },
+        townId: { stringValue: townId! },
         text: { stringValue: `Video ${n}` },
-        visibility: { stringValue: 'akpafu' },
+        visibility: { stringValue: visibility! },
         status: { stringValue: 'published' },
         pinned: { booleanValue: false },
         reactionCount: { integerValue: '0' },
@@ -334,6 +340,9 @@ test('full-screen videos: swipe up for the next one', async ({ page }, info) => 
   await page.mouse.wheel(0, 900);
   await expect(viewer.getByText('Video two')).toBeInViewport();
   await expect(viewer.getByText('Video one')).not.toBeInViewport();
+  // Kofi's town's own videos are included; other towns' town-only videos are not.
+  await expect(viewer.getByText('Video todzi')).toHaveCount(1);
+  await expect(viewer.getByText('Video sokpo')).toHaveCount(0);
   // Back closes the viewer.
   await page.goBack();
   await expect(viewer).toHaveCount(0);
