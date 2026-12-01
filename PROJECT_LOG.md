@@ -351,3 +351,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Play pre-review: Advertising ID = No (the app has no AD_ID permission, no ads SDK). Added public **Child safety standards** page at /child-safety (CSAE zero tolerance, reporting, actions, contact privacy@siwuconnect.com), linked from footer and Settings → About, added to sitemap; site deployed.
 - Play App signing key SHA-256 (14:6F:64:…:DB:C4) added to ANDROID_CERT_SHA256 alongside the upload key; site deployed — the Play version opens full-screen.
 - Play's post-quantum app signing key SHA-256 (A9:DF:67:…:7F:7F) added to ANDROID_CERT_SHA256 (Play signs with a classical + a quantum-ready key); assetlinks also served on www without redirect.
+- Real Play signer found from Play's signed universal APK: 66:13:99:…:0C (CN=Android, Google Inc. — differs from the Console's displayed keys). Added to ANDROID_CERT_SHA256.
