@@ -348,3 +348,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Built the Android app (Trusted Web Activity) here instead of on PWABuilder: package `com.siwuconnect.app`, version 1.0.1 (code 2), min SDK 24 (Play requirement), target SDK 36. Project in `apps/android` (see BUILD.md).
 - Signed with a new upload key, given privately to the founder (never committed). Upload key fingerprint added to `ANDROID_CERT_SHA256`; site redeployed, so assetlinks.json is live.
 - Next: founder uploads the `.aab` to the closed test and sends the Play App signing SHA-256 so it can be added too.
+- Play pre-review: Advertising ID = No (the app has no AD_ID permission, no ads SDK). Added public **Child safety standards** page at /child-safety (CSAE zero tolerance, reporting, actions, contact privacy@siwuconnect.com), linked from footer and Settings → About, added to sitemap; site deployed.

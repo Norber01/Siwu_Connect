@@ -139,3 +139,61 @@ export function DeleteAccountPage() {
     </Doc>
   );
 }
+
+/** Public page (no sign-in needed): our child safety standards — required by Google Play for social apps. */
+export function ChildSafetyPage() {
+  return (
+    <Doc title="Child safety standards">
+      <p>
+        Siwu Connect has <strong>zero tolerance for child sexual abuse and exploitation (CSAE)</strong>, including child sexual abuse
+        material (CSAM), grooming, sextortion and any content that sexualises children. This applies to posts, comments, stories, chat
+        messages, photos, videos, profiles, events and listings.
+      </p>
+      <h2>Who can use Siwu Connect</h2>
+      <ul>
+        <li>You must be at least {MIN_AGE} years old to create an account, and you confirm your age when you sign up.</li>
+        <li>Accounts we find belong to someone under {MIN_AGE} are removed.</li>
+      </ul>
+      <h2>What is not allowed</h2>
+      <ul>
+        <li>Any sexual or sexualised image, video or text involving a child.</li>
+        <li>Contacting a child to build trust for sexual purposes (grooming), or asking a child for images.</li>
+        <li>Threatening to share someone's images to get money or more images (sextortion).</li>
+        <li>Sharing, asking for or linking to child sexual abuse material anywhere on Siwu Connect.</li>
+      </ul>
+      <h2>How to report</h2>
+      <ul>
+        <li>
+          In the app, tap <strong>Report</strong> on any post, comment, story, chat message, profile, event or listing. Choose the closest
+          reason and write "child safety" in the details.
+        </li>
+        <li>
+          Or email <a className="underline" href={`mailto:${PRIVACY_EMAIL}?subject=Child%20safety%20report`}>{PRIVACY_EMAIL}</a> with the
+          subject "Child safety report". Do not attach or forward the material itself — send the username and a description or link.
+        </li>
+        <li>You can also block anyone at any time from their profile or the chat.</li>
+        <li>If a child is in immediate danger, call the police first (in Ghana, call 191).</li>
+      </ul>
+      <h2>What we do</h2>
+      <ul>
+        <li>Moderators review child safety reports first, ahead of other reports.</li>
+        <li>We remove the content and permanently suspend the account involved.</li>
+        <li>
+          We report child sexual abuse material and exploitation to the authorities: in Ghana, the Ghana Police Service (DOVVSU) and the
+          Cyber Security Authority, and to the relevant national authority where the person or child is in another country.
+        </li>
+        <li>We keep the records needed to help the authorities, as the law requires.</li>
+      </ul>
+      <h2>Contact</h2>
+      <p>
+        Our child safety contact is the Siwu Connect founding team, at{' '}
+        <a className="underline" href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. We comply with the child safety laws of Ghana and
+        of the countries where Siwu Connect is used.
+      </p>
+      <p>
+        See also our <Link to="/rules" className="underline">community rules</Link> and{' '}
+        <Link to="/privacy" className="underline">privacy notice</Link>.
+      </p>
+    </Doc>
+  );
+}

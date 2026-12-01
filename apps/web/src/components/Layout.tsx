@@ -471,7 +471,7 @@ function RightRail() {
         </section>
       )}
       <p className="px-2 text-xs text-gray-500">
-        <Link to="/rules" className="hover:underline">Community rules</Link> · <Link to="/privacy" className="hover:underline">Privacy</Link> · Siwu Connect
+        <Link to="/rules" className="hover:underline">Community rules</Link> · <Link to="/privacy" className="hover:underline">Privacy</Link> · <Link to="/child-safety" className="hover:underline">Child safety</Link> · Siwu Connect
       </p>
     </aside>
   );

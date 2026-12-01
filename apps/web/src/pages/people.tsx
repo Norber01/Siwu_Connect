@@ -580,7 +580,8 @@ export function SettingsPage() {
           </div>
           <p className="text-sm">
             <Link to="/rules" className="text-brand-800 underline">Community rules</Link> ·{' '}
-            <Link to="/privacy" className="text-brand-800 underline">Privacy notice</Link>
+            <Link to="/privacy" className="text-brand-800 underline">Privacy notice</Link> ·{' '}
+            <Link to="/child-safety" className="text-brand-800 underline">Child safety</Link>
           </p>
         </Card>
       )}
