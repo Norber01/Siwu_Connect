@@ -461,6 +461,18 @@ describe('reports', () => {
     await assertSucceeds(getDoc(doc(db('boss'), 'reports', id)));
   });
 
+  it('the all-town Moderator and Assistant moderator can list every open report (as the Reports tab asks)', async () => {
+    await seedUser('xmod');
+    await seedUser('amod');
+    await seedRole('xmod', 'moderator', []);
+    await seedRole('amod', 'assistant_moderator', []);
+    await ops.submitReport(db('bob'), 'bob', target, 'spam', '');
+    for (const who of ['xmod', 'amod', 'boss']) {
+      await assertSucceeds(getDocs(query(collection(db(who), 'reports'), where('status', '==', 'open'), orderBy('createdAt', 'desc'), limit(50))));
+    }
+    await assertFails(getDocs(query(collection(db('mod'), 'reports'), where('status', '==', 'open'), orderBy('createdAt', 'desc'))));
+  });
+
   it('moderators can list open reports for their towns', async () => {
     await ops.submitReport(db('bob'), 'bob', target, 'spam', '');
     const reports = collection(db('mod'), 'reports');
