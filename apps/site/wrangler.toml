@@ -14,6 +14,6 @@ routes = [
 [vars]
 # Play Console → Setup → App integrity → App signing: the SHA-256 certificate fingerprint(s), comma separated.
 # Not secret (they are published at /.well-known/assetlinks.json). Filled in once the app is uploaded to Play.
-ANDROID_CERT_SHA256 = "9E:D9:A3:6F:E9:67:C9:D0:F7:90:30:34:E3:A2:5A:A3:FC:A7:46:EB:0B:89:B9:32:B0:CD:C5:A3:10:10:1B:CD"
+ANDROID_CERT_SHA256 = "14:6F:64:FD:1B:06:D9:79:23:F0:CB:87:9E:B7:D8:10:AF:26:28:61:EF:CF:91:51:54:DE:AE:5F:3C:0D:DB:C4,9E:D9:A3:6F:E9:67:C9:D0:F7:90:30:34:E3:A2:5A:A3:FC:A7:46:EB:0B:89:B9:32:B0:CD:C5:A3:10:10:1B:CD"
 # Google sign-in helper pages are served from siwuconnect.com/__/auth/ (passed through from here).
 FIREBASE_AUTH_HOST = "siwu-connect-cadd9.firebaseapp.com"
