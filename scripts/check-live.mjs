@@ -43,6 +43,18 @@ await check('Pages are loaded fresh (not from the offline cache)', async () => {
   const cc = (await fetch(`${SITE}/`)).headers.get('cache-control');
   expect(cc === 'no-cache', `index cache-control is ${cc}`);
 });
+// The certificate Google Play really signs the app with (read from Play's signed APK; the Console's
+// "App signing" page shows other keys). Without it the Play app opens with a browser bar.
+const PLAY_SIGNER = '66:13:99:DD:B5:10:EC:1B:20:67:CC:F0:77:7E:25:62:52:1F:71:86:F5:6F:59:3F:25:E2:E4:1F:68:A4:E3:0C';
+await check('Android app opens full-screen (assetlinks.json)', async () => {
+  const r = await fetch(`${SITE}/.well-known/assetlinks.json`, { redirect: 'manual' });
+  expect(r.status === 200, `status ${r.status}`);
+  expect((r.headers.get('content-type') ?? '').startsWith('application/json'), `content-type is ${r.headers.get('content-type')}`);
+  const t = (await r.json())[0]?.target ?? {};
+  expect(t.package_name === 'com.siwuconnect.app', `package is ${t.package_name}`);
+  expect((t.sha256_cert_fingerprints ?? []).includes(PLAY_SIGNER), 'Play signing certificate missing');
+  return `${t.sha256_cert_fingerprints.length} certificates`;
+});
 await check('API is healthy', async () => {
   const r = await fetch(`${API}/health`);
   expect(r.ok, `status ${r.status}`);
