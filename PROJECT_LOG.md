@@ -343,3 +343,8 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 2. Test on real Android/iPhone devices on mobile data; verify password-reset and Google sign-in emails/popups.
 3. Founder approves rules/privacy text and minimum age; add privacy contact.
 4. Pilot with a small group from all five towns; collect feedback before Phase 2.
+
+## 2026-12-01 — Android app built (Play Store)
+- Built the Android app (Trusted Web Activity) here instead of on PWABuilder: package `com.siwuconnect.app`, version 1.0.0 (code 1), target SDK 36. Project in `apps/android` (see BUILD.md).
+- Signed with a new upload key, given privately to the founder (never committed). Upload key fingerprint added to `ANDROID_CERT_SHA256`; site redeployed, so assetlinks.json is live.
+- Next: founder uploads the `.aab` to the closed test and sends the Play App signing SHA-256 so it can be added too.
