@@ -1,6 +1,8 @@
 import { useBackToClose } from '../lib/back';
 import { useCrop } from '../components/Cropper';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Lightbox } from '../components/media';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -1596,12 +1598,7 @@ function Bubble({
                   </div>
                 )}
                 {m.post && <SharedPost post={m.post} mine={mine} />}
-                {m.imageUrl && (
-                  <a href={m.imageUrl} target="_blank" rel="noopener noreferrer">
-                    {/* A fixed frame, so the chat doesn't jump while the photo loads (tap to see it whole). */}
-                    <img src={m.imageUrl} alt="" className="mb-1 h-56 w-56 max-w-full rounded-xl bg-sand-100 object-cover" loading="lazy" decoding="async" />
-                  </a>
-                )}
+                {m.imageUrl && <ChatPhoto url={m.imageUrl} />}
                 {m.audioUrl && <VoicePlayer url={m.audioUrl} seconds={m.audioSeconds} light={mine} />}
                 {(m.sticker || m.stickerUrl) && <StickerView id={m.sticker} url={m.stickerUrl} />}
                 {m.text && (mine ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : <RichText text={m.text} />)}
@@ -1631,5 +1628,22 @@ function Bubble({
         </span>
       </div>
     </div>
+  );
+}
+
+/**
+ * A photo in a message. Tapping opens it whole inside the app (not as a raw file on the API address, which
+ * would leave the Android app showing a browser bar).
+ */
+function ChatPhoto({ url }: { url: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label="View photo" className="block">
+        {/* A fixed frame, so the chat doesn't jump while the photo loads (tap to see it whole). */}
+        <img src={url} alt="" className="mb-1 h-56 w-56 max-w-full rounded-xl bg-sand-100 object-cover" loading="lazy" decoding="async" />
+      </button>
+      {open && createPortal(<Lightbox images={[url]} start={0} onClose={() => setOpen(false)} />, document.body)}
+    </>
   );
 }

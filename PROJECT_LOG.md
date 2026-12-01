@@ -352,3 +352,7 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Play App signing key SHA-256 (14:6F:64:…:DB:C4) added to ANDROID_CERT_SHA256 alongside the upload key; site deployed — the Play version opens full-screen.
 - Play's post-quantum app signing key SHA-256 (A9:DF:67:…:7F:7F) added to ANDROID_CERT_SHA256 (Play signs with a classical + a quantum-ready key); assetlinks also served on www without redirect.
 - Real Play signer found from Play's signed universal APK: 66:13:99:…:0C (CN=Android, Google Inc. — differs from the Console's displayed keys). Added to ANDROID_CERT_SHA256.
+
+## 2026-12-01 — Moderator reports fix
+- Bug: Admin → Reports showed "Couldn't load this" for the Moderator (and Assistant moderator). Their role covers every town and stores an empty town list, but the Reports tab treated anyone who isn't Super Admin as a town admin and asked Firestore for reports "in []", which fails. Fixed with `coversAllTowns()` (shared) and a guard in fetchOpenReports; unit test added.
+- Chat photos opened the raw file on api.siwuconnect.com (another address), which made the Android app show a browser bar reading "api.siwuconnect.com". Tapping a chat photo now opens the in-app photo viewer.

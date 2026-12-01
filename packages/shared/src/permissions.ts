@@ -20,6 +20,10 @@ export interface AdminRole {
 
 export const isSuperAdmin = (r: AdminRole | null | undefined): boolean => r?.role === 'super_admin';
 
+/** Roles that look after every town (their townIds list is empty). */
+export const coversAllTowns = (r: AdminRole | null | undefined): boolean =>
+  r?.role === 'super_admin' || r?.role === 'moderator' || r?.role === 'assistant_moderator';
+
 function inScope(r: AdminRole, townId: string): boolean {
   if (r.role === 'super_admin' || r.role === 'moderator' || r.role === 'assistant_moderator') return true;
   if (r.role === 'reporter') return false;

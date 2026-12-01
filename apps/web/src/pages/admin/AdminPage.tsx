@@ -14,6 +14,7 @@ import {
   grantRoleSchema,
   announcementSchema,
   isSuperAdmin,
+  coversAllTowns,
   townName,
 } from '@siwu/shared';
 import { useMe } from '../../auth/AuthProvider';
@@ -513,7 +514,7 @@ function ApprovalCard({ item, onDone }: { item: PendingItem; onDone: () => void 
 
 function ReportsTab() {
   const { role } = useMe();
-  const scope = isSuperAdmin(role) ? 'all' : role!.townIds;
+  const scope = coversAllTowns(role) ? 'all' : role!.townIds;
   const q = useQuery({ queryKey: ['admin', 'reports', scope], queryFn: () => fetchOpenReports(scope) });
   if (q.isPending) return <PageSpinner />;
   if (q.isError) return <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />;

@@ -231,6 +231,7 @@ export async function searchPeople(text: string, opts: { includeSuspended?: bool
 // ---------- admin ----------
 
 export async function fetchOpenReports(townIds: string[] | 'all') {
+  if (townIds !== 'all' && !townIds.length) return [];
   const constraints: QueryConstraint[] = [where('status', '==', 'open')];
   if (townIds !== 'all') constraints.push(where('townId', 'in', townIds));
   const snap = await getDocs(query(collection(db, 'reports'), ...constraints, orderBy('createdAt', 'desc'), limit(50)));

@@ -3,6 +3,7 @@ import {
   canAnnounce,
   canModerate,
   canSuspend,
+  coversAllTowns,
   grantRoleSchema,
   nameTokens,
   isTownId,
@@ -59,6 +60,12 @@ describe('permissions', () => {
   const townAdmin = { role: 'town_admin' as const, townIds: ['odomi'] };
   const mod = { role: 'moderator' as const, townIds: [] };
   const assistant = { role: 'assistant_moderator' as const, townIds: [] };
+
+  it('moderators and super admins cover every town (their town list is empty)', () => {
+    expect([superAdmin, mod, assistant].map(coversAllTowns)).toEqual([true, true, true]);
+    expect(coversAllTowns(townAdmin)).toBe(false);
+    expect(coversAllTowns(null)).toBe(false);
+  });
 
   it('super admin can do everything everywhere', () => {
     for (const t of ['odomi', 'mempeasem', 'todzi', 'adokor', 'sokpo']) {
