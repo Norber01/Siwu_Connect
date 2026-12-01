@@ -64,6 +64,12 @@ export default {
     if (env.FIREBASE_AUTH_HOST && (url.pathname.startsWith('/__/auth/') || url.pathname.startsWith('/__/firebase/'))) {
       return proxyFirebaseAuth(request, env.FIREBASE_AUTH_HOST);
     }
+    // Android app links: served on every host with no redirect (Android refuses redirected assetlinks).
+    if (url.pathname === '/.well-known/assetlinks.json' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : JSON.stringify(assetLinks(env.ANDROID_CERT_SHA256)), {
+        headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300', ...SECURITY_HEADERS },
+      });
+    }
     if (url.hostname === 'www.siwuconnect.com') {
       url.hostname = 'siwuconnect.com';
       return new Response(null, { status: 301, headers: { location: url.toString(), ...SECURITY_HEADERS } });
@@ -72,11 +78,6 @@ export default {
     // The old workers.dev address keeps working, but only siwuconnect.com should appear in Google.
     if (url.pathname === '/robots.txt' && url.hostname.endsWith('.workers.dev')) {
       return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS } });
-    }
-    if (url.pathname === '/.well-known/assetlinks.json') {
-      return new Response(JSON.stringify(assetLinks(env.ANDROID_CERT_SHA256)), {
-        headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300', ...SECURITY_HEADERS },
-      });
     }
     let path = url.pathname === '/' ? '/index.html' : url.pathname;
     if (!FILES[path]) path = '/index.html';
