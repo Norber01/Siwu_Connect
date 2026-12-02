@@ -370,3 +370,9 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Founder request: removed the kente line from the profile cover too (the stripe is no longer used anywhere).
 - Founder request: slimmer bottom bar (50px tall, smaller icons, labels and + button). 26 e2e tests pass.
 - Founder request: officials' and pinned posts stay on top of the feed for 24 hours after posting (was 48h for officials, forever for pinned), then mix in with the rest.
+- Founder request: a feed order like other social apps (apps/web/src/lib/mix.ts, unit-tested):
+  - New posts come first, newest at the top, until this phone has shown them on 2 refreshes (posts older than 3 days never count as new).
+  - The rest is a weighted shuffle, new on every refresh: recent posts and posts with more reactions and comments tend to come higher.
+  - Officials' and pinned posts sit above the feed while new (2 refreshes). After that, one official post from the last 30 days comes back to the top at random every 2 to 4 refreshes (never the same one twice in a row). This replaces the 24-hour rule.
+  - A refresh means: opening the app, coming back to Home after a while, posting, or tapping Home while at the top of Home (new). Loads within 20 seconds count as one. Each phone remembers what it has shown in localStorage.
+  - Fixed a bug in the random-number helper (it could return negative numbers).

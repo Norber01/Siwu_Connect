@@ -4,7 +4,7 @@ import { usePushNavigation } from './PushSettings';
 import { useCallback, useEffect, useState } from 'react';
 import { VerifiedBadge } from './VerifiedBadge';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasAdminAccess } from '@siwu/shared';
 import { useAuth, useMe } from '../auth/AuthProvider';
 import { useFriendships } from '../lib/friends';
@@ -179,9 +179,16 @@ function BadgeSource({ onChange }: { onChange: (b: Badges) => void }) {
 function useTabClick() {
   const navigate = useNavigate();
   const location = useLocation();
+  const qc = useQueryClient();
   return (to: string) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
+    // Tapping Home while already at the top of Home refreshes the feed (new posts first, a new mix of the rest).
+    if (to === '/' && location.pathname === '/' && window.scrollY < 40) {
+      void qc.invalidateQueries({ queryKey: ['feed'] });
+      void qc.invalidateQueries({ queryKey: ['pinned'] });
+      return;
+    }
     openTab(navigate, location.pathname, to);
   };
 }

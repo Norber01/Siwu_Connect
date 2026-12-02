@@ -18,7 +18,7 @@ import {
 } from 'firebase/firestore';
 import { LIMITS, normalize, searchTokens } from '@siwu/shared';
 import { db } from './firebase';
-import { mixPosts } from './mix';
+import { beginLoad, feedMemory, isFresh, markSeen, pickSpotlight, rankPosts, saveFeedMemory } from './mix';
 import {
   toEvent,
   toFeedback,
@@ -66,28 +66,30 @@ export async function fetchFeedPage(feed: Feed, cursor: DocumentSnapshot | null,
   const q = query(collection(db, 'posts'), ...constraints);
   const snap = fromCache ? await getDocsFromCache(q) : await getDocs(q);
   const items = snap.docs.map(toPost);
+  if (!mixed) return { items, cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1]! : null };
+  // A page read from the internet is a refresh (the first page) and counts as "shown"; one from the phone's cache doesn't.
+  const mem = feedMemory();
+  if (!cursor && !fromCache) beginLoad(mem);
+  const ranked = rankPosts(items, mem, Date.now(), !fromCache);
+  if (!fromCache) saveFeedMemory();
   return {
-    items: mixed ? mixPosts(items) : items,
+    items: ranked,
     // The next page continues after the oldest post read, whatever order they are shown in.
     cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1]! : null,
   };
 }
 
-/** Officials' and pinned posts stay at the top of the feed for this long after posting, then mix in like other posts. */
-const TOP_HOURS = 24;
-const stillOnTop = (p: Post) => (p.createdAt?.getTime() ?? Date.now()) > Date.now() - TOP_HOURS * 3_600_000;
-
+/**
+ * The posts above the feed: new posts by officials and posts pinned by an admin, until this phone has shown them on
+ * 2 refreshes; then, every 2 to 4 refreshes, one official post comes back to the top at random (see mix.ts).
+ */
 export async function fetchPinned(feed: Feed): Promise<Post[]> {
   if (feed.kind === 'author') return [];
-  // Officials (chiefs, assembly members, leaders): their posts from the last day come first in every feed, newest first.
+  const inFeed = (p: Post) => (feed.kind === 'akpafu' ? p.visibility === 'akpafu' : p.visibility === 'akpafu' || p.townId === feed.townId);
   const officialQ = getDocs(
-    query(collection(db, 'posts'), where('official', '==', true), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(5)),
+    query(collection(db, 'posts'), where('official', '==', true), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(12)),
   ).then(
-    (s) =>
-      s.docs
-        .map(toPost)
-        .filter(stillOnTop)
-        .filter((p) => feed.kind === 'akpafu' ? p.visibility === 'akpafu' : p.visibility === 'akpafu' || p.townId === feed.townId),
+    (s) => s.docs.map(toPost).filter(inFeed),
     () => [] as Post[], // e.g. before the founder has run setup (new database index)
   );
   const snap = await getDocs(
@@ -101,8 +103,20 @@ export async function fetchPinned(feed: Feed): Promise<Post[]> {
     ),
   );
   const officials = await officialQ;
-  const ids = new Set(officials.map((p) => p.id));
-  return [...officials, ...snap.docs.map(toPost).filter((p) => stillOnTop(p) && !ids.has(p.id))];
+  const mem = feedMemory();
+  beginLoad(mem);
+  const now = Date.now();
+  const time = (p: Post) => p.createdAt?.getTime() ?? now;
+  const pinned = snap.docs.map(toPost).filter((p) => !officials.some((o) => o.id === p.id));
+  const top = [
+    ...officials.filter((p) => isFresh(p, mem, now)),
+    ...pinned.filter((p) => isFresh(p, mem, now, Infinity)), // a pinned post counts as new however old it is
+  ].sort((a, b) => time(b) - time(a));
+  markSeen(top.map((p) => p.id), mem);
+  const spotlight = pickSpotlight(officials, mem, now);
+  const back = spotlight && !top.some((p) => p.id === spotlight) ? officials.filter((p) => p.id === spotlight) : [];
+  saveFeedMemory();
+  return [...top, ...back];
 }
 
 export async function fetchAnnouncements(townId: string | null): Promise<Announcement[]> {
