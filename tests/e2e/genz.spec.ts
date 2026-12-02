@@ -60,6 +60,12 @@ test('Gen Z features', async ({ page }) => {
   await page.getByRole('link', { name: /Jobs/ }).click();
   await page.getByRole('link', { name: 'Add' }).click();
   await page.getByLabel('Title').fill(`Shop assistant ${tag}`);
+  // On a phone the bottom bar steps aside while typing (it used to ride up on the keyboard over the form).
+  if (test.info().project.name === 'mobile') {
+    await expect(page.getByRole('navigation', { name: 'Main' })).not.toBeInViewport();
+    await page.getByLabel('Title').blur();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeInViewport();
+  }
   // Categories are buttons (kept by admins); "Other…" lets you type your own.
   await page.getByRole('button', { name: 'Sales & shop' }).click();
   await expect(page.getByRole('button', { name: 'Sales & shop' })).toHaveAttribute('aria-pressed', 'true');

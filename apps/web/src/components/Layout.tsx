@@ -67,6 +67,7 @@ export function AppLayout() {
   // Inside a conversation the bottom bar is hidden (like WhatsApp): the message box sits at the bottom of the screen.
   const inChat = /^\/chat\/[^/]+/.test(location.pathname);
   const navType = useNavigationType();
+  const typing = useTyping();
   const bars = scrollShow || inChat;
   const veryWide = useMedia('(min-width: 1024px)');
   useEffect(() => setDrawer(false), [location.pathname]);
@@ -164,7 +165,7 @@ export function AppLayout() {
 
       {/* Bottom bar (phones) */}
       {profile && !wide && !inChat && (
-        <BottomNav badges={badges} hidden={!bars} canCreate={profile.status === 'active'} onCreate={() => setCreating(true)} />
+        <BottomNav badges={badges} hidden={!bars || typing} canCreate={profile.status === 'active'} onCreate={() => setCreating(true)} />
       )}
 
       {profile && drawer && !wide && <Drawer onClose={closeDrawer} onFeedback={() => setFeedback(true)} admin={hasAdminAccess(role)} />}
@@ -199,6 +200,53 @@ function useTabClick() {
     }
     openTab(navigate, location.pathname, to);
   };
+}
+
+/**
+ * True while a text box is being typed in on a phone: the bottom bar steps aside so it doesn't ride up on top of
+ * the keyboard and cover the form (like WhatsApp).
+ */
+function useTyping(): boolean {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!window.matchMedia?.('(pointer: coarse)').matches) return;
+    const isText = (el: EventTarget | null) =>
+      el instanceof HTMLTextAreaElement ||
+      (el instanceof HTMLElement && el.isContentEditable) ||
+      (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'image'].includes(el.type));
+    let t = 0;
+    const onIn = (e: FocusEvent) => {
+      window.clearTimeout(t);
+      if (isText(e.target)) setTyping(true);
+    };
+    // A short wait, so moving from one box to the next doesn't make the bar flash.
+    const onOut = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setTyping(isText(document.activeElement)), 150);
+    };
+    // The keyboard can also be closed with Back while the box keeps focus: the screen grows again, so show the bar.
+    const vv = window.visualViewport;
+    let tallest = vv?.height ?? 0;
+    let last = tallest;
+    const onResize = () => {
+      if (!vv) return;
+      tallest = Math.max(tallest, vv.height);
+      const growing = vv.height > last; // the keyboard is closing (not opening)
+      last = vv.height;
+      if (growing && vv.height > tallest * 0.85) setTyping(false);
+      else if (vv.height < tallest * 0.85 && isText(document.activeElement)) setTyping(true);
+    };
+    vv?.addEventListener('resize', onResize);
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => {
+      vv?.removeEventListener('resize', onResize);
+      window.clearTimeout(t);
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+    };
+  }, []);
+  return typing;
 }
 
 function BottomNav({
