@@ -142,4 +142,11 @@ async function signOutAndCheckMention(page: Page) {
   await signIn(page, 'kofi_mensah');
   await page.getByRole('link', { name: /Notifications/ }).click();
   await expect(page.getByText('mentioned you in a post')).toBeVisible();
+
+  // Posts reach everyone, so a small "+ Add" on a post sends the poster a friend request (never on your own posts).
+  await page.goto('/?town=mempeasem');
+  await expect(page.getByRole('button', { name: 'Add Kofi Mensah as a friend' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add Ama Serwaa as a friend' }).first().click();
+  await expect(page.getByText('Friend request sent to Ama.')).toBeVisible();
+  await expect(page.getByText('Requested', { exact: true }).first()).toBeVisible();
 }

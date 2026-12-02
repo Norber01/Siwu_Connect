@@ -21,6 +21,7 @@ import { Avatar, Button, Modal } from './ui';
 import { MediaGallery } from './media';
 import { CommentsSheet } from './Comments';
 import { SendToChatDialog } from '../pages/chat';
+import { AddFriendPill } from './FriendButton';
 import { townShortName } from '@siwu/shared';
 
 /** Plain text with safe links, #hashtags (→ tag page) and @mentions (→ profile). Never renders HTML. */
@@ -501,6 +502,7 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
         <div className="min-w-0 flex-1">
           <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
         </div>
+        <AddFriendPill uid={post.authorId} />
         {author?.official && (
           <span className="shrink-0 rounded-lg bg-gradient-to-r from-gold-100 to-gold-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-gold-800">OFFICIAL</span>
         )}

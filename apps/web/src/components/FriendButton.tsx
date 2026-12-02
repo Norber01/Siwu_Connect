@@ -137,3 +137,64 @@ export function FriendActions({ uid, name, small = true }: { uid: string; name: 
     </>
   );
 }
+
+/**
+ * A small "+ Add" pill for post headers: posts reach everyone, so anyone can add the poster from there.
+ * Only shown to someone who is not yet friends (and has no request either way) with a non-official poster.
+ */
+export function AddFriendPill({ uid }: { uid: string }) {
+  const { user, profile } = useMe();
+  const f = useFriendships();
+  const toast = useToast();
+  const { data: target } = useProfileById(uid);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const rel = f.get(uid);
+
+  if (uid === user.uid || f.loading || !target || target.official || profile.status !== 'active') return null;
+  if (rel && !sent) return null;
+  const first = target.displayName.split(' ')[0];
+
+  if (sent)
+    return (
+      <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-[11.5px] font-bold text-gray-500">
+        {rel?.status === 'accepted' ? 'Friends' : 'Requested'}
+      </span>
+    );
+
+  return (
+    <button
+      type="button"
+      aria-label={`Add ${target.displayName} as a friend`}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const { result: r } = await api<{ result: string }>(`/friends/${uid}`, { json: {} });
+          setSent(true);
+          toast(
+            r === 'accepted'
+              ? `${first} had already asked — you are now friends 🎉`
+              : r === 'friends'
+                ? `You and ${first} are already friends.`
+                : r === 'already'
+                  ? 'You already sent a request.'
+                  : `Friend request sent to ${first}.`,
+          );
+        } catch (e) {
+          toast(
+            isPermissionDenied(e)
+              ? `Could not do that right now. If ${first} blocked you or you blocked them, requests are not possible.`
+              : friendlyError(e),
+            'error',
+          );
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-brand-600 px-2.5 py-1 text-[11.5px] font-bold text-brand-700 hover:bg-brand-50 active:scale-95 disabled:opacity-60"
+    >
+      <span aria-hidden="true" className="text-[13px] leading-none">+</span> Add
+    </button>
+  );
+}

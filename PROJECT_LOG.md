@@ -404,3 +404,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Founder request: voice notes play at 1×, 1.5× or 2× (tap the speed chip; the choice is kept for the next voice notes), and tapping the bar jumps to that point. e2e covers the speed chip.
 - Tests: 142 rules and API, 42 unit, 29 e2e pass.
 - Founder request: back to the floating bottom bar with rounded corners (inset from the sides and bottom), keeping the slim 50px size.
+- Founder request: posts reach everyone (no need to be friends), so each post header now has a small "+ Add" pill that sends the poster a friend request. Hidden on your own posts, for officials (they take messages, not requests), and once you are friends or a request exists either way; turns to "Requested" after tapping. e2e (genz) covers it. Tests: 42 unit, 29 e2e pass. Site deployed, live check 9 ✅.
