@@ -376,3 +376,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
   - Officials' and pinned posts sit above the feed while new (2 refreshes). After that, one official post from the last 30 days comes back to the top at random every 2 to 4 refreshes (never the same one twice in a row). This replaces the 24-hour rule.
   - A refresh means: opening the app, coming back to Home after a while, posting, or tapping Home while at the top of Home (new). Loads within 20 seconds count as one. Each phone remembers what it has shown in localStorage.
   - Fixed a bug in the random-number helper (it could return negative numbers).
+- Founder report: a member's app was stuck on the loading spinner, which showed the setup link. Firebase was up (it answered normally). The slow-loading screen no longer shows the setup link; it now offers "Try again" after 8 seconds and "Reset app data" after 20 seconds (clears the Firestore copy kept on the phone, then reloads).

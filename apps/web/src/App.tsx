@@ -2,10 +2,12 @@ import { VideosPage } from './pages/videos';
 import { InstallPrompt } from './components/InstallPrompt';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { SavedPage } from './pages/saved';
-import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider';
 import { AppLayout, PublicLayout } from './components/Layout';
-import { PageSpinner } from './components/ui';
+import { Button, PageSpinner } from './components/ui';
+import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
+import { db } from './lib/firebase';
 import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage } from './pages/auth';
 import { HomePage, TagPage, TownPage, TownsPage } from './pages/feeds';
 import { OnboardingPage } from './pages/Onboarding';
@@ -24,23 +26,46 @@ import { DirectoryPage, EntryDetailPage, EntryFormPage, ExplorePage } from './pa
 const AdminPage = lazy(() => import('./pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function FullScreenSpinner() {
-  // If loading takes unusually long (e.g. a brand-new site whose security rules are not
-  // installed yet), offer the way forward instead of an endless spinner.
-  const [slow, setSlow] = useState(false);
+  // If loading takes unusually long (a weak connection, or the copy of the data kept on this phone got stuck),
+  // offer a way out instead of an endless spinner.
+  const [slow, setSlow] = useState(0);
+  const [resetting, setResetting] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setSlow(true), 8000);
-    return () => clearTimeout(t);
+    const a = setTimeout(() => setSlow(1), 8000);
+    const b = setTimeout(() => setSlow(2), 20000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
   }, []);
+  const reset = async () => {
+    setResetting(true);
+    try {
+      await terminate(db);
+      await clearIndexedDbPersistence(db); // only the copy kept on this phone; everything is still online
+    } catch {
+      // nothing more to clear
+    }
+    window.location.reload();
+  };
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
       <PageSpinner />
-      {slow && (
-        <p className="max-w-sm text-sm text-gray-600">
-          This is taking longer than usual. Check your internet connection.{' '}
-          <Link to="/setup" className="font-semibold text-brand-700 underline">
-            Setting up Siwu Connect for the first time? Open the setup page.
-          </Link>
-        </p>
+      {slow > 0 && (
+        <div className="max-w-sm space-y-3 text-sm text-gray-600">
+          <p>This is taking longer than usual. Check your internet connection, then try again.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button small onClick={() => window.location.reload()}>
+              Try again
+            </Button>
+            {slow > 1 && (
+              <Button small variant="secondary" busy={resetting} onClick={() => void reset()}>
+                Reset app data
+              </Button>
+            )}
+          </div>
+          {slow > 1 && <p className="text-xs text-gray-500">Resetting clears what the app saved on this phone. You stay signed in and lose nothing.</p>}
+        </div>
       )}
     </div>
   );
