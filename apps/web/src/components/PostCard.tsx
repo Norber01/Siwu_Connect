@@ -153,11 +153,11 @@ function PostAvatar({ uid }: { uid: string }) {
   const name = author?.displayName ?? '…';
   return author ? (
     <Link to={`/u/${author.username}`} className="shrink-0 self-start">
-      <Avatar url={author.photoUrl} name={name} size={42} />
+      <Avatar url={author.photoUrl} name={name} size={42} square ring={!!author.official} />
     </Link>
   ) : (
     <span className="shrink-0 self-start">
-      <Avatar url={null} name={author === null ? 'Deleted account' : '…'} size={42} />
+      <Avatar url={null} name={author === null ? 'Deleted account' : '…'} size={42} square />
     </span>
   );
 }
@@ -173,30 +173,33 @@ function shortAgo(d: Date | null): string {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }
 
-/** X-style header line: Name @username · 2h · Town */
+/** Name (with badge) on the first line; town tag and time on the second. */
 function PostHeader({ uid, townId, date }: { uid: string; townId: string; date: Date | null }) {
   const { data: author } = useProfileById(uid);
   const name = author?.displayName ?? (author === null ? 'Deleted account' : '…');
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-[15px] leading-5">
-      {author ? (
-        <Link to={`/u/${author.username}`} className="truncate font-bold text-gray-900 hover:underline">
-          {name}
-          {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="ml-0.5 h-[17px] w-[17px]" />}
-          {author.vibe && <span className="ml-1 font-normal">{author.vibe}</span>}
+    <div className="min-w-0 leading-5">
+      <div className="flex min-w-0 items-center text-[15px]">
+        {author ? (
+          <Link to={`/u/${author.username}`} className="truncate font-extrabold text-gray-900 hover:underline">
+            {name}
+            {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="ml-0.5 h-[17px] w-[17px]" />}
+            {author.vibe && <span className="ml-1 font-normal">{author.vibe}</span>}
+          </Link>
+        ) : (
+          <span className="font-bold text-gray-500">{name}</span>
+        )}
+      </div>
+      <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-gray-600">
+        <Link to={`/towns/${townId}`} className="shrink-0 rounded-md bg-gold-100 px-1.5 text-[11.5px] font-bold text-gold-800 hover:underline">
+          {townShortName(townId)}
         </Link>
-      ) : (
-        <span className="font-bold text-gray-500">{name}</span>
-      )}
-      {author && <span className="truncate text-gray-600">@{author.username}</span>}
-      <span className="text-gray-600">·</span>
-      <time dateTime={date?.toISOString()} title={fullDate(date)} className="text-gray-600">
-        {shortAgo(date)}
-      </time>
-      <span className="text-gray-600">·</span>
-      <Link to={`/towns/${townId}`} className="text-[13px] font-semibold text-brand-700 hover:underline">
-        {townShortName(townId)}
-      </Link>
+        {author && <span className="truncate">@{author.username}</span>}
+        <span aria-hidden="true">·</span>
+        <time dateTime={date?.toISOString()} title={fullDate(date)} className="shrink-0">
+          {shortAgo(date)}
+        </time>
+      </div>
     </div>
   );
 }
@@ -256,6 +259,10 @@ async function sharePost(post: Post, toast: (m: string, k?: 'success' | 'error')
   }
 }
 
+/** One button in a post's action bar: icon above a short word (React, Comment, Repost, Share, Save). */
+const ACTION =
+  'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold text-brand-700 hover:bg-white disabled:opacity-50';
+
 /** Share: send to friends in chat, or out to WhatsApp and other apps. */
 function ShareButton({ post }: { post: Post }) {
   const toast = useToast();
@@ -264,17 +271,16 @@ function ShareButton({ post }: { post: Post }) {
   const [sending, setSending] = useState(false);
   const first = post.media.find((m) => m.type === 'image');
   return (
-    <span className="relative">
+    <span className="relative flex flex-1">
       <button
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Share"
-        className="group inline-flex min-h-[40px] items-center rounded-full px-2 hover:text-brand-600"
+        className={ACTION}
       >
-        <span className="rounded-full p-1.5 group-hover:bg-brand-50">
-          <Icon name="share" className="h-[18px] w-[18px]" />
-        </span>
+        <Icon name="share" className="h-[18px] w-[18px]" />
+        <span>Share</span>
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 w-52 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
@@ -342,18 +348,17 @@ function RepostButton({ post, disabled }: { post: Post; disabled: boolean }) {
     }
   };
   return (
-    <span className="relative">
+    <span className="relative flex flex-1">
       <button
         onClick={() => setOpen((o) => !o)}
         disabled={disabled || busy}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Repost"
-        className="group inline-flex min-h-[40px] items-center rounded-full px-2 hover:text-emerald-600 disabled:opacity-50"
+        className={ACTION}
       >
-        <span className="rounded-full p-1.5 group-hover:bg-emerald-50">
-          <Icon name="repeat" className="h-[18px] w-[18px]" />
-        </span>
+        <Icon name="repeat" className="h-[18px] w-[18px]" />
+        <span>Repost</span>
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
@@ -414,6 +419,7 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
   const [confirm, setConfirm] = useState<null | 'delete' | 'remove'>(null);
   const [busy, setBusy] = useState(false);
   const isAuthor = post.authorId === user.uid;
+  const { data: author } = useProfileById(post.authorId);
   const active = profile.status === 'active';
 
   const react = async (next: Reaction | null) => {
@@ -476,142 +482,166 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
     items.push({ label: 'Remove post (moderator)', icon: 'shield', danger: true, onSelect: () => setConfirm('remove') });
 
   return (
-    <article className="-mx-4 border-b border-sand-200 px-4 pb-1 pt-3 transition-colors hover:bg-sand-100/40" aria-label="Post">
+    <article className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3" aria-label="Post">
       {post.quoteOf && !post.text && !post.media.length && (
-        <div className="mb-1 ml-8 flex items-center gap-1 text-[13px] font-bold text-gray-600">
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
+        <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
+          <span className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
             <Icon name="repeat" className="h-3 w-3" /> reposted
           </span>
         </div>
       )}
       {post.pinned && (
-        <div className="mb-1 ml-8 flex items-center gap-1 text-[13px] font-bold text-gray-600">
+        <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
           <Icon name="pin" className="h-3.5 w-3.5" /> Pinned
         </div>
       )}
-      <div className="flex gap-3">
+      {/* Who posted: rounded-square photo, name, town tag, time (and a gold OFFICIAL label for officials). */}
+      <div className="flex items-center gap-3 px-4">
         <PostAvatar uid={post.authorId} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
-            <div className="-mr-2 -mt-1.5">
-              <Menu items={items} label="Post actions" />
-            </div>
-          </div>
-          <div className="mt-0.5">
-            {linkToDetail ? (
-              <Link to={`/p/${post.id}`} className="block">
-                <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} />
-              </Link>
-            ) : (
-              <RichText text={post.text} />
-            )}
-            <MediaGallery media={post.media} postId={post.id} />
-            {post.quoteOf && <QuotedPost id={post.quoteOf} />}
-            {post.poll && <PollView post={post} />}
-            {post.visibility === 'town' && <p className="mt-2 text-xs text-gray-600">Shared in this town's feed only</p>}
-          </div>
-
-          <div className="relative -ml-2 mt-1 flex max-w-md items-center justify-between text-[13px] text-gray-600">
-            {picker && (
-              <div ref={pickerRef} className="absolute -top-14 left-0 z-10 flex gap-1 rounded-full bg-white px-2 py-1.5 shadow-xl ring-1 ring-sand-200" role="menu" aria-label="Reactions">
-                {REACTIONS.map((r) => (
-                  <button
-                    key={r.id}
-                    role="menuitem"
-                    onClick={() => react(r.id)}
-                    className={`rounded-full p-1 text-2xl transition-transform hover:scale-125 ${reaction === r.id ? 'bg-brand-50' : ''}`}
-                    aria-label={`React ${r.id}`}
-                  >
-                    {r.emoji}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Link
-              to={`/p/${post.id}#comments`}
-              onClick={(e) => {
-                // In the feed, comments slide up over the post (TikTok-style) instead of opening a new page.
-                if (linkToDetail) {
-                  e.preventDefault();
-                  setCommenting(true);
-                }
-              }}
-              className="group inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2 hover:text-blue-600"
-              aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}
-            >
-              <span className="rounded-full p-1.5 group-hover:bg-blue-50">
-                <Icon name="comment" className="h-[18px] w-[18px]" />
-              </span>
-              {post.commentCount > 0 && <span className="tabular-nums">{post.commentCount}</span>}
-            </Link>
-            <RepostButton post={post} disabled={!active} />
-            <button
-              onClick={() => {
-                // A long press opened the emoji picker instead.
-                if (held.current) {
-                  held.current = false;
-                  return;
-                }
-                void toggleLike();
-              }}
-              onPointerDown={() => {
-                held.current = false;
-                pressTimer.current = window.setTimeout(() => {
-                  held.current = true;
-                  setPicker(true);
-                  navigator.vibrate?.(10);
-                }, 450);
-              }}
-              onPointerUp={() => clearTimeout(pressTimer.current)}
-              onPointerLeave={() => clearTimeout(pressTimer.current)}
-              onPointerCancel={() => clearTimeout(pressTimer.current)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setPicker(true);
-              }}
-              disabled={!active}
-              aria-pressed={liked}
-              aria-label={liked ? 'Unlike' : 'Like'}
-              title="Tap to like · hold to choose an emoji"
-              className={`group inline-flex min-h-[40px] select-none items-center gap-1.5 rounded-full px-2 [-webkit-touch-callout:none] disabled:opacity-50 ${liked ? 'text-pink-600' : 'hover:text-pink-600'}`}
-            >
-              <span className="rounded-full p-1.5 group-hover:bg-pink-50">
-                {current && current.id !== 'like' ? (
-                  <span className="block h-[18px] w-[18px] text-center text-[15px] leading-[18px]">{current.emoji}</span>
-                ) : (
-                  <Icon name="heart" filled={liked} className="h-[18px] w-[18px]" />
-                )}
-              </span>
-              {likes > 0 && <span className="tabular-nums">{likes}</span>}
-            </button>
-            {/* For keyboards and screen readers (on phones: hold the heart). */}
-            <button
-              onClick={() => setPicker((x) => !x)}
-              disabled={!active}
-              className="sr-only focus:not-sr-only focus:rounded-full focus:p-1.5"
-              aria-label="Choose a reaction"
-              aria-expanded={picker}
-            >
-              😊
-            </button>
-            <button
-              onClick={() =>
-                void setBookmark(db, user.uid, post.id, !saved)
-                  .then(() => toast(saved ? 'Removed from saved.' : 'Saved 🔖 Find it under More → Saved.'))
-                  .catch((e) => toast(friendlyError(e), 'error'))
-              }
-              aria-pressed={saved}
-              aria-label={saved ? 'Remove from saved' : 'Save post'}
-              className={`group inline-flex min-h-[40px] items-center rounded-full px-2 ${saved ? 'text-brand-700' : 'hover:text-brand-700'}`}
-            >
-              <span className="rounded-full p-1.5 group-hover:bg-brand-50">
-                <Icon name="bookmark" filled={saved} className="h-[18px] w-[18px]" />
-              </span>
-            </button>
-            <ShareButton post={post} />
-          </div>
+          <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
         </div>
+        {author?.official && (
+          <span className="shrink-0 rounded-lg bg-gradient-to-r from-gold-100 to-gold-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-gold-800">OFFICIAL</span>
+        )}
+        <div className="-mr-2 shrink-0">
+          <Menu items={items} label="Post actions" />
+        </div>
+      </div>
+      {post.text && (
+        <div className="mt-2 px-4">
+          {linkToDetail ? (
+            <Link to={`/p/${post.id}`} className="block">
+              <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} />
+            </Link>
+          ) : (
+            <RichText text={post.text} />
+          )}
+        </div>
+      )}
+      {/* Photos and videos fill the screen from edge to edge. */}
+      <MediaGallery media={post.media} postId={post.id} bleed />
+      {(post.quoteOf || post.poll || post.visibility === 'town') && (
+        <div className="px-4">
+          {post.quoteOf && <QuotedPost id={post.quoteOf} />}
+          {post.poll && <PollView post={post} />}
+          {post.visibility === 'town' && <p className="mt-2 text-xs text-gray-600">Shared in this town's feed only</p>}
+        </div>
+      )}
+
+      {(likes > 0 || post.commentCount > 0) && (
+        <div className="mt-2.5 flex items-center justify-between px-4 text-[12.5px] text-gray-600">
+          <span className="flex items-center gap-1.5">
+            {likes > 0 && (
+              <>
+                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[12px] ring-1 ring-sand-200">
+                  {current?.emoji ?? '❤️'}
+                </span>
+                <span className="font-bold tabular-nums text-gray-900">{likes}</span>
+              </>
+            )}
+          </span>
+          {post.commentCount > 0 && (
+            <span className="tabular-nums">
+              {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="relative mx-3 mb-2 mt-2 flex items-center justify-between rounded-2xl bg-sky-50 px-1 text-[12px] font-bold text-brand-700">
+        {picker && (
+          <div ref={pickerRef} className="absolute -top-14 left-0 z-10 flex gap-1 rounded-full bg-white px-2 py-1.5 shadow-xl ring-1 ring-sand-200" role="menu" aria-label="Reactions">
+            {REACTIONS.map((r) => (
+              <button
+                key={r.id}
+                role="menuitem"
+                onClick={() => react(r.id)}
+                className={`rounded-full p-1 text-2xl transition-transform hover:scale-125 ${reaction === r.id ? 'bg-brand-50' : ''}`}
+                aria-label={`React ${r.id}`}
+              >
+                {r.emoji}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={() => {
+            // A long press opened the emoji picker instead.
+            if (held.current) {
+              held.current = false;
+              return;
+            }
+            void toggleLike();
+          }}
+          onPointerDown={() => {
+            held.current = false;
+            pressTimer.current = window.setTimeout(() => {
+              held.current = true;
+              setPicker(true);
+              navigator.vibrate?.(10);
+            }, 450);
+          }}
+          onPointerUp={() => clearTimeout(pressTimer.current)}
+          onPointerLeave={() => clearTimeout(pressTimer.current)}
+          onPointerCancel={() => clearTimeout(pressTimer.current)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setPicker(true);
+          }}
+          disabled={!active}
+          aria-pressed={liked}
+          aria-label={liked ? 'Unlike' : 'Like'}
+          title="Tap to react · hold to choose an emoji"
+          className={`${ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-600' : ''}`}
+        >
+          {current && current.id !== 'like' ? (
+            <span className="block h-[18px] w-[18px] text-center text-[15px] leading-[18px]">{current.emoji}</span>
+          ) : (
+            <Icon name="heart" filled={liked} className="h-[18px] w-[18px]" />
+          )}
+          <span>React</span>
+        </button>
+        {/* For keyboards and screen readers (on phones: hold React). */}
+        <button
+          onClick={() => setPicker((x) => !x)}
+          disabled={!active}
+          className="sr-only focus:not-sr-only focus:rounded-full focus:p-1.5"
+          aria-label="Choose a reaction"
+          aria-expanded={picker}
+        >
+          😊
+        </button>
+        <Link
+          to={`/p/${post.id}#comments`}
+          onClick={(e) => {
+            // In the feed, comments slide up over the post instead of opening a new page.
+            if (linkToDetail) {
+              e.preventDefault();
+              setCommenting(true);
+            }
+          }}
+          className={ACTION}
+          aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}
+        >
+          <Icon name="comment" className="h-[18px] w-[18px]" />
+          <span>Comment</span>
+        </Link>
+        <RepostButton post={post} disabled={!active} />
+        <ShareButton post={post} />
+        <button
+          onClick={() =>
+            void setBookmark(db, user.uid, post.id, !saved)
+              .then(() => toast(saved ? 'Removed from saved.' : 'Saved 🔖 Find it on your profile → Saved.'))
+              .catch((e) => toast(friendlyError(e), 'error'))
+          }
+          aria-pressed={saved}
+          aria-label={saved ? 'Remove from saved' : 'Save post'}
+          className={`${ACTION} ${saved ? 'text-gold-600' : ''}`}
+        >
+          <Icon name="bookmark" filled={saved} className="h-[18px] w-[18px]" />
+          <span>{saved ? 'Saved' : 'Save'}</span>
+        </button>
       </div>
 
       {commenting && <CommentsSheet post={post} onClose={closeComments} />}

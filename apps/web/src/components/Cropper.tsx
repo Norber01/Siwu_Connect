@@ -59,7 +59,8 @@ export function CropProvider({ children }: { children: ReactNode }) {
   return (
     <CropContext.Provider value={crop}>
       {children}
-      {job && <CropDialog job={job} onDone={finish} />}
+      {/* A fresh screen per photo: when several are chosen, the next one must not inherit "busy" from the last. */}
+      {job && <CropDialog key={job.url} job={job} onDone={finish} />}
     </CropContext.Provider>
   );
 }

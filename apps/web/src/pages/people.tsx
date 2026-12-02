@@ -21,6 +21,11 @@ import { formatPrice } from '../lib/util';
 import type { Profile } from '../lib/types';
 import { friendlyError } from '../lib/util';
 import { Feed } from '../components/Feed';
+import { Landscape } from '../components/Brand';
+import { Kente } from '../components/Layout';
+import { useFeed } from '../lib/hooks';
+import { fetchSavedPosts } from '../lib/queries';
+import type { Post } from '../lib/types';
 import { Icon, type IconName } from '../components/Icon';
 import { useAutoplay } from '../lib/autoplay';
 import { Menu, type MenuItem } from '../components/Menu';
@@ -40,7 +45,6 @@ import {
   PageSpinner,
   SelectField,
   TextField,
-  TownBadge,
 } from '../components/ui';
 
 export function MyProfileRedirect() {
@@ -144,47 +148,51 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden shadow-sm">
-        <div className="h-20 bg-gradient-to-r from-brand-800 via-brand-600 to-brand-500">
-          <div className="h-1.5 bg-gold-400" />
+      {/* Cover: the hills of home with a kente stripe, then a card with the photo, name and details. */}
+      <div className="-mx-4 !-mt-3">
+        <div className="h-28 overflow-hidden">
+          <Landscape />
         </div>
-        <div className="px-5 pb-5">
-          <div className="-mt-10 flex items-end justify-between">
-            <span className="rounded-full ring-4 ring-white">
-              <Avatar url={p.photoUrl} name={p.displayName} size={84} />
+        <Kente />
+      </div>
+      <Card className="-mt-10 overflow-visible rounded-3xl shadow-md">
+        <div className="px-4 pb-5">
+          <div className="-mt-9 flex items-end justify-between">
+            <span className="rounded-[30%] bg-white p-1">
+              <Avatar url={p.photoUrl} name={p.displayName} size={88} square ring />
             </span>
             <Menu items={items} label="Profile actions" />
           </div>
-          <h1 className="mt-2 text-xl font-bold text-gray-900">
+          <h1 className="mt-2 text-xl font-extrabold text-gray-900">
             {p.displayName} {(p.verified || p.official) && <VerifiedBadge gold={!!p.official} className="h-5 w-5" />} {p.vibe && <span aria-label="vibe">{p.vibe}</span>}
           </h1>
           <p className="text-sm text-gray-600">@{p.username}</p>
           {p.official && p.officialTitle && (
-            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-gold-100 px-3 py-1 text-sm font-bold text-gold-800">
+            <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-gold-100 px-3 py-1 text-sm font-bold text-gold-800">
               <VerifiedBadge gold className="h-4 w-4" /> {p.officialTitle}
             </p>
           )}
-          {p.bio && <p className="mt-2 whitespace-pre-wrap text-[15px] text-gray-800">{p.bio}</p>}
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Link to={`/towns/${p.hometownId}`} className="rounded-lg bg-gold-100 px-2.5 py-1 text-xs font-bold text-gold-800">
+              🏡 From Akpafu {townShortName(p.hometownId)}
+            </Link>
+            {residence && <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">📍 {residence}</span>}
             {p.homeVisitUntil && p.homeVisitUntil.getTime() > Date.now() && p.homeVisitTown && (
-              <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800">
-                🏡 Visiting {townShortName(p.homeVisitTown)} until {p.homeVisitUntil.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">
+                ✈️ Visiting {townShortName(p.homeVisitTown)} until {p.homeVisitUntil.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
               </span>
             )}
-            {p.tester && <span className="rounded-full bg-gold-400 px-3 py-1 text-xs font-bold text-[#0f2f41]">🧪 Pilot tester</span>}
+            {p.tester && <span className="rounded-lg bg-gold-400 px-2.5 py-1 text-xs font-bold text-[#0f2f41]">🧪 Pilot tester</span>}
             {p.birthdayKey && (
-              <span className="rounded-full bg-gold-100 px-3 py-1 text-xs font-bold text-gold-800">
+              <span className="rounded-lg bg-gold-100 px-2.5 py-1 text-xs font-bold text-gold-800">
                 🎂 {MONTHS[Number(p.birthdayKey.slice(0, 2)) - 1]} {Number(p.birthdayKey.slice(3))}
               </span>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-700">
-            <span className="inline-flex items-center gap-1">
-              <Icon name="home" className="h-4 w-4" /> From
-            </span>
-            <TownBadge townId={p.hometownId} />
-            {residence && <span className="text-gray-600">· {residence}</span>}
-          </div>
+          {p.bio && <p className="mt-2 whitespace-pre-wrap text-[15px] text-gray-800">{p.bio}</p>}
+          {p.createdAt && (
+            <p className="mt-2 text-xs text-gray-600">Joined {p.createdAt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
+          )}
           {p.status === 'suspended' && (
             <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">This account is suspended.</p>
           )}
@@ -226,7 +234,7 @@ export function ProfilePage() {
             </div>
           )}
           {isMe && (
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 grid grid-cols-2 gap-2">
               <Button small icon="edit" onClick={() => navigate('/settings')}>
                 Edit profile
               </Button>
@@ -240,13 +248,12 @@ export function ProfilePage() {
 
       {!isBlocked && <SellerListings uid={p.uid} />}
 
-      <h2 className="text-base font-bold text-gray-900">{isMe ? 'Your posts' : 'Posts'}</h2>
       {isBlocked ? (
         <EmptyState title="You blocked this user" icon="ban">
           Unblock them to see their posts.
         </EmptyState>
       ) : (
-        <Feed key={p.uid} feed={{ kind: 'author', uid: p.uid }} emptyTitle="No posts yet" />
+        <ProfileTabs uid={p.uid} isMe={isMe} />
       )}
 
       <ReportDialog
@@ -990,5 +997,103 @@ function BioCard() {
         Save bio
       </Button>
     </Card>
+  );
+}
+
+/** A post as a square tile: its first photo (or video frame), or its words on a coloured square. */
+function PostTile({ post }: { post: Post }) {
+  const m = post.media[0];
+  const pic = m ? (m.type === 'image' ? (m.thumbUrl ?? m.url) : m.posterUrl) : null;
+  return (
+    <Link to={`/p/${post.id}`} className="relative block aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-brand-600 to-brand-800" aria-label="Open post">
+      {pic ? (
+        <img src={pic} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+      ) : m?.type === 'video' ? (
+        <span className="block h-full w-full bg-black" />
+      ) : (
+        <span className="line-clamp-5 p-2 text-[11px] font-bold leading-snug text-white">{post.text || '🔁 Repost'}</span>
+      )}
+      {m?.type === 'video' && (
+        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/50 p-1 text-white">
+          <Icon name="play" filled className="h-3 w-3" />
+        </span>
+      )}
+      {post.media.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-md bg-black/50 px-1 text-[10px] font-bold text-white">{post.media.length}</span>}
+    </Link>
+  );
+}
+
+/** Posts (full), Photos (grid of posts with photos or videos) and, on your own profile, Saved. */
+function ProfileTabs({ uid, isMe }: { uid: string; isMe: boolean }) {
+  const [tab, setTab] = useState<'posts' | 'photos' | 'saved'>('posts');
+  const tabs = [
+    { id: 'posts' as const, label: 'Posts' },
+    { id: 'photos' as const, label: 'Photos & videos' },
+    ...(isMe ? [{ id: 'saved' as const, label: 'Saved' }] : []),
+  ];
+  return (
+    <div className="space-y-3">
+      <div role="tablist" aria-label="Profile" className="flex rounded-2xl bg-sky-100 p-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`flex-1 rounded-xl px-2 py-2 text-[13px] font-bold ${tab === t.id ? 'bg-white text-gray-900 shadow-sm' : 'text-brand-700'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'posts' && <Feed key={uid} feed={{ kind: 'author', uid }} emptyTitle="No posts yet" />}
+      {tab === 'photos' && <MediaGrid uid={uid} />}
+      {tab === 'saved' && <SavedGrid uid={uid} />}
+    </div>
+  );
+}
+
+function MediaGrid({ uid }: { uid: string }) {
+  const { blocked } = useMe();
+  const posts = useFeed({ kind: 'author', uid });
+  if (posts.isPending) return <PageSpinner />;
+  if (!posts.data) return <ErrorState message={friendlyError(posts.error)} onRetry={() => posts.refetch()} />;
+  const items = posts.data.pages.flatMap((pg) => pg.items).filter((x) => x.media.length && !blocked.has(x.authorId));
+  if (!items.length) return <EmptyState title="No photos or videos yet" icon="camera" />;
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-1.5">
+        {items.map((x) => (
+          <PostTile key={x.id} post={x} />
+        ))}
+      </div>
+      {posts.hasNextPage && (
+        <div className="flex justify-center">
+          <Button variant="secondary" busy={posts.isFetchingNextPage} onClick={() => posts.fetchNextPage()}>
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SavedGrid({ uid }: { uid: string }) {
+  const q = useQuery({ queryKey: ['saved', uid], queryFn: () => fetchSavedPosts(uid) });
+  if (q.isPending) return <PageSpinner />;
+  if (q.isError) return <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />;
+  if (!q.data.length)
+    return (
+      <EmptyState title="Nothing saved yet" icon="bookmark">
+        Tap Save under any post to keep it here.
+      </EmptyState>
+    );
+  return (
+    <div className="grid grid-cols-3 gap-1.5">
+      {q.data.map((x) => (
+        <PostTile key={x.id} post={x} />
+      ))}
+    </div>
   );
 }

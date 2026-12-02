@@ -379,8 +379,10 @@ const autoPaused = new WeakSet<HTMLVideoElement>();
  * A feed video: space is reserved before it loads, the preview frame shows at once, it plays
  * (muted) when mostly on screen and stops when you scroll past. Only one plays at a time.
  */
-export function FeedVideo({ m, single }: { m: MediaItem; single: boolean }) {
+export function FeedVideo({ m, single, bare = false, aspect }: { m: MediaItem; single: boolean; bare?: boolean; aspect?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(!soundOn);
+  const [paused, setPaused] = useState(true);
   // Set when the person pauses it themselves: then we don't start it again on scroll.
   const userPaused = useRef(false);
   useEffect(() => {
@@ -410,38 +412,165 @@ export function FeedVideo({ m, single }: { m: MediaItem; single: boolean }) {
       if (playing === v) playing = null;
     };
   }, []);
-  return (
+  const video = (
     <video
       ref={ref}
       src={m.lowUrl && slowConnection() ? m.lowUrl : m.url}
       poster={m.posterUrl ?? undefined}
-      controls
+      controls={!bare}
       playsInline
-      muted
+      muted={bare ? muted : true}
+      loop={bare}
       preload="metadata"
       onPlay={(e) => {
+        setPaused(false);
         userPaused.current = false;
         if (playing && playing !== e.currentTarget && !playing.paused) {
           autoPaused.add(playing);
           playing.pause();
         }
         playing = e.currentTarget;
+        if (bare) e.currentTarget.muted = !soundOn;
+        setMuted(!soundOn);
       }}
       onPause={(e) => {
+        setPaused(true);
         if (autoPaused.has(e.currentTarget)) autoPaused.delete(e.currentTarget);
         else if (!e.currentTarget.ended) userPaused.current = true;
       }}
-      style={single ? { aspectRatio: ratio(m) } : undefined}
-      className={`w-full bg-black object-contain ${single ? 'max-h-[34rem]' : 'aspect-square object-cover'}`}
+      style={bare ? { aspectRatio: aspect } : single ? { aspectRatio: ratio(m) } : undefined}
+      className={
+        bare ? 'block w-full bg-black object-cover' : `w-full bg-black object-contain ${single ? 'max-h-[34rem]' : 'aspect-square object-cover'}`
+      }
     />
+  );
+  if (!bare) return video;
+  // Full-width feed video: tap to pause or play; sound is off until you turn it on (then stays on, like other apps).
+  return (
+    <div className="relative">
+      {video}
+      <button
+        type="button"
+        aria-label={paused ? 'Play video' : 'Pause video'}
+        onClick={() => {
+          const v = ref.current;
+          if (!v) return;
+          if (v.paused) void v.play().catch(() => {});
+          else v.pause();
+        }}
+        className="absolute inset-0 flex items-center justify-center"
+      >
+        {paused && (
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white ring-2 ring-white/40">
+            <Icon name="play" filled className="h-7 w-7" />
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+        onClick={() => {
+          soundOn = muted;
+          setMuted(!muted);
+          if (ref.current) ref.current.muted = !soundOn;
+        }}
+        className="absolute bottom-3 right-3 rounded-xl bg-black/55 px-2.5 py-1.5 text-xs font-bold text-white"
+      >
+        {muted ? '🔇 Tap for sound' : '🔊 Sound on'}
+      </button>
+    </div>
+  );
+}
+
+/** Sound for feed videos: off until someone turns it on, then on for the rest of the visit. */
+let soundOn = false;
+
+/** One shape for a full-width post: the first item decides, kept between wide (1.91:1) and tall (4:5). */
+function bleedRatio(m: MediaItem): string {
+  const w = m.width ?? (m.type === 'video' ? 4 : 1);
+  const h = m.height ?? (m.type === 'video' ? 5 : 1);
+  const r = Math.min(Math.max(w / h, 0.8), 1.91);
+  return `${Math.round(r * 1000)} / 1000`;
+}
+
+/** Full-width photos and videos (edge to edge); several items swipe left and right with dots underneath. */
+function BleedGallery({ media, postId, onOpen }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void }) {
+  const [at, setAt] = useState(0);
+  const strip = useRef<HTMLDivElement>(null);
+  const aspect = bleedRatio(media[0]!);
+  const slow = slowConnection();
+  return (
+    <div className="relative mt-2.5 bg-black">
+      <div
+        ref={strip}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+        }}
+        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {media.map((m) => (
+          <div key={m.url} className="relative w-full shrink-0 snap-center bg-sand-100">
+            {m.type === 'image' ? (
+              <button type="button" className="block w-full" onClick={() => onOpen(m)} aria-label="View photo">
+                <img
+                  src={m.thumbUrl ?? m.url}
+                  srcSet={m.thumbUrl && !slow ? `${m.thumbUrl} 720w, ${m.url} 1280w` : undefined}
+                  sizes={m.thumbUrl && !slow ? '(max-width: 600px) 100vw, 600px' : undefined}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  width={m.width}
+                  height={m.height}
+                  style={{ aspectRatio: aspect }}
+                  className="block w-full object-cover"
+                />
+              </button>
+            ) : (
+              <>
+                <FeedVideo m={m} single bare aspect={aspect} />
+                {postId && (
+                  <Link
+                    to={`/videos?start=${postId}`}
+                    aria-label="Watch full screen"
+                    className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white"
+                  >
+                    ⛶
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      {media.length > 1 && (
+        <>
+          <span className="pointer-events-none absolute left-3 top-3 rounded-lg bg-black/55 px-2 py-0.5 text-xs font-bold text-white">
+            {at + 1}/{media.length}
+          </span>
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1.5" aria-hidden="true">
+            {media.map((m, i) => (
+              <span key={m.url} className={`h-1.5 rounded-full transition-all ${i === at ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}`} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
 /** Photos and videos on a post, with a full-screen photo viewer (swipe or arrows to move between photos). */
-export function MediaGallery({ media, postId }: { media: MediaItem[]; postId?: string }) {
+export function MediaGallery({ media, postId, bleed = false }: { media: MediaItem[]; postId?: string; bleed?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!media.length) return null;
   const images = media.filter((m) => m.type === 'image');
+  if (bleed)
+    return (
+      <>
+        <BleedGallery media={media} postId={postId} onOpen={(m) => setOpen(images.indexOf(m))} />
+        {open !== null && <Lightbox images={images.map((m) => m.url)} start={open} onClose={() => setOpen(null)} />}
+      </>
+    );
   const single = media.length === 1;
   const slow = slowConnection();
   const grid = single ? 'grid-cols-1' : 'grid-cols-2';

@@ -3,6 +3,7 @@
  * (Delivery itself is tested in apps/api/test/push.test.ts; the dev server has no service worker.)
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 test('notification prompt and choices', async ({ page }) => {
@@ -221,6 +222,7 @@ test('the Back button works like in an app', async ({ page }, info) => {
   // Back closes the comments first, and stays on the page.
   await page.getByRole('link', { name: /^Comment/ }).first().click();
   await expect(page.getByRole('dialog', { name: 'Comments' })).toBeVisible();
+  await page.waitForFunction(() => !!(history.state as { siwuOverlay?: string } | null)?.siwuOverlay); // its Back step is in place
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Comments' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
@@ -230,6 +232,7 @@ test('the Back button works like in an app', async ({ page }, info) => {
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('dialog', { name: 'Create' })).toBeVisible();
+  await page.waitForFunction(() => !!(history.state as { siwuOverlay?: string } | null)?.siwuOverlay); // its Back step is in place
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Create' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
@@ -346,4 +349,26 @@ test('full-screen videos: swipe up for the next one', async ({ page }, info) => 
   // Back closes the viewer.
   await page.goBack();
   await expect(viewer).toHaveCount(0);
+});
+
+test('choosing several photos: each one gets its own crop screen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('kofi_mensah@example.com');
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.goto('/new');
+  const png = readFileSync('apps/web/public/icon-512.png');
+  await page.getByLabel('Choose photos or videos').setInputFiles([
+    { name: 'a.png', mimeType: 'image/png', buffer: png },
+    { name: 'b.png', mimeType: 'image/png', buffer: png },
+  ]);
+  const done = page.getByRole('dialog', { name: 'Crop photo' }).getByRole('button', { name: 'Done' });
+  await done.click();
+  // The second photo's screen is ready to use (it used to stay stuck on a spinning Done).
+  await expect(done).toBeEnabled();
+  await done.click();
+  await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(2, { timeout: 30_000 });
 });

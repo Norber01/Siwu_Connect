@@ -356,3 +356,12 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 ## 2026-12-01 — Moderator reports fix
 - Bug: Admin → Reports showed "Couldn't load this" for the Moderator (and Assistant moderator). Their role covers every town and stores an empty town list, but the Reports tab treated anyone who isn't Super Admin as a town admin and asked Firestore for reports "in []", which fails. Fixed with `coversAllTowns()` (shared) and a guard in fetchOpenReports; unit test added.
 - Chat photos opened the raw file on api.siwuconnect.com (another address), which made the Android app show a browser bar reading "api.siwuconnect.com". Tapping a chat photo now opens the in-app photo viewer.
+
+## 2026-12-02 — New Siwu look (live)
+- Posts are full width: photos and videos run edge to edge, with a swipe carousel (1/N counter and dots). Feed videos loop, tap to pause, and have a sound toggle. The action bar shows React, Comment, Repost, Share and Save.
+- Teal header with a kente stripe; "More" (≡) moved into the header. The navy floating bottom bar ends with "Me".
+- Home: greeting hero with the word of the day, coloured town chips, story cards.
+- Profile: hills cover with kente, a gold-framed photo, and chips for hometown, residence, visit, tester and birthday. Tabs: Posts | Photos & videos (grid) | Saved (own profile only).
+- Fixed: choosing several photos left the second crop screen stuck on a spinning "Done". Each photo now gets a fresh screen; a new e2e test covers this.
+- Back-button e2e test now waits for the pop-up's history step (it was flaky).
+- Checks: typecheck, lint, 30 unit tests and 26 e2e tests all pass. Site deployed, and the live check passes (9/9).

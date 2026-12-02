@@ -197,7 +197,22 @@ export function TownBadge({ townId }: { townId: string }) {
   );
 }
 
-export function Avatar({ url, name, size = 40 }: { url: string | null | undefined; name: string; size?: number }) {
+export function Avatar({
+  url,
+  name,
+  size = 40,
+  square = false,
+  ring = false,
+}: {
+  url: string | null | undefined;
+  name: string;
+  size?: number;
+  /** Siwu Connect's rounded-square photo shape (posts, stories, profile). */
+  square?: boolean;
+  /** A gold frame (officials). */
+  ring?: boolean;
+}) {
+  const shape = `${square ? 'rounded-[30%]' : 'rounded-full'} ${ring ? 'ring-2 ring-gold-400 ring-offset-2' : ''}`;
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -212,13 +227,13 @@ export function Avatar({ url, name, size = 40 }: { url: string | null | undefine
       height={size}
       loading="lazy"
       decoding="async"
-      className="shrink-0 rounded-full bg-sand-200 object-cover"
+      className={`shrink-0 bg-sand-200 object-cover ${shape}`}
       style={{ width: size, height: size }}
     />
   ) : (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-800"
+      className={`inline-flex shrink-0 items-center justify-center bg-brand-100 font-semibold text-brand-800 ${shape}`}
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {initials || '?'}

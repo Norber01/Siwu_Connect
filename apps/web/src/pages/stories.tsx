@@ -101,30 +101,39 @@ function groupStories(stories: Story[], me: string, seen: Set<string>, blocked: 
     );
 }
 
-function Ring({ uid, unseen, label, official }: { uid: string; unseen: boolean; label?: string; official?: boolean }) {
+/** A story as a tall rounded card: the latest photo (or coloured text) behind the person's photo, name and town. */
+function StoryCard({ uid, items, unseen, label, official }: { uid: string; items: Story[]; unseen: boolean; label?: string; official?: boolean }) {
   const { data: p } = useProfileById(uid);
+  const last = items[items.length - 1]!;
+  const pic = last.type === 'image' ? last.url : last.type === 'video' ? last.posterUrl : null;
   return (
-    <>
-      <span
-        className={`relative rounded-full p-[3px] ${
-          official ? (unseen ? 'bg-gradient-to-b from-gold-400 to-gold-600' : 'bg-gold-100') : unseen ? 'bg-gradient-to-tr from-gold-400 via-orange-500 to-brand-600' : 'bg-sand-200'
-        }`}
-      >
-        <span className="block rounded-full bg-white p-[2px]">
-          <Avatar url={p?.photoUrl} name={p?.displayName ?? '?'} size={56} />
-        </span>
-        {official && (
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold-400 text-xs ring-2 ring-white" aria-label="Announcement">
-            📢
-          </span>
-        )}
+    <span
+      className={`relative block h-[112px] w-[78px] overflow-hidden rounded-2xl shadow-sm ${last.type === 'text' || !pic ? STORY_BGS[last.bg] : 'bg-brand-900'} ${
+        unseen ? (official ? 'ring-[2.5px] ring-gold-400' : 'ring-[2.5px] ring-brand-500') : 'opacity-80'
+      } ring-offset-2`}
+    >
+      {pic && <img src={pic} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+      {!pic && last.text && (
+        <span className="absolute inset-x-1.5 top-9 line-clamp-3 text-center text-[10px] font-bold leading-tight text-white">{last.text}</span>
+      )}
+      <span className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/60" />
+      <span className={`absolute left-1.5 top-1.5 rounded-[10px] p-[2px] ${unseen ? 'bg-gold-400' : 'bg-white/80'}`}>
+        <Avatar url={p?.photoUrl} name={p?.displayName ?? '?'} size={28} square />
       </span>
-      <span className="mt-1 block w-16 truncate text-center text-xs font-semibold text-gray-800">{label ?? p?.displayName.split(' ')[0] ?? '…'}</span>
-    </>
+      {official && (
+        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-md bg-gold-400 text-[10px]" aria-label="Announcement">
+          📢
+        </span>
+      )}
+      <span className="absolute inset-x-1.5 bottom-1.5 text-left leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">
+        <span className="block truncate text-[11.5px] font-bold">{label ?? p?.displayName.split(' ')[0] ?? '…'}</span>
+        {p?.hometownId && <span className="block truncate text-[10px] font-medium opacity-90">{townShortName(p.hometownId)}</span>}
+      </span>
+    </span>
   );
 }
 
-/** The row of story rings at the top of the home feed. */
+/** The row of story cards at the top of the home feed. */
 export function StoriesBar() {
   const { user, profile, blocked } = useMe();
   const q = useQuery({ queryKey: ['stories', user.uid], queryFn: () => fetchStories(user.uid, profile.hometownId), staleTime: 60_000 });
@@ -144,26 +153,25 @@ export function StoriesBar() {
 
   return (
     <section aria-label="Stories" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
-      <ul className="flex gap-3 pb-1">
+      <ul className="flex items-center gap-2.5 py-1">
         {profile.status === 'active' && (
           <li className="shrink-0">
-            <Link to="/stories/new" className="flex flex-col items-center" aria-label="Add to your story">
-              <span className="relative">
-                <span className="block rounded-full bg-sand-200 p-[5px]">
-                  <Avatar url={profile.photoUrl} name={profile.displayName} size={56} />
-                </span>
-                <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-white">
-                  <Icon name="plus" className="h-4 w-4" />
-                </span>
+            <Link
+              to="/stories/new"
+              className="flex h-[112px] w-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-brand-300 bg-white text-[11.5px] font-bold text-brand-700"
+              aria-label="Add to your story"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-brand-600 text-white">
+                <Icon name="plus" className="h-5 w-5" />
               </span>
-              <span className="mt-1 block w-16 truncate text-center text-xs font-semibold text-gray-800">Your story</span>
+              Your story
             </Link>
           </li>
         )}
         {groups.map((g, i) => (
           <li key={g.authorId} className="shrink-0">
-            <button onClick={() => setOpen(i)} className="flex flex-col items-center" aria-label="View story">
-              <Ring uid={g.authorId} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
+            <button onClick={() => setOpen(i)} className="block p-0.5" aria-label="View story">
+              <StoryCard uid={g.authorId} items={g.items} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
             </button>
           </li>
         ))}

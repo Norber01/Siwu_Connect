@@ -82,17 +82,19 @@ export function AppLayout() {
           {/* Top bar (phones): soft sky gradient, logo, round search and bell buttons */}
           {!inChat && (
           <header
-            className={`sticky top-0 z-30 bg-gradient-to-b from-sky-200 via-sky-100 to-white transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+            className={`sticky top-0 z-30 bg-gradient-to-br from-brand-800 to-brand-600 text-white transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
               bars ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
             }`}
           >
             <div className="flex h-16 items-center gap-2 px-4">
               <Link to="/" aria-label="Siwu Connect home" className="flex min-w-0 flex-1 items-center gap-2">
-                <LogoMark size={38} />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                  <LogoMark size={32} />
+                </span>
                 <span className="min-w-0">
-                  <span className="block whitespace-nowrap text-[18px] font-black uppercase leading-tight tracking-wide text-brand-900">Siwu Connect</span>
+                  <span className="block whitespace-nowrap text-[17px] font-black uppercase leading-tight tracking-wide text-white">Siwu Connect</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[10.5px] font-semibold text-brand-700/80">Five towns · One community</span>
+                    <span className="truncate text-[10.5px] font-semibold text-brand-100/90">Five towns · One community</span>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -108,19 +110,25 @@ export function AppLayout() {
                 </span>
               </Link>
               {hasAdminAccess(role) && (
-                <NavLink to="/admin" aria-label="Admin area" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-brand-900 shadow-sm aria-[current=page]:text-gold-600">
+                <NavLink to="/admin" aria-label="Admin area" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white aria-[current=page]:bg-white/30">
                   <Icon name="shield" className="h-5 w-5" />
                 </NavLink>
               )}
-              <NavLink to="/explore" aria-label="Explore" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-brand-900 shadow-sm aria-[current=page]:text-gold-600">
+              <NavLink to="/explore" aria-label="Explore" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white aria-[current=page]:bg-white/30">
                 <Icon name="search" className="h-5 w-5" />
               </NavLink>
               {profile && (
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/80 shadow-sm">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white [&_a]:text-white">
                   <NotificationBell />
                 </span>
               )}
+              {profile && (
+                <button type="button" onClick={() => setDrawer(true)} aria-label="More" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">
+                  <Icon name="menu" className="h-5 w-5" />
+                </button>
+              )}
             </div>
+            <Kente />
           </header>
           )}
 
@@ -149,7 +157,7 @@ export function AppLayout() {
 
       {/* Bottom bar (phones) */}
       {profile && !wide && !inChat && (
-        <BottomNav badges={badges} hidden={!bars} canCreate={profile.status === 'active'} onCreate={() => setCreating(true)} onMore={() => setDrawer(true)} />
+        <BottomNav badges={badges} hidden={!bars} canCreate={profile.status === 'active'} onCreate={() => setCreating(true)} />
       )}
 
       {profile && drawer && !wide && <Drawer onClose={closeDrawer} onFeedback={() => setFeedback(true)} admin={hasAdminAccess(role)} />}
@@ -182,23 +190,25 @@ function useTabClick() {
 function BottomNav({
   badges,
   onCreate,
-  onMore,
   canCreate,
   hidden,
 }: {
   badges: Badges;
   onCreate: () => void;
-  onMore: () => void;
   canCreate: boolean;
   hidden: boolean;
 }) {
   const tab = useTabClick();
+  const { profile } = useMe();
+  const location = useLocation();
+  // Your own profile page counts as "Me".
+  const isMine = location.pathname === `/u/${profile.username}`;
   const item = (isActive: boolean) =>
-    `flex h-[60px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${isActive ? 'text-brand-800' : 'text-gray-500'}`;
+    `relative flex h-[62px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-1.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
   return (
     <nav
       aria-label="Main"
-      className={`fixed inset-x-2 bottom-2 z-30 rounded-3xl border border-white/70 bg-gradient-to-b from-sky-100 to-white pb-[env(safe-area-inset-bottom)] shadow-lg shadow-brand-900/10 transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+      className={`fixed inset-x-3 bottom-2 z-30 rounded-[22px] bg-brand-800 pb-[env(safe-area-inset-bottom)] shadow-xl shadow-brand-900/40 transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
         hidden ? 'pointer-events-none translate-y-[calc(100%+1rem)]' : 'translate-y-0'
       }`}
     >
@@ -226,7 +236,7 @@ function BottomNav({
             onClick={onCreate}
             disabled={!canCreate}
             aria-label="Create"
-            className="-mt-6 mb-2 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-white shadow-lg shadow-gold-600/40 ring-4 ring-white/90 hover:to-gold-400 disabled:opacity-50"
+            className="-mt-7 mb-2 flex h-[56px] w-[56px] items-center justify-center rounded-[18px] bg-gradient-to-br from-gold-400 to-gold-600 text-white shadow-lg shadow-gold-600/50 ring-4 ring-white hover:to-gold-400 disabled:opacity-50"
           >
             <Icon name="plus" className="h-8 w-8" />
           </button>
@@ -245,9 +255,13 @@ function BottomNav({
           </NavLink>
         </li>
         <li>
-          <button onClick={onMore} aria-label="More" className={item(false)}>
-            <Icon name="grid" className="h-6 w-6" /> More
-          </button>
+          <NavLink to="/me" aria-label="Me" onClick={tab('/me')} className={({ isActive }) => item(isActive || isMine)}>
+            {({ isActive }) => (
+              <>
+                <Icon name="user" filled={isActive || isMine} className="h-6 w-6" /> Me
+              </>
+            )}
+          </NavLink>
         </li>
       </ul>
     </nav>
@@ -262,6 +276,20 @@ const moreLinks: { to: string; label: string; icon: IconName }[] = [
   { to: '/towns', label: 'Towns', icon: 'towns' },
   { to: '/saved', label: 'Saved', icon: 'bookmark' },
 ];
+
+/** A thin kente-style stripe in the brand colours: gold, green, navy and red. */
+export function Kente({ className = '' }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`h-[5px] ${className}`}
+      style={{
+        background:
+          'repeating-linear-gradient(90deg,#d6b04a 0 14px,#2f7d3a 14px 22px,#143f56 22px 30px,#c94f2a 30px 36px,#143f56 36px 44px)',
+      }}
+    />
+  );
+}
 
 function SideNav({ onCreate, onFeedback, badges }: { onCreate: () => void; onFeedback: () => void; badges: Badges }) {
   const tab = useTabClick();

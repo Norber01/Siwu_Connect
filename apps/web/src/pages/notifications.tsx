@@ -45,7 +45,7 @@ export function NotificationBell() {
   return (
     <NavLink
       to="/notifications"
-      className="relative rounded-full p-1.5 text-brand-900 hover:bg-sand-100 aria-[current=page]:text-gold-600"
+      className="relative rounded-full p-1.5 text-current hover:bg-white/10 aria-[current=page]:text-gold-400"
       aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
     >
       <Icon name="bell" className="h-6 w-6" />
