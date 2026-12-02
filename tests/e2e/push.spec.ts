@@ -394,6 +394,12 @@ test('group info: the admin adds an about and a photo; members see them', async 
   await page.getByRole('dialog', { name: 'Group photo' }).getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('Group photo changed.')).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole('img', { name: 'Group photo' })).toHaveAttribute('src', /\/images\//);
+  // Tap the photo to see it full-screen, on top of the Group info window.
+  await dialog.getByRole('button', { name: 'View group photo' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Todzi family' });
+  await expect(viewer.getByRole('img', { name: 'Todzi family' })).toBeVisible();
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toHaveCount(0);
 });
 
 test('chat: long messages, hold a message for options (copy, forward), and videos', async ({ page, context }, info) => {

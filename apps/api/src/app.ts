@@ -379,14 +379,26 @@ export function createApp() {
     const fs = c.get('fs');
     const user = await fs.get<UserDoc>(`users/${uid}`);
     if (user && user.data.status !== 'active') fail(403, 'Your account is suspended');
+    // ?full=<id>: the large copy of a profile photo just uploaded (opened when someone taps the photo).
+    const full = c.req.query('full');
+    if (full !== undefined) {
+      if (!/^[A-Za-z0-9]+$/.test(full)) fail(400, 'Bad photo id');
+      const small = (await c.env.AVATARS.list({ prefix: `avatars/${uid}/${full}.`, limit: 1 })).objects[0];
+      if (!small) fail(404, 'Upload the profile photo first');
+      const { bytes, type, ext } = await readImage(c, EXTRA_LIMITS.imageMaxBytes);
+      const key = `avatars/${uid}/${full}-full.${ext}`;
+      await c.env.AVATARS.put(key, bytes, { httpMetadata: { contentType: type } });
+      return c.json({ url: `${c.env.PUBLIC_API_URL.replace(/\/$/, '')}/${key}` });
+    }
     const { bytes, type, ext } = await readImage(c, LIMITS.avatarMaxBytes);
     const key = `avatars/${uid}/${fs.newId()}.${ext}`;
     await c.env.AVATARS.put(key, bytes, { httpMetadata: { contentType: type } });
 
-    // Keep only the new photo and the one currently on the profile.
-    const current = user?.data.photoUrl?.split('/avatars/')[1];
+    // Keep only the new photo and the one currently on the profile (each with its large copy).
+    const base = (k: string) => k.replace(/^avatars\/[^/]+\//, '').replace(/(-full)?\.(webp|jpg)$/, '');
+    const keep = new Set([base(key), base(user?.data.photoUrl?.split('/avatars/')[1] ?? '')]);
     const existing = await c.env.AVATARS.list({ prefix: `avatars/${uid}/`, limit: 100 });
-    const stale = existing.objects.map((o) => o.key).filter((k) => k !== key && k !== `avatars/${current}`);
+    const stale = existing.objects.map((o) => o.key).filter((k) => !keep.has(base(k)));
     if (stale.length) await c.env.AVATARS.delete(stale);
 
     return c.json({ url: `${c.env.PUBLIC_API_URL.replace(/\/$/, '')}/${key}` });

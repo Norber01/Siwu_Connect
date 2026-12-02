@@ -1,6 +1,6 @@
 import { useCrop } from './Cropper';
 import { useRef, useState } from 'react';
-import { COUNTRIES, LIMITS, RESIDENCE_OPTIONS, type Residence, TOWNS, type TownId } from '@siwu/shared';
+import { COUNTRIES, EXTRA_LIMITS, LIMITS, RESIDENCE_OPTIONS, type Residence, TOWNS, type TownId } from '@siwu/shared';
 import { api } from '../lib/api';
 import { friendlyError, prepareAvatar } from '../lib/util';
 import { Icon } from './Icon';
@@ -59,6 +59,11 @@ export function PhotoPicker({ url, name, onChange }: { url: string | null; name:
       const blob = await prepareAvatar(file, LIMITS.avatarPixels, LIMITS.avatarMaxBytes);
       const res = await api<{ url: string }>('/uploads/avatar', { body: blob, contentType: blob.type });
       onChange(res.url);
+      // A large copy too, for when someone taps the photo to see it (lists keep using the small one).
+      const id = res.url.split('/').pop()?.replace(/\.(webp|jpg)$/, '');
+      void prepareAvatar(file, 1080, EXTRA_LIMITS.imageMaxBytes)
+        .then((big) => api(`/uploads/avatar?full=${id}`, { body: big, contentType: big.type }))
+        .catch(() => {}); // the small photo is enough if this fails
     } catch (e) {
       setError(e instanceof Error && !('code' in e) && !('status' in e) ? e.message : friendlyError(e));
     } finally {

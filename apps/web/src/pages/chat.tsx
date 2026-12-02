@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media';
 import { compressVideo } from '../lib/compress-video';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { PhotoViewer } from '../components/PhotoViewer';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { type Timestamp, collection, doc, getCountFromServer, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
@@ -600,6 +601,7 @@ function GroupInfo({ chat, open, onClose, admin, onRename }: { chat: Chat; open:
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [about, setAbout] = useState(chat.about ?? '');
+  const [viewPhoto, setViewPhoto] = useState(false);
   const save = async (data: { about?: string; photoUrl?: string | null }, done: string) => {
     setBusy(true);
     try {
@@ -629,10 +631,13 @@ function GroupInfo({ chat, open, onClose, admin, onRename }: { chat: Chat; open:
   };
   return (
     <Modal open={open} onClose={onClose} title="Group info">
+      {viewPhoto && chat.photoUrl && <PhotoViewer url={chat.photoUrl} title={chat.name ?? 'Group'} onClose={() => setViewPhoto(false)} />}
       <div className="flex flex-col items-center text-center">
         <div className="relative">
           {chat.photoUrl ? (
-            <img src={chat.photoUrl} alt="Group photo" className="h-28 w-28 rounded-full object-cover ring-4 ring-gold-100" />
+            <button type="button" onClick={() => setViewPhoto(true)} aria-label="View group photo" className="rounded-full">
+              <img src={chat.photoUrl} alt="Group photo" className="h-28 w-28 rounded-full object-cover ring-4 ring-gold-100" />
+            </button>
           ) : (
             <span className="flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-4xl font-black text-white">
               {(chat.name ?? '?').slice(0, 2).toUpperCase()}

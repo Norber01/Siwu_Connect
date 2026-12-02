@@ -277,6 +277,20 @@ describe('avatars', () => {
     expect(get.headers.get('content-type')).toBe('image/webp');
   });
 
+  it('keeps a large copy next to the profile photo, for viewing it full-screen', async () => {
+    const full = (id: string) =>
+      app.request(`/uploads/avatar?full=${id}`, { method: 'POST', headers: { authorization: `Bearer ${token('alice')}`, 'content-type': 'image/webp' }, body: webp() }, env());
+    const { url } = (await (await upload('alice', webp())).json()) as { url: string };
+    const id = url.split('/').pop()!.replace('.webp', '');
+    const res = await full(id);
+    expect(res.status).toBe(200);
+    const { url: big } = (await res.json()) as { url: string };
+    expect(big).toBe(url.replace('.webp', '-full.webp'));
+    expect((await app.request(new URL(big).pathname, {}, env())).status).toBe(200);
+    expect((await full('nosuchphoto')).status).toBe(404);
+    expect((await full('../x')).status).toBe(400);
+  });
+
   it('rejects wrong types, fake content, oversize files and suspended users', async () => {
     expect((await upload('alice', webp(), 'image/svg+xml')).status).toBe(415);
     expect((await upload('alice', new Uint8Array([1, 2, 3]))).status).toBe(415);

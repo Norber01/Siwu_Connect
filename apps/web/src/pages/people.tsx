@@ -1,4 +1,5 @@
 import { IosInstallSteps } from '../components/InstallPrompt';
+import { PhotoViewer } from '../components/PhotoViewer';
 import { installApp, isInstalled, isIos, useCanInstall } from '../lib/install';
 import { syncPush } from '../lib/push';
 import { PushSettingsCard } from '../components/PushSettings';
@@ -66,6 +67,7 @@ export function ProfilePage() {
   const { setBlocked } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const [viewPhoto, setViewPhoto] = useState(false);
   const q = useQuery({ queryKey: ['profileByUsername', username], queryFn: () => fetchProfileByUsername(username) });
   const [reporting, setReporting] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
@@ -156,9 +158,16 @@ export function ProfilePage() {
       <Card className="-mt-10 overflow-visible rounded-3xl shadow-md">
         <div className="px-4 pb-5">
           <div className="-mt-9 flex items-end justify-between">
-            <span className="rounded-[30%] bg-white p-1">
-              <Avatar url={p.photoUrl} name={p.displayName} size={88} square ring />
-            </span>
+            {p.photoUrl ? (
+              <button type="button" onClick={() => setViewPhoto(true)} aria-label={`View ${p.displayName}'s photo`} className="rounded-[30%] bg-white p-1">
+                <Avatar url={p.photoUrl} name={p.displayName} size={88} square ring />
+              </button>
+            ) : (
+              <span className="rounded-[30%] bg-white p-1">
+                <Avatar url={p.photoUrl} name={p.displayName} size={88} square ring />
+              </span>
+            )}
+            {viewPhoto && p.photoUrl && <PhotoViewer url={p.photoUrl} title={p.displayName} onClose={() => setViewPhoto(false)} />}
             <Menu items={items} label="Profile actions" />
           </div>
           <h1 className="mt-2 text-xl font-extrabold text-gray-900">
