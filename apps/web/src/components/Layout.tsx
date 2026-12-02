@@ -3,7 +3,7 @@ import { useShowOnScrollUp } from '../lib/scroll';
 import { usePushNavigation } from './PushSettings';
 import { useCallback, useEffect, useState } from 'react';
 import { VerifiedBadge } from './VerifiedBadge';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasAdminAccess } from '@siwu/shared';
 import { useAuth, useMe } from '../auth/AuthProvider';
@@ -66,6 +66,7 @@ export function AppLayout() {
   const scrollShow = useShowOnScrollUp();
   // Inside a conversation the bottom bar is hidden (like WhatsApp): the message box sits at the bottom of the screen.
   const inChat = /^\/chat\/[^/]+/.test(location.pathname);
+  const navType = useNavigationType();
   const bars = scrollShow || inChat;
   const veryWide = useMedia('(min-width: 1024px)');
   useEffect(() => setDrawer(false), [location.pathname]);
@@ -144,7 +145,14 @@ export function AppLayout() {
           )}
 
           <main className="px-4 pt-3">
-            <Outlet />
+            {/* Pages slide in: from the right when you go forward, from the left when you go back. (Full-screen videos
+                only fade: a moving page would shift anything pinned to the screen.) */}
+            <div
+              key={location.pathname}
+              className={location.pathname.startsWith('/videos') ? 'animate-fade-in' : navType === 'POP' ? 'animate-page-back' : 'animate-page-in'}
+            >
+              <Outlet />
+            </div>
           </main>
         </div>
 
@@ -210,7 +218,7 @@ function BottomNav({
   // Your own profile page counts as "Me".
   const isMine = location.pathname === `/u/${profile.username}`;
   const item = (isActive: boolean) =>
-    `relative flex h-[50px] w-full flex-col items-center justify-center text-[10px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
+    `press relative flex h-[50px] w-full flex-col items-center justify-center text-[10px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
   return (
     <nav
       aria-label="Main"

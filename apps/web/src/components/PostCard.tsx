@@ -596,9 +596,12 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
           className={`${ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-600' : ''}`}
         >
           {current && current.id !== 'like' ? (
-            <span className="block h-[18px] w-[18px] text-center text-[15px] leading-[18px]">{current.emoji}</span>
+            <span key={current.id} className="block h-[18px] w-[18px] animate-pop text-center text-[15px] leading-[18px]">{current.emoji}</span>
           ) : (
-            <Icon name="heart" filled={liked} className="h-[18px] w-[18px]" />
+            // The heart pops when you like (the key restarts the little animation).
+            <span key={liked ? 'on' : 'off'} className={liked ? 'animate-pop' : ''}>
+              <Icon name="heart" filled={liked} className="h-[18px] w-[18px]" />
+            </span>
           )}
           <span>React</span>
         </button>

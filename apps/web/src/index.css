@@ -117,3 +117,96 @@ a {
 .animate-story-burst {
   animation: story-burst 900ms ease-out forwards;
 }
+
+/* ---------- Smooth feel (only opacity and transform: cheap for phones; off for people who prefer less motion) ---------- */
+
+/* Pages slide in a little: from the right going forward, from the left going back. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@keyframes page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.animate-fade-in {
+  animation: fade-in 200ms ease-out;
+}
+.animate-page-in {
+  animation: page-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.animate-page-back {
+  animation: page-back 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Buttons give a small press when tapped. */
+button,
+[role='button'],
+.press {
+  transition: transform 120ms ease-out;
+}
+button:not(:disabled):active,
+[role='button']:active,
+.press:active {
+  transform: scale(0.96);
+}
+
+/* Windows fade and rise into place; the dark background fades in. */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+dialog[open] {
+  animation: dialog-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog[open]::backdrop {
+  animation: backdrop-in 220ms ease-out;
+}
+
+/* A like pops. */
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  55% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.animate-pop {
+  display: inline-block;
+  animation: pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-in,
+  .animate-page-back,
+  .animate-fade-in,
+  .animate-pop,
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: none;
+  }
+  button:active,
+  .press:active {
+    transform: none;
+  }
+}
