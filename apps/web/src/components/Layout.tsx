@@ -276,20 +276,6 @@ const moreLinks: { to: string; label: string; icon: IconName }[] = [
   { to: '/saved', label: 'Saved', icon: 'bookmark' },
 ];
 
-/** A thin kente-style stripe in the brand colours: gold, green, navy and red. */
-export function Kente({ className = '' }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`h-[5px] ${className}`}
-      style={{
-        background:
-          'repeating-linear-gradient(90deg,#d6b04a 0 14px,#2f7d3a 14px 22px,#143f56 22px 30px,#c94f2a 30px 36px,#143f56 36px 44px)',
-      }}
-    />
-  );
-}
-
 function SideNav({ onCreate, onFeedback, badges }: { onCreate: () => void; onFeedback: () => void; badges: Badges }) {
   const tab = useTabClick();
   const { profile, role } = useMe();

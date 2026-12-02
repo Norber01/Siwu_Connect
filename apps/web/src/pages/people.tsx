@@ -22,7 +22,6 @@ import type { Profile } from '../lib/types';
 import { friendlyError } from '../lib/util';
 import { Feed } from '../components/Feed';
 import { Landscape } from '../components/Brand';
-import { Kente } from '../components/Layout';
 import { useFeed } from '../lib/hooks';
 import { fetchSavedPosts } from '../lib/queries';
 import type { Post } from '../lib/types';
@@ -148,12 +147,11 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4">
-      {/* Cover: the hills of home with a kente stripe, then a card with the photo, name and details. */}
+      {/* Cover: the hills of home, then a card with the photo, name and details. */}
       <div className="-mx-4 !-mt-3">
         <div className="h-28 overflow-hidden">
           <Landscape />
         </div>
-        <Kente />
       </div>
       <Card className="-mt-10 overflow-visible rounded-3xl shadow-md">
         <div className="px-4 pb-5">

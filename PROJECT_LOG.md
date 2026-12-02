@@ -367,3 +367,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Checks: typecheck, lint, 30 unit tests and 26 e2e tests all pass. Site deployed, and the live check passes (9/9).
 - Founder request: removed the greeting card from the top of Home ("clumsy"). The Siwu word of the day is now a slim gold strip under the town buttons, shown only when a word has been added. All 26 e2e tests pass; deployed; live check 9/9.
 - Founder request: removed the coloured kente line under the top banner.
+- Founder request: removed the kente line from the profile cover too (the stripe is no longer used anywhere).
