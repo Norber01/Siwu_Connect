@@ -73,19 +73,20 @@ export async function fetchFeedPage(feed: Feed, cursor: DocumentSnapshot | null,
   };
 }
 
-/** Officials' posts stay at the top of every feed for this long (then they mix in like other posts). */
-const OFFICIAL_TOP_HOURS = 48;
+/** Officials' and pinned posts stay at the top of the feed for this long after posting, then mix in like other posts. */
+const TOP_HOURS = 24;
+const stillOnTop = (p: Post) => (p.createdAt?.getTime() ?? Date.now()) > Date.now() - TOP_HOURS * 3_600_000;
 
 export async function fetchPinned(feed: Feed): Promise<Post[]> {
   if (feed.kind === 'author') return [];
-  // Officials (chiefs, assembly members, leaders): their recent posts come first in every feed, newest first.
+  // Officials (chiefs, assembly members, leaders): their posts from the last day come first in every feed, newest first.
   const officialQ = getDocs(
     query(collection(db, 'posts'), where('official', '==', true), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(5)),
   ).then(
     (s) =>
       s.docs
         .map(toPost)
-        .filter((p) => (p.createdAt?.getTime() ?? Date.now()) > Date.now() - OFFICIAL_TOP_HOURS * 3_600_000)
+        .filter(stillOnTop)
         .filter((p) => feed.kind === 'akpafu' ? p.visibility === 'akpafu' : p.visibility === 'akpafu' || p.townId === feed.townId),
     () => [] as Post[], // e.g. before the founder has run setup (new database index)
   );
@@ -101,7 +102,7 @@ export async function fetchPinned(feed: Feed): Promise<Post[]> {
   );
   const officials = await officialQ;
   const ids = new Set(officials.map((p) => p.id));
-  return [...officials, ...snap.docs.map(toPost).filter((p) => !ids.has(p.id))];
+  return [...officials, ...snap.docs.map(toPost).filter((p) => stillOnTop(p) && !ids.has(p.id))];
 }
 
 export async function fetchAnnouncements(townId: string | null): Promise<Announcement[]> {

@@ -369,3 +369,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Founder request: removed the coloured kente line under the top banner.
 - Founder request: removed the kente line from the profile cover too (the stripe is no longer used anywhere).
 - Founder request: slimmer bottom bar (50px tall, smaller icons, labels and + button). 26 e2e tests pass.
+- Founder request: officials' and pinned posts stay on top of the feed for 24 hours after posting (was 48h for officials, forever for pinned), then mix in with the rest.

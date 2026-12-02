@@ -696,7 +696,7 @@ function SuperAdminTools({
       <Modal open={open === 'official'} onClose={() => setOpen(null)} title="Make official">
         <p className="mb-3 text-sm text-gray-700">
           Officials get a gold badge. Nobody can send them friend requests; anyone can send them a message, which they accept or
-          decline. Their posts show first in every feed for two days and notify everyone.
+          decline. Their posts show first in every feed for a day and notify everyone.
         </p>
         <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Chief of Akpafu Odomi, Assembly Member" maxLength={60} />
         <div className="mt-4 flex justify-end gap-2">
