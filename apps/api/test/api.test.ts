@@ -478,6 +478,14 @@ describe('group chats', () => {
     expect((await call('POST', `/chats/${id}/members`, 'alice', { add: ['carl'] })).status).toBe(200);
     expect((await call('POST', `/chats/${id}/rename`, 'bob', { name: 'Bob rules' })).status).toBe(403); // not admin
     expect((await call('POST', `/chats/${id}/rename`, 'alice', { name: 'Akpafu family' })).status).toBe(200);
+    // Group photo and "About": admin only; the photo must be one the admin uploaded.
+    expect((await call('POST', `/chats/${id}/info`, 'bob', { about: 'Hi' })).status).toBe(403);
+    expect((await call('POST', `/chats/${id}/info`, 'alice', { about: 'Our family across the five towns.' })).status).toBe(200);
+    expect((await call('POST', `/chats/${id}/info`, 'alice', { photoUrl: 'https://evil.example/x.jpg' })).status).toBe(400);
+    expect((await call('POST', `/chats/${id}/info`, 'alice', { photoUrl: 'http://localhost:8787/images/bob/abc.webp' })).status).toBe(400);
+    expect((await call('POST', `/chats/${id}/info`, 'alice', { photoUrl: 'https://evil.example/images/alice/abc.webp' })).status).toBe(400);
+    expect((await call('POST', `/chats/${id}/info`, 'alice', { photoUrl: 'http://localhost:8787/images/alice/abc.webp' })).status).toBe(200);
+    expect((await call('POST', `/chats/${id}/info`, 'alice', { about: 'x'.repeat(301) })).status).toBe(400);
     expect((await call('POST', `/chats/${id}/leave`, 'alice', {})).status).toBe(200);
     const after = await fs().get<{ members: string[]; admins: string[]; name: string }>(`chats/${id}`);
     expect(after!.data).toMatchObject({ members: ['bob', 'carl'], admins: ['bob'], name: 'Akpafu family' });

@@ -113,5 +113,7 @@ writes.push(set('matches/m1/updates/u2', { type: 'yellow', team: 'away', minute:
 writes.push(set('matches/m1/updates/u3', { type: 'goal', team: 'home', minute: 32, text: 'Odomi takes the lead!', createdBy: uids.demo_admin, createdAt: ago(1) }));
 writes.push(set(`users/${uids.demo_admin}/notifications/like_p1_x`, { type: 'like', actorId: uids.ama_serwaa, postId: 'p1', commentId: null, read: false, createdAt: ago(20) }));
 writes.push(set(`users/${uids.demo_admin}/notifications/comment_c9`, { type: 'comment', actorId: uids.kofi_mensah, postId: 'p1', commentId: 'c0', read: false, createdAt: ago(8) }));
+// A small group chat (Kofi is its admin).
+writes.push(set('chats/grp_demofamily', { type: 'group', name: 'Todzi family', members: [uids.kofi_mensah, uids.ama_serwaa], admins: [uids.kofi_mensah], createdBy: uids.kofi_mensah, lastMessage: null, createdAt: ago(300), updatedAt: ago(300) }));
 await commit(writes);
 console.log('Sample data written to the emulator. Sign in as demo_admin@example.com / demo-password-1');

@@ -372,3 +372,26 @@ test('choosing several photos: each one gets its own crop screen', async ({ page
   await done.click();
   await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(2, { timeout: 30_000 });
 });
+
+test('group info: the admin adds an about and a photo; members see them', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('kofi_mensah@example.com');
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.goto('/chat/grp_demofamily');
+  await page.getByRole('button', { name: 'Group info' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Group info' });
+  await expect(dialog.getByText('2 members').first()).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await dialog.getByLabel('About the group').fill('Our family in Todzi and abroad 🏡');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Group info saved.')).toBeVisible();
+  await expect(dialog.getByText('Our family in Todzi and abroad 🏡')).toBeVisible();
+  await dialog.getByLabel('Choose group photo').setInputFiles('apps/web/public/icon-512.png');
+  await page.getByRole('dialog', { name: 'Group photo' }).getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Group photo changed.')).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByRole('img', { name: 'Group photo' })).toHaveAttribute('src', /\/images\//);
+});

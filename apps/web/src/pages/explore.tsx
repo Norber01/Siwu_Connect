@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { db } from '../lib/firebase';
 import { type EntryInput, type EntryKind, saveEntry, setEntryStatus } from '../lib/ops';
 import { fetchTownActivity, fetchTrendingTags } from '../lib/queries';
+import { MAX_CATEGORY, useCategories } from '../lib/categories';
 import { PeopleSuggest } from '../components/PeopleSuggest';
 import { friendlyError, fromLocalInput, isPermissionDenied, toLocalInput, whatsappLink } from '../lib/util';
 import { PhotoField } from '../components/extras';
@@ -514,22 +515,14 @@ export function EntryFormPage() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label="Category"
-            maxLength={40}
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder={k.categoryHint}
-          />
-          <SelectField label="Town" value={townId} onChange={(e) => setTownId(e.target.value)}>
-            {TOWNS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.shortName}
-              </option>
-            ))}
-          </SelectField>
-        </div>
+        <CategoryPicker kind={kind} value={category} onChange={setCategory} hint={k.categoryHint} />
+        <SelectField label="Town" value={townId} onChange={(e) => setTownId(e.target.value)}>
+          {TOWNS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.shortName}
+            </option>
+          ))}
+        </SelectField>
         <TextArea
           label={kind === 'business' ? 'What you offer, opening hours, location' : 'Details and requirements'}
           rows={5}
@@ -567,5 +560,61 @@ export function EntryFormPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Category: tap one of the admins' categories, or "Other" to type your own (the full width, so you see what you type). */
+function CategoryPicker({ kind, value, onChange, hint }: { kind: EntryKind; value: string; onChange: (v: string) => void; hint: string }) {
+  const q = useCategories(kind);
+  const names = q.data ?? [];
+  const onList = names.some((n) => n.toLowerCase() === value.trim().toLowerCase());
+  const [other, setOther] = useState(false);
+  const typing = other || (!!value && !onList && !q.isPending);
+  const chip = (active: boolean) =>
+    `rounded-xl px-3 py-2 text-sm font-semibold ring-1 ${active ? 'bg-brand-800 text-white ring-brand-800' : 'bg-white text-brand-900 ring-sand-200 hover:bg-sand-100'}`;
+  return (
+    <fieldset>
+      <legend className="mb-2 block text-sm font-medium text-gray-800">Category</legend>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Categories">
+        {names.map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={!typing && n.toLowerCase() === value.trim().toLowerCase()}
+            className={chip(!typing && n.toLowerCase() === value.trim().toLowerCase())}
+            onClick={() => {
+              setOther(false);
+              onChange(n);
+            }}
+          >
+            {n}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={typing}
+          className={chip(typing)}
+          onClick={() => {
+            setOther(true);
+            if (onList) onChange('');
+          }}
+        >
+          Other…
+        </button>
+      </div>
+      {typing && (
+        <div className="mt-3">
+          <TextField
+            label="Your category"
+            maxLength={MAX_CATEGORY}
+            value={value}
+            autoFocus={other}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={hint}
+            hint="Admins may add it to the list for everyone."
+          />
+        </div>
+      )}
+    </fieldset>
   );
 }

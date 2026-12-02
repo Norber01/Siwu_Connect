@@ -1,5 +1,5 @@
 import { useBackToClose } from '../lib/back';
-import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import EasyCrop, { type Area } from 'react-easy-crop';
 import { Button } from './ui';
 
@@ -76,16 +76,20 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   const aspect = SHAPES[shape].aspect ?? natural;
   useBackToClose(true, () => onDone(null));
 
+  // A real modal window, so it opens on top of any window already open (e.g. Group info).
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onDone(null);
-    document.addEventListener('keydown', key);
+    const d = ref.current;
+    if (d && !d.open) {
+      if (typeof d.showModal === 'function') d.showModal();
+      else d.setAttribute('open', '');
+    }
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', key);
       document.body.style.overflow = prev;
     };
-  }, [onDone]);
+  }, []);
 
   const done = async () => {
     if (!area) return;
@@ -98,7 +102,15 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={job.opts.title ?? 'Crop photo'} className="fixed inset-0 z-[60] flex flex-col bg-black">
+    <dialog
+      ref={ref}
+      aria-label={job.opts.title ?? 'Crop photo'}
+      onCancel={(e) => {
+        e.preventDefault(); // Escape
+        onDone(null);
+      }}
+      className="fixed inset-0 m-0 h-[100dvh] max-h-none w-screen max-w-none bg-black p-0 backdrop:bg-black open:flex open:flex-col"
+    >
       <div className="flex items-center justify-between px-4 py-3 text-white">
         <button type="button" onClick={() => onDone(null)} className="rounded-full px-3 py-1.5 font-semibold hover:bg-white/10">
           Cancel
@@ -154,7 +166,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
         )}
         <p className="text-center text-xs text-white/70">Drag to move · pinch or slide to zoom</p>
       </div>
-    </div>
+    </dialog>
   );
 }
 

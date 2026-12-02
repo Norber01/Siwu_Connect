@@ -60,7 +60,11 @@ test('Gen Z features', async ({ page }) => {
   await page.getByRole('link', { name: /Jobs/ }).click();
   await page.getByRole('link', { name: 'Add' }).click();
   await page.getByLabel('Title').fill(`Shop assistant ${tag}`);
-  await page.getByLabel('Category').fill('Retail');
+  // Categories are buttons (kept by admins); "Other…" lets you type your own.
+  await page.getByRole('button', { name: 'Sales & shop' }).click();
+  await expect(page.getByRole('button', { name: 'Sales & shop' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Other…' }).click();
+  await page.getByLabel('Your category').fill('Retail');
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText('Sent for approval')).toBeVisible();
 

@@ -36,12 +36,14 @@ import {
   wordOfTheDay,
 } from '../../lib/queries';
 import { API_URL, auth, db } from '../../lib/firebase';
-import { addWord, deleteWord } from '../../lib/ops';
+import { type EntryKind, addWord, deleteWord } from '../../lib/ops';
+import { DEFAULT_CATEGORIES, MAX_CATEGORY, fetchCategories, fetchSuggestedCategories, saveCategories } from '../../lib/categories';
 import { VoicePlayer, VoiceRecorder, canRecordVoice } from '../../components/voice';
 import type { Profile, Report } from '../../lib/types';
 import { friendlyError, fullDate, timeAgo } from '../../lib/util';
 import { RichText } from '../../components/PostCard';
 import { useToast } from '../../components/Toast';
+import { Icon } from '../../components/Icon';
 import {
   Alert,
   Avatar,
@@ -74,6 +76,7 @@ export function AdminPage() {
     { to: 'reports', label: 'Reports' },
     { to: 'approvals', label: 'Approvals' },
     { to: 'words', label: 'Siwu words' },
+    { to: 'categories', label: 'Categories' },
     ...(showUsers ? [{ to: 'users', label: 'Users' }, { to: 'testers', label: 'Pilot testers' }] : []),
     ...(showAnnouncements ? [{ to: 'announcements', label: 'Announcements' }] : []),
     ...(superAdmin
@@ -115,6 +118,7 @@ export function AdminPage() {
         <Route path="reports" element={<ReportsTab />} />
         <Route path="approvals" element={<ApprovalsTab />} />
         <Route path="words" element={<WordsTab />} />
+        <Route path="categories" element={<CategoriesTab />} />
         {showUsers && <Route path="users" element={<UsersTab />} />}
         {showUsers && <Route path="testers" element={<TestersTab />} />}
         {showAnnouncements && <Route path="announcements" element={<AnnouncementsTab />} />}
@@ -296,6 +300,131 @@ function BackupsTab() {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------------- directory categories ----------------
+
+const CATEGORY_KINDS: Array<{ id: EntryKind; label: string }> = [
+  { id: 'business', label: '🏪 Businesses' },
+  { id: 'job', label: '💼 Jobs' },
+  { id: 'scholarship', label: '🎓 Scholarships' },
+  { id: 'training', label: '🛠️ Training' },
+];
+
+function CategoriesTab() {
+  const { user } = useMe();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [kind, setKind] = useState<EntryKind>('business');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const q = useQuery({ queryKey: ['categories', kind], queryFn: () => fetchCategories(kind) });
+  const names = q.data ?? [];
+  const suggested = useQuery({
+    queryKey: ['categories-suggested', kind, names.join('|')],
+    queryFn: () => fetchSuggestedCategories(kind, names),
+    enabled: !!q.data,
+  });
+  const save = async (next: string[], done: string) => {
+    setBusy(true);
+    try {
+      await saveCategories(kind, next, user.uid);
+      await qc.invalidateQueries({ queryKey: ['categories', kind] });
+      toast(done);
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const add = (n: string) => {
+    const clean = n.replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    if (names.some((x) => x.toLowerCase() === clean.toLowerCase())) return toast('That category is already on the list.');
+    void save([...names, clean], `Added “${clean}”.`);
+    setName('');
+  };
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-gray-700">
+        The categories members pick from when they add a business, job, scholarship or training. Members can still choose “Other” and type
+        their own; those show below as suggestions.
+      </p>
+      <SelectField label="List" value={kind} onChange={(e) => setKind(e.target.value as EntryKind)}>
+        {CATEGORY_KINDS.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.label}
+          </option>
+        ))}
+      </SelectField>
+      {q.isPending ? (
+        <PageSpinner />
+      ) : q.isError ? (
+        <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />
+      ) : (
+        <Card className="space-y-3 p-4">
+          <ul aria-label="Categories" className="flex flex-wrap gap-2">
+            {names.map((n) => (
+              <li key={n} className="flex items-center gap-1 rounded-xl bg-brand-50 py-1 pl-3 pr-1 text-sm font-semibold text-brand-900">
+                {n}
+                <button
+                  type="button"
+                  aria-label={`Remove ${n}`}
+                  disabled={busy}
+                  onClick={() => void save(names.filter((x) => x !== n), `Removed “${n}”.`)}
+                  className="rounded-lg p-1 text-brand-700 hover:bg-white"
+                >
+                  <Icon name="close" className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+            {!names.length && <li className="text-sm text-gray-600">No categories: members will type their own.</li>}
+          </ul>
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              add(name);
+            }}
+          >
+            <div className="flex-1">
+              <TextField label="New category" value={name} maxLength={MAX_CATEGORY} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <Button type="submit" busy={busy} disabled={!name.trim()}>
+              Add
+            </Button>
+          </form>
+          {!!suggested.data?.length && (
+            <div>
+              <p className="mb-2 text-sm font-bold text-gray-900">Suggested by members</p>
+              <ul className="flex flex-wrap gap-2">
+                {suggested.data.map((n) => (
+                  <li key={n}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => add(n)}
+                      className="rounded-xl border border-dashed border-brand-300 px-3 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50"
+                    >
+                      + {n}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            className="text-xs font-semibold text-brand-700 underline"
+            onClick={() => void save(DEFAULT_CATEGORIES[kind], 'Back to the starting list.')}
+          >
+            Reset to the starting list
+          </button>
+        </Card>
       )}
     </div>
   );

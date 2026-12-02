@@ -974,6 +974,17 @@ service cloud.firestore {
       allow delete: if isActive() && isStaff();
     }
 
+    // ---------- categories for the directory (one list per kind, kept by admins) ----------
+    match /categories/{kind} {
+      allow read: if signedIn();
+      allow create, update: if isActive() && isStaff()
+        && kind in ['business', 'job', 'scholarship', 'training']
+        && exactKeys(['names', 'updatedBy', 'updatedAt'])
+        && d().names is list && d().names.size() <= 60
+        && d().updatedBy == me() && d().updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // ---------- businesses & opportunities directory ----------
     function validEntry(e, uid) {
       return e.kind in ['business', 'job', 'scholarship', 'training']

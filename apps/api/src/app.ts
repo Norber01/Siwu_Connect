@@ -631,6 +631,33 @@ export function createApp() {
     return c.json({ ok: true });
   });
 
+  // Group photo and "About": set by a group admin. The photo is one the admin uploaded (POST /uploads/image).
+  app.post('/chats/:id/info', async (c) => {
+    const fs = c.get('fs');
+    const me = c.get('uid');
+    const g = await myGroup(fs, c.req.param('id'), me);
+    if (!g.data.admins.includes(me)) fail(403, 'Only the group admin can change the group info.');
+    const input = (await c.req.json().catch(() => ({}))) as { about?: unknown; photoUrl?: unknown };
+    const data: Record<string, unknown> = {};
+    if (input.about !== undefined) {
+      const about = typeof input.about === 'string' ? input.about.replace(/\r/g, '').trim() : '';
+      if (about.length > 300) fail(400, 'Keep the group info under 300 characters.');
+      data.about = about;
+    }
+    if (input.photoUrl !== undefined) {
+      const url = input.photoUrl;
+      // Only a photo this admin uploaded to our own server (see /uploads/image).
+      const base = c.env.PUBLIC_API_URL.replace(/\/$/, '');
+      const mine = typeof url === 'string' && url.startsWith(`${base}/images/${me}/`) && /^[A-Za-z0-9_-]+\.(webp|jpg)$/.test(url.slice(base.length + 9 + me.length));
+      if (url !== null && !mine) fail(400, 'Upload the group photo first.');
+      data.photoUrl = url;
+    }
+    if (!Object.keys(data).length) fail(400, 'Nothing to change.');
+    await activeMember(fs, me);
+    await fs.commit([{ kind: 'update', path: g.path, data: { ...data, updatedAt: FieldValue.serverTimestamp() } }]);
+    return c.json({ ok: true });
+  });
+
   app.post('/chats/:id/leave', async (c) => {
     const fs = c.get('fs');
     const me = c.get('uid');

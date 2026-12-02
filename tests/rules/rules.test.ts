@@ -1096,6 +1096,17 @@ describe('Gen Z features', () => {
     await assertSucceeds(ops.deleteWord(db('carol'), list.docs[0]!.id));
   });
 
+  it('directory categories: admins keep the lists; members only read', async () => {
+    await seedRole('carol', 'moderator', ['odomi']);
+    const list = (uid: string, names: unknown) => ({ names, updatedBy: uid, updatedAt: serverTimestamp() });
+    await assertFails(setDoc(doc(db('bob'), 'categories', 'business'), list('bob', ['Food'])));
+    await assertSucceeds(setDoc(doc(db('carol'), 'categories', 'business'), list('carol', ['Food', 'Tailoring'])));
+    await assertFails(setDoc(doc(db('carol'), 'categories', 'cars'), list('carol', ['Food']))); // not a directory kind
+    await assertFails(setDoc(doc(db('carol'), 'categories', 'job'), list('bob', ['Teaching']))); // must be signed as yourself
+    await assertFails(setDoc(doc(db('carol'), 'categories', 'job'), list('carol', Array.from({ length: 61 }, (_, i) => `c${i}`))));
+    expect((await getDoc(doc(db('bob'), 'categories', 'business'))).data()?.names).toEqual(['Food', 'Tailoring']);
+  });
+
   it('people search keys: members keep their own up to date and anyone can search them', async () => {
     await assertSucceeds(updateDoc(doc(db('bob'), 'users', 'bob'), { nameTokens: ['bo', 'bob'], updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(db('bob'), 'users', 'bob'), { nameTokens: Array.from({ length: 101 }, (_, i) => `t${i}`), updatedAt: serverTimestamp() }));

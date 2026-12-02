@@ -25,7 +25,7 @@ import { RichText } from '../components/PostCard';
 import { ReportDialog } from '../components/ReportDialog';
 import { StickerPicker, StickerView, useSaveSticker } from '../components/Stickers';
 import { useToast } from '../components/Toast';
-import { Avatar, Button, EmptyState, ErrorState, Modal, PageHeader, PageSpinner, TextField } from '../components/ui';
+import { Avatar, Button, EmptyState, ErrorState, Modal, PageHeader, PageSpinner, TextArea, TextField } from '../components/ui';
 
 interface Chat {
   id: string;
@@ -33,6 +33,9 @@ interface Chat {
   members: string[];
   admins?: string[];
   name?: string;
+  /** Group photo and "About" (set by a group admin). */
+  photoUrl?: string | null;
+  about?: string;
   townId?: string;
   lastMessage: { id: string; senderId: string; text: string; at: Date | null } | null;
   updatedAt: Date | null;
@@ -73,6 +76,8 @@ function toChat(id: string, d: Record<string, unknown>): Chat {
     members: (d.members as string[]) ?? [],
     admins: (d.admins as string[]) ?? [],
     name: d.name as string | undefined,
+    photoUrl: (d.photoUrl as string | null | undefined) ?? null,
+    about: (d.about as string | undefined) ?? '',
     townId: d.townId as string | undefined,
     lastMessage: lm ? { ...lm, at: toDate(lm.at) } : null,
     updatedAt: toDate(d.updatedAt),
@@ -315,9 +320,13 @@ function GroupRow({ chat, unread, since }: { chat: Chat; unread: boolean; since:
       unread={unread}
       time={last?.at ?? chat.updatedAt}
       avatar={
-        <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-lg font-black text-white">
-          {(chat.name ?? '?').slice(0, 2).toUpperCase()}
-        </span>
+        chat.photoUrl ? (
+          <img src={chat.photoUrl} alt="" className="h-[54px] w-[54px] shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-lg font-black text-white">
+            {(chat.name ?? '?').slice(0, 2).toUpperCase()}
+          </span>
+        )
       }
       title={chat.name ?? 'Group'}
       preview={last ? `${last.senderId === user.uid ? 'You: ' : ''}${last.text}` : `${chat.members.length} members · say hello 👋`}
@@ -513,7 +522,7 @@ function RequestRow({ uid, incoming }: { uid: string; incoming: boolean }) {
   );
 }
 
-function GroupMenu({ chat }: { chat: Chat }) {
+function GroupMenu({ chat, info, onInfo }: { chat: Chat; info: boolean; onInfo: (open: boolean) => void }) {
   const { user } = useMe();
   const toast = useToast();
   const navigate = useNavigate();
@@ -523,6 +532,7 @@ function GroupMenu({ chat }: { chat: Chat }) {
   const [name, setName] = useState(chat.name ?? '');
   const admin = chat.admins?.includes(user.uid);
   const items: MenuItem[] = [
+    { label: 'Group info', icon: 'info', onSelect: () => onInfo(true) },
     { label: `Members (${chat.members.length})`, icon: 'towns', onSelect: () => setShowMembers(true) },
     { label: 'Add friends', icon: 'plus', onSelect: () => setAdding(true) },
     ...(admin ? [{ label: 'Rename group', icon: 'edit' as const, onSelect: () => setRenaming(true) }] : []),
@@ -543,6 +553,7 @@ function GroupMenu({ chat }: { chat: Chat }) {
     <>
       <Menu items={items} label="Group options" />
       <GroupDialog open={adding} onClose={() => setAdding(false)} onDone={() => setAdding(false)} groupId={chat.id} existing={chat.members} />
+      <GroupInfo chat={chat} open={info} onClose={() => onInfo(false)} admin={!!admin} onRename={() => setRenaming(true)} />
       <Modal open={showMembers} onClose={() => setShowMembers(false)} title={`${chat.name ?? 'Group'} · members`}>
         <ul className="max-h-80 overflow-y-auto">
           {chat.members.map((u) => (
@@ -573,6 +584,130 @@ function GroupMenu({ chat }: { chat: Chat }) {
         </div>
       </Modal>
     </>
+  );
+}
+
+/** Group info: photo, name, about and members. A group admin can change the photo, the name and the about. */
+function GroupInfo({ chat, open, onClose, admin, onRename }: { chat: Chat; open: boolean; onClose: () => void; admin: boolean; onRename: () => void }) {
+  const toast = useToast();
+  const crop = useCrop();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [about, setAbout] = useState(chat.about ?? '');
+  const save = async (data: { about?: string; photoUrl?: string | null }, done: string) => {
+    setBusy(true);
+    try {
+      await api(`/chats/${chat.id}/info`, { json: data });
+      toast(done);
+      return true;
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pickPhoto = async (picked: File | undefined) => {
+    if (input.current) input.current.value = '';
+    const file = picked && (await crop(picked, { shapes: ['square'], title: 'Group photo' }));
+    if (!file) return;
+    setBusy(true);
+    try {
+      const blob = await preparePhoto(file, EXTRA_LIMITS.imageMaxPixels, EXTRA_LIMITS.imageMaxBytes);
+      const res = await api<{ url: string }>('/uploads/image', { body: blob, contentType: blob.type });
+      await save({ photoUrl: res.url }, 'Group photo changed.');
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="Group info">
+      <div className="flex flex-col items-center text-center">
+        <div className="relative">
+          {chat.photoUrl ? (
+            <img src={chat.photoUrl} alt="Group photo" className="h-28 w-28 rounded-full object-cover ring-4 ring-gold-100" />
+          ) : (
+            <span className="flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-gold-400 to-gold-600 text-4xl font-black text-white">
+              {(chat.name ?? '?').slice(0, 2).toUpperCase()}
+            </span>
+          )}
+          {admin && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => input.current?.click()}
+                aria-label="Change group photo"
+                className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full bg-brand-700 text-white shadow ring-2 ring-white"
+              >
+                <Icon name="camera" className="h-5 w-5" />
+              </button>
+              <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0])} aria-label="Choose group photo" />
+            </>
+          )}
+        </div>
+        <h3 className="mt-3 flex items-center gap-1 text-lg font-extrabold text-gray-900">
+          {chat.name ?? 'Group'}
+          {admin && (
+            <button type="button" onClick={onRename} aria-label="Rename group" className="rounded-lg p-1 text-brand-700 hover:bg-sand-100">
+              <Icon name="edit" className="h-4 w-4" />
+            </button>
+          )}
+        </h3>
+        <p className="text-sm text-gray-600">Group · {chat.members.length} members</p>
+        {admin && chat.photoUrl && (
+          <button type="button" disabled={busy} onClick={() => void save({ photoUrl: null }, 'Group photo removed.')} className="mt-1 text-xs font-semibold text-red-700">
+            Remove photo
+          </button>
+        )}
+      </div>
+
+      <section aria-label="About" className="mt-4 rounded-2xl bg-sand-100 p-3">
+        <div className="mb-1 flex items-center justify-between">
+          <h4 className="text-sm font-bold text-gray-900">About</h4>
+          {admin && !editing && (
+            <button
+              type="button"
+              onClick={() => {
+                setAbout(chat.about ?? '');
+                setEditing(true);
+              }}
+              className="text-xs font-bold text-brand-700"
+            >
+              {chat.about ? 'Edit' : 'Add'}
+            </button>
+          )}
+        </div>
+        {editing ? (
+          <div className="space-y-2">
+            <TextArea label="About the group" rows={4} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} />
+            <div className="flex justify-end gap-2">
+              <Button small variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button small busy={busy} onClick={() => void save({ about }, 'Group info saved.').then((ok) => ok && setEditing(false))}>
+                Save
+              </Button>
+            </div>
+          </div>
+        ) : chat.about ? (
+          <p className="whitespace-pre-wrap text-sm text-gray-800">{chat.about}</p>
+        ) : (
+          <p className="text-sm text-gray-600">{admin ? 'Say what this group is for.' : 'No group info yet.'}</p>
+        )}
+      </section>
+
+      <h4 className="mb-1 mt-4 text-sm font-bold text-gray-900">{chat.members.length} members</h4>
+      <ul className="max-h-60 overflow-y-auto">
+        {chat.members.map((u) => (
+          <li key={u}>
+            <MemberRow uid={u} admin={!!chat.admins?.includes(u)} />
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }
 
@@ -766,6 +901,7 @@ export function ChatRoomPage() {
   const { user, profile, role, blocked } = useMe();
   const toast = useToast();
   const [chat, setChat] = useState<Chat | null | undefined>(undefined);
+  const [groupInfo, setGroupInfo] = useState(false);
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [max, setMax] = useState(60);
   const [text, setText] = useState('');
@@ -1060,8 +1196,8 @@ export function ChatRoomPage() {
               </span>
             </Link>
           ) : chat.type === 'group' ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <Avatar url={null} name={title} size={36} />
+            <button type="button" onClick={() => setGroupInfo(true)} aria-label="Group info" className="flex min-w-0 items-center gap-2 text-left">
+              <Avatar url={chat.photoUrl} name={title} size={36} />
               <span className="min-w-0">
               <span className="block truncate">{title}</span>
               <span className="block text-xs font-normal text-gray-600">
@@ -1070,17 +1206,17 @@ export function ChatRoomPage() {
                     <Name uid={typingUids[0]!} me={user.uid} /> is typing…
                   </span>
                 ) : (
-                  `${chat.members.length} members`
+                  `${chat.members.length} members · tap for group info`
                 )}
               </span>
               </span>
-            </span>
+            </button>
           ) : (
             title
           )
         }
         back
-        actions={chat.type === 'group' ? <GroupMenu chat={chat} /> : undefined}
+        actions={chat.type === 'group' ? <GroupMenu chat={chat} info={groupInfo} onInfo={setGroupInfo} /> : undefined}
       />
       </div>
       {chat.type === 'room' && <p className="mb-2 mt-2 text-xs text-gray-600">Visible to all Siwu Connect members. Be kind — the community rules apply.</p>}
@@ -1334,6 +1470,8 @@ function ChatPickRow({ chat, me, checked, onPick }: { chat: Chat; me: string; ch
       <button onClick={onPick} aria-pressed={checked} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-sand-100">
         {chat.type === 'dm' ? (
           <Avatar url={p?.photoUrl} name={name} size={40} />
+        ) : chat.photoUrl ? (
+          <img src={chat.photoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
         ) : (
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-black text-white">
             {chat.type === 'group' ? name.slice(0, 2).toUpperCase() : chat.townId === 'all' ? '🌍' : '🏡'}
