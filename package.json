@@ -22,7 +22,7 @@
     "admin": "node scripts/admin-cli.mjs",
     "icons": "node scripts/make-icons.mjs",
     "gen:assets": "node scripts/gen-firebase-assets.mjs",
-    "deploy:api": "cd apps/api && wrangler deploy --env production",
+    "deploy:api": "npm run gen:assets && cd apps/api && wrangler deploy --env production",
     "check:live": "node scripts/check-live.mjs",
     "deploy:site": "npm run build && node scripts/gen-site.mjs && cd apps/site && wrangler deploy"
   },

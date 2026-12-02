@@ -5,7 +5,9 @@
 import { exportPKCS8, generateKeyPair } from 'jose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../src/env';
-import { FIRESTORE_INDEXES } from '../src/generated/firebase-assets';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { FIRESTORE_INDEXES, FIRESTORE_RULES } from '../src/generated/firebase-assets';
 import { runSetup } from '../src/setup';
 
 async function prodEnv(): Promise<Env> {
@@ -105,5 +107,12 @@ describe('setup against Google APIs', () => {
     const env = { ...(await prodEnv()), GOOGLE_SERVICE_ACCOUNT_JSON: undefined };
     const result = await runSetup(env, caller);
     expect(result.steps).toEqual([{ id: 'credentials', label: 'Firebase key', ok: false, detail: 'The Firebase key has not been added in Cloudflare yet.' }]);
+  });
+});
+
+describe('bundled rules', () => {
+  it('match firebase/firestore.rules (run `npm run gen:assets`; deploy:api does it)', () => {
+    const file = readFileSync(fileURLToPath(new URL('../../../firebase/firestore.rules', import.meta.url)), 'utf8');
+    expect(FIRESTORE_RULES === file).toBe(true);
   });
 });
