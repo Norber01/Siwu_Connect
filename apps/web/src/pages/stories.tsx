@@ -13,6 +13,7 @@ import { fetchFriendIds, useFriendships } from '../lib/friends';
 import { friendlyError, isPermissionDenied, preparePhoto, timeAgo } from '../lib/util';
 import { inspectVideo, uploadWithProgress } from '../components/media';
 import { Icon } from '../components/Icon';
+import { AttachSheet } from '../components/AttachSheet';
 import { ReportDialog } from '../components/ReportDialog';
 import { useToast } from '../components/Toast';
 import { Alert, Avatar, Button, PageHeader, SelectField } from '../components/ui';
@@ -544,7 +545,7 @@ export function NewStoryPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
+  const [attaching, setAttaching] = useState(false);
   const [mode, setMode] = useState<'text' | 'media'>('text');
   const [text, setText] = useState('');
   const [bg, setBg] = useState<StoryBg>('sunset');
@@ -557,7 +558,6 @@ export function NewStoryPage() {
   const crop = useCrop();
   const pick = async (picked: File | undefined) => {
     const f = picked && (await crop(picked, { shapes: ['story', 'original', 'square'] }));
-    if (input.current) input.current.value = '';
     if (!f) return;
     setFile(f);
     setPreview(URL.createObjectURL(f));
@@ -607,10 +607,10 @@ export function NewStoryPage() {
         <Button variant={mode === 'text' ? 'primary' : 'secondary'} small onClick={() => setMode('text')}>
           Aa Text
         </Button>
-        <Button variant={mode === 'media' ? 'primary' : 'secondary'} small icon="camera" onClick={() => input.current?.click()}>
+        <Button variant={mode === 'media' ? 'primary' : 'secondary'} small icon="camera" onClick={() => setAttaching(true)}>
           Photo or video
         </Button>
-        <input ref={input} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" className="sr-only" aria-label="Choose story photo or video" onChange={(e) => pick(e.target.files?.[0])} />
+        <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={pick} galleryLabel="Choose story photo or video" />
       </div>
       <div className={`relative mx-auto aspect-[9/16] max-h-[60vh] overflow-hidden rounded-3xl shadow-lg ${mode === 'text' ? STORY_BGS[bg] : 'bg-black'}`}>
         {mode === 'media' && preview && file?.type.startsWith('video/') && <video src={preview} className="h-full w-full object-contain" muted autoPlay loop playsInline />}

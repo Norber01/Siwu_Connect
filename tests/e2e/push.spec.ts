@@ -268,6 +268,11 @@ test('reactions on stories', async ({ page, browser }, info) => {
   // The admin shares a story with everyone.
   await signIn(page, 'demo_admin');
   await page.goto('/stories/new');
+  // "Photo or video" offers Camera, Record video and Gallery.
+  await page.getByRole('button', { name: 'Photo or video', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Add a photo or video' }).getByRole('button', { name: 'Record video' })).toBeVisible();
+  await page.screenshot({ path: '/tmp/claude-0/attach-sheet.png' });
+  await page.keyboard.press('Escape');
   await page.getByLabel('Story text').fill('Akwaaba to the festival!');
   await page.getByLabel('Who can see this story?').selectOption('all');
   await page.getByRole('button', { name: 'Share to your story' }).click();
@@ -481,6 +486,12 @@ test('chat: long messages, hold a message for options (copy, forward), and video
     buf.forEach((x) => (s += String.fromCharCode(x)));
     return btoa(s);
   });
+  // The camera button offers Camera, Record video and Gallery (not just the gallery).
+  await page.getByRole('button', { name: 'Send a photo or video' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add a photo or video' });
+  for (const name of ['Camera', 'Record video', 'Gallery']) await expect(sheet.getByRole('button', { name })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
   await page.getByLabel('Choose photo or video to send').setInputFiles({ name: 'clip.webm', mimeType: 'video/webm', buffer: Buffer.from(webm, 'base64') });
   await expect(page.locator('video[src*="/chatvideos/"]')).toHaveCount(1, { timeout: 30_000 });
   await page.screenshot({ path: '/tmp/claude-0/chat-video.png' });

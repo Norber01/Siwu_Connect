@@ -6,6 +6,7 @@ import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media'
 import { compressVideo } from '../lib/compress-video';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PhotoViewer } from '../components/PhotoViewer';
+import { AttachSheet } from '../components/AttachSheet';
 import { type Story, SingleStoryViewer, fetchStory } from './stories';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -930,9 +931,9 @@ export function ChatRoomPage() {
   const [reporting, setReporting] = useState<Message | null>(null);
   const friends = useFriendships();
   const bottom = useRef<HTMLDivElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
+  const [attaching, setAttaching] = useState(false);
   /** A quoted message to scroll to once earlier messages have loaded. */
   const [jumping, setJumping] = useState<string | null>(null);
   /** Upload progress of a video being sent (0 to 1), or null. */
@@ -1032,7 +1033,12 @@ export function ChatRoomPage() {
     };
   }, []);
   /** Scrolls so the newest message sits just above the message box (not hidden behind it). */
-  const toLatest = (smooth = false) => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  /** When a quoted message was last jumped to: the chat doesn't pull back down to the newest right after. */
+  const jumpedAt = useRef(0);
+  const toLatest = (smooth = false) => {
+    if (Date.now() - jumpedAt.current < 2500) return;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  };
   const firstLoad = useRef(true);
   useEffect(() => {
     firstLoad.current = true;
@@ -1094,6 +1100,7 @@ export function ChatRoomPage() {
       const el = document.querySelector<HTMLElement>(`[data-message="${CSS.escape(id)}"]`);
       if (el) {
         setJumping(null);
+        jumpedAt.current = Date.now();
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         el.animate?.(
           [{ boxShadow: '0 0 0 4px rgba(212, 160, 23, 0.95)' }, { boxShadow: '0 0 0 4px rgba(212, 160, 23, 0.95)', offset: 0.6 }, { boxShadow: '0 0 0 0 rgba(212, 160, 23, 0)' }],
@@ -1232,7 +1239,6 @@ export function ChatRoomPage() {
 
   /** A video from the phone: checked, made smaller if it is big, uploaded with progress, then sent. */
   const sendVideo = async (file: File) => {
-    if (fileInput.current) fileInput.current.value = '';
     if (!['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type)) return toast('Use an MP4, MOV or WebM video.', 'error');
     if (file.size > EXTRA_LIMITS.videoMaxBytes) return toast('Videos can be at most 50 MB. Try a shorter clip.', 'error');
     setUploading(true);
@@ -1264,7 +1270,6 @@ export function ChatRoomPage() {
   const sendPhoto = async (picked: File | undefined) => {
     if (picked?.type.startsWith('video/')) return sendVideo(picked);
     const file = picked && (await crop(picked, { shapes: ['original', 'square'] }));
-    if (fileInput.current) fileInput.current.value = '';
     if (!file) return;
     setUploading(true);
     try {
@@ -1275,7 +1280,6 @@ export function ChatRoomPage() {
       toast(e instanceof Error && !('code' in e) && !('status' in e) ? e.message : friendlyError(e), 'error');
     } finally {
       setUploading(false);
-      if (fileInput.current) fileInput.current.value = '';
     }
   };
 
@@ -1406,21 +1410,14 @@ export function ChatRoomPage() {
             </button>
             <button
               type="button"
-              onClick={() => fileInput.current?.click()}
+              onClick={() => setAttaching(true)}
               disabled={uploading}
               className="rounded-full p-2.5 text-brand-700 hover:bg-brand-50 disabled:opacity-50"
               aria-label="Send a photo or video"
             >
               <Icon name="camera" />
             </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*,video/mp4,video/quicktime,video/webm"
-              className="sr-only"
-              aria-label="Choose photo or video to send"
-              onChange={(e) => void sendPhoto(e.target.files?.[0])}
-            />
+            <AttachSheet open={attaching} onClose={() => setAttaching(false)} onFile={(f) => void sendPhoto(f)} galleryLabel="Choose photo or video to send" />
             <label htmlFor="chat-input" className="sr-only">
               Message
             </label>
