@@ -2,7 +2,7 @@
  * Integration tests for the admin API against the Firestore emulator.
  * Run with `npm run test:emulator`.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import type { Env, R2BucketLike } from '../src/env';
 import { Firestore } from '../src/firestore';
@@ -619,5 +619,38 @@ describe('approvals', () => {
     expect((await fs().get<{ status: string }>('directory/d9'))!.data.status).toBe('rejected');
     const notes = await fs().query<{ type: string }>({ parent: 'users/bob', collection: 'notifications' });
     expect(notes.map((n) => n.data.type)).toEqual(['rejected']);
+  });
+});
+
+describe('sign-in renewal fallback', () => {
+  const post = (key: string, body: string, origin = 'http://localhost:5173') =>
+    app.request(`/auth/token?key=${key}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin }, body }, {
+      ...env(),
+      FIREBASE_WEB_API_KEY: 'web-key',
+    });
+
+  it("passes the renewal to Google with the website's key and returns Google's answer", async () => {
+    const real = globalThis.fetch;
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (!url.startsWith('https://securetoken.googleapis.com/')) return real(input, init);
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ access_token: 'new', expires_in: '3600', refresh_token: 'r2' }), { status: 200 });
+    });
+    try {
+      const res = await post('web-key', 'grant_type=refresh_token&refresh_token=r1');
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ access_token: 'new' });
+      expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+      expect(calls[0]!.url).toBe('https://securetoken.googleapis.com/v1/token?key=web-key');
+      expect((calls[0]!.init!.headers as Record<string, string>).referer).toBe('http://localhost:5173/');
+      // Any other key, or anything but a renewal, is refused (it is not an open relay).
+      expect((await post('other-key', 'grant_type=refresh_token&refresh_token=r1')).status).toBe(404);
+      expect((await post('web-key', 'grant_type=password&username=x')).status).toBe(400);
+      expect(calls).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

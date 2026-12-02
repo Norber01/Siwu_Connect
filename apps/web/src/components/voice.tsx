@@ -143,13 +143,39 @@ export function VoiceRecorder({
 }
 
 /** Compact voice-note player for chat bubbles and word-of-the-day cards. */
+const SPEEDS = [1, 1.5, 2] as const;
+const SPEED_KEY = 'siwu.voiceSpeed';
+function savedSpeed(): number {
+  try {
+    const v = Number(localStorage.getItem(SPEED_KEY));
+    return (SPEEDS as readonly number[]).includes(v) ? v : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * A voice note: play/pause, a bar you can tap to jump to a point, the time, and the speed (1×, 1.5×, 2×, like
+ * WhatsApp; the chosen speed is kept for the next voice notes).
+ */
 export function VoicePlayer({ url, seconds, light }: { url: string; seconds?: number; light?: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(seconds ?? 0);
+  const [speed, setSpeed] = useState(savedSpeed);
+  const nextSpeed = () => {
+    const s = SPEEDS[(SPEEDS.indexOf(speed as (typeof SPEEDS)[number]) + 1) % SPEEDS.length]!;
+    setSpeed(s);
+    if (audio.current) audio.current.playbackRate = s;
+    try {
+      localStorage.setItem(SPEED_KEY, String(s));
+    } catch {
+      // private window: this voice note only
+    }
+  };
   return (
-    <div className="flex min-w-[190px] items-center gap-2 py-0.5">
+    <div className="flex min-w-[220px] items-center gap-2 py-0.5">
       <button
         type="button"
         onClick={() => {
@@ -157,6 +183,7 @@ export function VoicePlayer({ url, seconds, light }: { url: string; seconds?: nu
           if (!a) return;
           if (a.paused) {
             document.querySelectorAll('audio').forEach((x) => x !== a && x.pause());
+            a.playbackRate = speed;
             void a.play();
           } else a.pause();
         }}
@@ -165,10 +192,32 @@ export function VoicePlayer({ url, seconds, light }: { url: string; seconds?: nu
       >
         <Icon name={playing ? 'pause' : 'play'} filled className="h-4 w-4" />
       </button>
-      <div className={`h-1.5 flex-1 overflow-hidden rounded-full ${light ? 'bg-white/40' : 'bg-sand-200'}`}>
-        <div className={`h-full ${light ? 'bg-white' : 'bg-brand-600'}`} style={{ width: `${dur ? Math.min(100, (pos / dur) * 100) : 0}%` }} />
-      </div>
-      <span className="w-10 text-right text-xs tabular-nums opacity-80">{mmss(playing || pos ? pos : dur)}</span>
+      <button
+        type="button"
+        aria-label="Jump to a point in the voice note"
+        onClick={(e) => {
+          const a = audio.current;
+          const total = dur || a?.duration || 0;
+          if (!a || !Number.isFinite(total) || !total) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total;
+          setPos(a.currentTime);
+        }}
+        className="flex h-6 flex-1 items-center"
+      >
+        <span className={`block h-1.5 w-full overflow-hidden rounded-full ${light ? 'bg-white/40' : 'bg-sand-200'}`}>
+          <span className={`block h-full ${light ? 'bg-white' : 'bg-brand-600'}`} style={{ width: `${dur ? Math.min(100, (pos / dur) * 100) : 0}%` }} />
+        </span>
+      </button>
+      <span className="w-9 text-right text-xs tabular-nums opacity-80">{mmss(playing || pos ? pos : dur)}</span>
+      <button
+        type="button"
+        onClick={nextSpeed}
+        aria-label={`Playback speed ${speed}×`}
+        className={`min-w-[38px] shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${light ? 'bg-white/25 text-white' : 'bg-sand-100 text-gray-800'}`}
+      >
+        {speed}×
+      </button>
       <audio
         ref={audio}
         src={url}

@@ -194,6 +194,36 @@ export function createApp() {
 
   app.get('/health', (c) => c.json({ ok: true, time: Date.now() })); // the time lets a phone check its own clock
 
+  /**
+   * Sign-in renewal fallback. Every hour the app renews the member's sign-in with Google (securetoken.googleapis.com).
+   * On some phones and networks that one request fails while everything else works, and the app then can't load. The
+   * app then sends the same renewal here, and this passes it to Google unchanged and returns Google's answer. Nothing
+   * is stored or logged. Only for the website's own Firebase key.
+   */
+  app.post('/auth/token', async (c) => {
+    const key = c.req.query('key') ?? '';
+    const own = c.env.FIREBASE_WEB_API_KEY;
+    if (!own || key !== own) fail(404, 'Not found');
+    const body = await c.req.text();
+    const form = new URLSearchParams(body);
+    if (form.get('grant_type') !== 'refresh_token' || !form.get('refresh_token') || body.length > 4096) fail(400, 'Bad request');
+    const origin = c.req.header('origin') ?? '';
+    const origins = c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
+    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(own!)}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        // The key may only be used from the website: say where the request comes from.
+        ...(origins.includes(origin) ? { referer: `${origin}/` } : {}),
+      },
+      body: form.toString(),
+    });
+    return new Response(await res.text(), {
+      status: res.status,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  });
+
   // Public: serve profile photos from R2.
   app.get('/avatars/:uid/:file', async (c) => {
     const { uid, file } = c.req.param();

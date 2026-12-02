@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useAuth, lastLoadError } from '../auth/AuthProvider';
 import { doc, getDocFromServer } from 'firebase/firestore';
-import { API_URL, auth, compatMode, db, usingEmulators } from '../lib/firebase';
+import { API_URL, auth, compatMode, db, lastTokenRoute, usingEmulators } from '../lib/firebase';
 import { Button } from './ui';
 
 type Result = { label: string; ok: boolean; note?: string };
@@ -65,7 +65,7 @@ async function runChecks(signedIn: boolean | undefined, uid: string | null): Pro
         auth.currentUser.getIdToken(true),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out after 15 seconds')), 15_000)),
       ]);
-      out.push({ label: 'Renewing your sign-in', ok: true });
+      out.push({ label: 'Renewing your sign-in', ok: true, note: lastTokenRoute === 'server' ? 'Through the Siwu server (this network blocks the direct way).' : undefined });
     } catch (e) {
       out.push({ label: 'Renewing your sign-in', ok: false, note: `Error: ${(e as { code?: string }).code ?? ''} ${(e as Error).message}`.trim() });
     }

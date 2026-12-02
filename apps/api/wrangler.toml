@@ -32,6 +32,8 @@ routes = [{ pattern = "api.siwuconnect.com", custom_domain = true }]
 FIREBASE_PROJECT_ID = "siwu-connect-cadd9"
 ALLOWED_ORIGINS = "https://siwuconnect.com,https://siwu-connect.fnorxx.workers.dev"
 PUBLIC_API_URL = "https://api.siwuconnect.com"
+# The website's Firebase key (public; it is in the website's code). Used by the sign-in renewal fallback.
+FIREBASE_WEB_API_KEY = "AIzaSyDmcYL0VAJiYAj9oPP4b2v3bPHQJNlc-10"
 # Phone notifications: public key (not secret). The private key is the Worker secret VAPID_PRIVATE_KEY.
 VAPID_PUBLIC_KEY = "BEBnFOAEAWMKYliwjVy4mijS31RGIIvukw7-V9cs2oulnh5jKF5RuXABm5GqZJvEfdoRnqEZAZhX-gEvfbZuVM8"
 [[env.production.r2_buckets]]

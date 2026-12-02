@@ -462,6 +462,29 @@ test('chat: long messages, hold a message for options (copy, forward), and video
   await page.locator('[data-message]').filter({ hasText: `Reply ${tag}` }).getByRole('button', { name: 'Go to the message this replies to' }).click();
   await expect(bubble).toBeInViewport();
 
+  // Voice notes play at 1×, 1.5× or 2× (tap to change); the choice is kept for the next ones.
+  const res = await fetch('http://127.0.0.1:8080/v1/projects/demo-siwu/databases/(default)/documents/chats/grp_demofamily/messages', {
+    method: 'POST',
+    headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      fields: {
+        senderId: { stringValue: 'someone' },
+        text: { stringValue: '' },
+        imageUrl: { nullValue: null },
+        audioUrl: { stringValue: 'http://localhost:8787/audio/someone/v1.webm' },
+        audioSeconds: { integerValue: '12' },
+        status: { stringValue: 'sent' },
+        createdAt: { timestampValue: new Date().toISOString() },
+      },
+    }),
+  });
+  expect(res.ok).toBe(true);
+  await page.getByRole('button', { name: 'Playback speed 1×' }).click();
+  await page.getByRole('button', { name: 'Playback speed 1.5×' }).click();
+  await expect(page.getByRole('button', { name: 'Playback speed 2×' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Playback speed 2×' })).toBeVisible();
+
   // A video, sent with the camera button, plays right in the chat.
   await page.waitForTimeout(1100);
   const webm = await page.evaluate(async () => {

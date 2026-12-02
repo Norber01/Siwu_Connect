@@ -14,6 +14,8 @@ export interface Env {
    * account can run the one-time setup. Set at deploy time; not committed to the repository.
    */
   FOUNDER_EMAIL?: string;
+  /** The website's public Firebase key (not secret: it is in the website's code). The sign-in renewal fallback only uses this key. */
+  FIREBASE_WEB_API_KEY?: string;
   /** Local development only — never set in production. */
   FIRESTORE_EMULATOR_HOST?: string;
   FIREBASE_AUTH_EMULATOR_HOST?: string;

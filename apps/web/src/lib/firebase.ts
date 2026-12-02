@@ -8,6 +8,8 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
+import { installTokenFallback } from './token-fallback';
+export { lastTokenRoute } from './token-fallback';
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -59,3 +61,6 @@ if (usingEmulators) {
 }
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
+// Sign-in renewal fallback (see token-fallback.ts).
+if (!usingEmulators && API_URL && typeof window !== 'undefined') installTokenFallback(window, API_URL);
