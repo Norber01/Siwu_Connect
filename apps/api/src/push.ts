@@ -361,7 +361,7 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
       if (parts.length !== 4 || parts[0] !== 'chats' || parts[2] !== 'messages') return 0;
       const chatPath = `chats/${parts[1]}`;
       const [m, chat] = await Promise.all([
-        fs.get<{ senderId: string; status: string; text?: string; imageUrl?: string | null; audioUrl?: string; post?: unknown; story?: unknown; sticker?: string; stickerUrl?: string; createdAt?: Date }>(input.path),
+        fs.get<{ senderId: string; status: string; text?: string; imageUrl?: string | null; audioUrl?: string; videoUrl?: string | null; post?: unknown; story?: unknown; sticker?: string; stickerUrl?: string; createdAt?: Date }>(input.path),
         fs.get<{ type: string; members?: string[]; name?: string }>(chatPath),
       ]);
       if (!m || !chat || m.data.senderId !== uid || m.data.status !== 'sent' || !recent(m.data.createdAt, 5)) return 0;
@@ -372,7 +372,9 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
       const d = m.data;
       const preview = d.text
         ? clip(d.text)
-        : d.audioUrl
+        : d.videoUrl
+          ? '🎥 Video'
+          : d.audioUrl
           ? '🎤 Voice note'
           : d.post
             ? '📝 Shared a post'

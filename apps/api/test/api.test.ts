@@ -555,6 +555,19 @@ describe('video uploads', () => {
     expect(new Uint8Array((await part.arrayBuffer()) as ArrayBuffer)[0]).toBe(100);
   });
 
+  it('stores chat videos in their own folder', async () => {
+    const res = await app.request(
+      '/uploads/video?to=chat',
+      { method: 'POST', headers: { authorization: `Bearer ${token('alice')}`, 'content-type': 'video/mp4' }, body: mp4() },
+      env(),
+    );
+    expect(res.status).toBe(200);
+    const { url } = (await res.json()) as { url: string };
+    expect(url).toMatch(/\/chatvideos\/alice\/[A-Za-z0-9]+\.mp4$/);
+    const part = await app.request(new URL(url).pathname, { headers: { range: 'bytes=0-9' } }, env());
+    expect(part.status).toBe(206);
+  });
+
   it('rejects fake or non-video files and non-members', async () => {
     expect((await upload('alice', new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9]))).status).toBe(415);
     expect((await upload('alice', mp4(), 'application/pdf')).status).toBe(415);

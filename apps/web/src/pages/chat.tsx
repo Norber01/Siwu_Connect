@@ -1,8 +1,9 @@
 import { useBackToClose } from '../lib/back';
 import { useCrop } from '../components/Cropper';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Lightbox } from '../components/media';
+import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media';
+import { compressVideo } from '../lib/compress-video';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -54,6 +55,10 @@ interface Message {
   post?: { id: string; authorId: string; text: string; imageUrl: string | null };
   sticker?: string;
   stickerUrl?: string;
+  videoUrl?: string | null;
+  videoPosterUrl?: string | null;
+  /** Forwarded from another chat. */
+  forwarded?: boolean;
   reactions?: Record<string, string>;
   status: 'sent' | 'deleted' | 'removed';
   createdAt: Date | null;
@@ -921,6 +926,9 @@ export function ChatRoomPage() {
   const bottom = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  /** Upload progress of a video being sent (0 to 1), or null. */
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
   const [presence, setPresence] = useState<Presence[]>([]);
   const [tick, setTick] = useState(() => Date.now());
   const lastTyping = useRef(0);
@@ -1088,6 +1096,10 @@ export function ChatRoomPage() {
           seen={m.senderId === user.uid && m.id === lastMineId && !isRoom && m.createdAt ? (othersReadAt >= m.createdAt.getTime() ? 'Seen' : 'Sent') : null}
           showSender={chat.type !== 'dm' && arr[i - 1]?.senderId !== m.senderId}
           items={[
+            ...(m.text && m.status === 'sent'
+              ? [{ label: 'Copy', icon: 'copy' as const, onSelect: () => void copyText(m.text).then((ok) => toast(ok ? 'Copied' : 'Could not copy on this phone.', ok ? 'success' : 'error')) }]
+              : []),
+            ...(m.status === 'sent' && canSend ? [{ label: 'Forward', icon: 'forward' as const, onSelect: () => setForwarding(m) }] : []),
             ...(m.stickerUrl && m.status === 'sent'
               ? [{ label: 'Save to my stickers', icon: 'star' as const, onSelect: () => void saveStickerRef.current(m.stickerUrl!) }]
               : []),
@@ -1097,7 +1109,7 @@ export function ChatRoomPage() {
                     label: 'Delete message',
                     icon: 'trash' as const,
                     danger: true,
-                    onSelect: () => void deleteMessage(db, chatId, m.id, !!m.audioUrl).catch((e) => toast(friendlyError(e), 'error')),
+                    onSelect: () => void deleteMessage(db, chatId, m.id, !!m.audioUrl, !!m.videoUrl).catch((e) => toast(friendlyError(e), 'error')),
                   },
                 ]
               : []),
@@ -1135,11 +1147,16 @@ export function ChatRoomPage() {
       toast(/permission/i.test(String(e)) ? 'Slow down a little — one message per second.' : friendlyError(e), 'error');
     }
   };
-  const send = async (imageUrl: string | null = null) => {
+  const send = async (imageUrl: string | null = null, video: { url: string; posterUrl: string | null } | null = null) => {
     const body = text.trim();
-    if (!body && !imageUrl) return;
+    const media = !!imageUrl || !!video;
+    if (!body && !media) return;
+    if (body.length > EXTRA_LIMITS.messageMax) {
+      toast(`This message is too long (${body.length.toLocaleString()} characters). Split it into two.`, 'error');
+      return;
+    }
     setSending(true);
-    if (!imageUrl) setText(''); // clear at once, like other chat apps; restored if sending fails
+    if (!media) setText(''); // clear at once, like other chat apps; restored if sending fails
     try {
       const quote = replyTo ? { id: replyTo.id, senderId: replyTo.senderId, text: replyTo.text || describe(replyTo) } : null;
       setReplyTo(null);
@@ -1147,17 +1164,49 @@ export function ChatRoomPage() {
         lastTyping.current = 0;
         void setTyping(db, user.uid, chatId, false).catch(() => {});
       }
-      await sendMessage(db, user.uid, chatId, body.slice(0, EXTRA_LIMITS.feedbackMax), imageUrl, null, { replyTo: quote });
-      if (imageUrl) setText('');
+      await sendMessage(db, user.uid, chatId, body, imageUrl, null, { replyTo: quote, video });
+      if (media) setText('');
     } catch (e) {
-      if (!imageUrl) setText((t) => t || body);
+      if (!media) setText((t) => t || body);
       toast(/permission/i.test(String(e)) ? 'Slow down a little, or this person may not accept messages from you.' : friendlyError(e), 'error');
     } finally {
       setSending(false);
     }
   };
 
+  /** A video from the phone: checked, made smaller if it is big, uploaded with progress, then sent. */
+  const sendVideo = async (file: File) => {
+    if (fileInput.current) fileInput.current.value = '';
+    if (!['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type)) return toast('Use an MP4, MOV or WebM video.', 'error');
+    if (file.size > EXTRA_LIMITS.videoMaxBytes) return toast('Videos can be at most 50 MB. Try a shorter clip.', 'error');
+    setUploading(true);
+    setVideoProgress(0);
+    try {
+      const info = await inspectVideo(file);
+      if (Number.isFinite(info.duration) && info.duration > EXTRA_LIMITS.videoMaxSeconds + 1) throw new Error('Videos can be at most 3 minutes long.');
+      let posterUrl: string | null = null;
+      if (info.poster) {
+        const poster = await preparePhoto(new File([info.poster], 'poster.webp', { type: info.poster.type }), 480, EXTRA_LIMITS.imageMaxBytes).catch(() => null);
+        if (poster) posterUrl = await uploadWithProgress('/uploads/image', poster, () => {}).catch(() => null);
+      }
+      const small = await compressVideo(file, info, (f) => setVideoProgress(f * 0.4));
+      const base = small.blob === file ? 0 : 0.4;
+      const url = await uploadWithProgress(
+        '/uploads/video?to=chat',
+        new Blob([small.blob], { type: small.blob === file ? file.type : small.type }),
+        (f) => setVideoProgress(base + f * (1 - base)),
+      );
+      await send(null, { url, posterUrl });
+    } catch (e) {
+      toast(e instanceof Error && !('code' in e) && !('status' in e) ? e.message : friendlyError(e), 'error');
+    } finally {
+      setUploading(false);
+      setVideoProgress(null);
+    }
+  };
+
   const sendPhoto = async (picked: File | undefined) => {
+    if (picked?.type.startsWith('video/')) return sendVideo(picked);
     const file = picked && (await crop(picked, { shapes: ['original', 'square'] }));
     if (fileInput.current) fileInput.current.value = '';
     if (!file) return;
@@ -1265,6 +1314,16 @@ export function ChatRoomPage() {
 
       <div className="sticky bottom-0 -mx-4 border-t border-sand-200 bg-white px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
         {replyTo && canSend && <ReplyPreview m={replyTo} me={user.uid} onCancel={() => setReplyTo(null)} />}
+        {videoProgress !== null && (
+          <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-sand-100" role="progressbar" aria-label="Sending video" aria-valuenow={Math.round(videoProgress * 100)}>
+            <div className="h-full bg-brand-600 transition-[width]" style={{ width: `${Math.round(videoProgress * 100)}%` }} />
+          </div>
+        )}
+        {text.length > EXTRA_LIMITS.messageMax - 1000 && (
+          <p className="mb-1 text-right text-xs text-gray-600">
+            {text.length.toLocaleString()} / {EXTRA_LIMITS.messageMax.toLocaleString()}
+          </p>
+        )}
         {picker && canSend && (
           <StickerPicker
             onSticker={(id) => void sendSticker({ sticker: id })}
@@ -1294,11 +1353,18 @@ export function ChatRoomPage() {
               onClick={() => fileInput.current?.click()}
               disabled={uploading}
               className="rounded-full p-2.5 text-brand-700 hover:bg-brand-50 disabled:opacity-50"
-              aria-label="Send a photo"
+              aria-label="Send a photo or video"
             >
               <Icon name="camera" />
             </button>
-            <input ref={fileInput} type="file" accept="image/*" className="sr-only" aria-label="Choose photo to send" onChange={(e) => sendPhoto(e.target.files?.[0])} />
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*,video/mp4,video/quicktime,video/webm"
+              className="sr-only"
+              aria-label="Choose photo or video to send"
+              onChange={(e) => void sendPhoto(e.target.files?.[0])}
+            />
             <label htmlFor="chat-input" className="sr-only">
               Message
             </label>
@@ -1320,7 +1386,8 @@ export function ChatRoomPage() {
                 }
               }}
               enterKeyHint="enter"
-              placeholder={uploading ? 'Sending photo…' : 'Message'}
+              maxLength={EXTRA_LIMITS.messageMax}
+              placeholder={uploading ? (videoProgress !== null ? `Sending video… ${Math.round(videoProgress * 100)}%` : 'Sending photo…') : 'Message'}
               className="max-h-32 min-h-[44px] flex-1 resize-none rounded-2xl bg-sand-100 px-4 py-2.5 text-base outline-none focus:ring-2 focus:ring-brand-200"
             />
             {!text.trim() && canRecordVoice() ? (
@@ -1357,6 +1424,7 @@ export function ChatRoomPage() {
         )}
       </div>
 
+      {forwarding && <SendToChatDialog open onClose={() => setForwarding(null)} forward={forwarding} />}
       {reporting && (
         <ReportDialog
           open
@@ -1394,10 +1462,13 @@ export function SendToChatDialog({
   open,
   onClose,
   post,
+  forward,
 }: {
   open: boolean;
   onClose: () => void;
-  post: { id: string; authorId: string; text: string; imageUrl: string | null };
+  post?: { id: string; authorId: string; text: string; imageUrl: string | null };
+  /** Forward this chat message (like WhatsApp: marked "Forwarded"). */
+  forward?: Message;
 }) {
   const { user } = useMe();
   const toast = useToast();
@@ -1411,7 +1482,24 @@ export function SendToChatDialog({
     let sent = 0;
     try {
       for (const id of picked) {
-        const go = () => sendMessage(db, user.uid, id, note.trim().slice(0, 500), null, null, { post });
+        const go = () =>
+          forward
+            ? sendMessage(
+                db,
+                user.uid,
+                id,
+                forward.text,
+                forward.imageUrl ?? null,
+                forward.audioUrl ? { url: forward.audioUrl, seconds: forward.audioSeconds ?? 0 } : null,
+                {
+                  forwarded: true,
+                  post: forward.post ?? null,
+                  sticker: forward.sticker ?? null,
+                  stickerUrl: forward.stickerUrl ?? null,
+                  video: forward.videoUrl ? { url: forward.videoUrl, posterUrl: forward.videoPosterUrl ?? null } : null,
+                },
+              )
+            : sendMessage(db, user.uid, id, note.trim().slice(0, 500), null, null, { post });
         // Chat allows one message per second: if you just sent one, wait a moment and try again.
         await go().catch(async () => {
           await new Promise((r) => setTimeout(r, 1300));
@@ -1420,7 +1508,7 @@ export function SendToChatDialog({
         sent++;
         if (sent < picked.length) await new Promise((r) => setTimeout(r, 1100)); // one message per second
       }
-      toast(sent === 1 ? 'Sent 💬' : `Sent to ${sent} chats 💬`);
+      toast(forward ? (sent === 1 ? 'Forwarded' : `Forwarded to ${sent} chats`) : sent === 1 ? 'Sent 💬' : `Sent to ${sent} chats 💬`);
       setPicked([]);
       setNote('');
       onClose();
@@ -1431,7 +1519,7 @@ export function SendToChatDialog({
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Send in chat">
+    <Modal open={open} onClose={onClose} title={forward ? 'Forward to' : 'Send in chat'}>
       {chats.length === 0 ? (
         <p className="text-sm text-gray-600">No chats yet. Add friends from their profile to chat with them.</p>
       ) : (
@@ -1447,7 +1535,9 @@ export function SendToChatDialog({
           ))}
         </ul>
       )}
-      <TextField label="Add a message (optional)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="mt-3" />
+      {!forward && (
+        <TextField label="Add a message (optional)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="mt-3" />
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancel
@@ -1516,7 +1606,7 @@ function TypingBubble({ uids, group }: { uids: string[]; group: boolean }) {
 
 /** A short description of a message without text (for reply quotes). */
 function describe(m: Message): string {
-  return m.audioUrl ? '🎤 Voice note' : m.sticker || m.stickerUrl ? '😀 Sticker' : m.post ? '📝 Shared a post' : '📷 Photo';
+  return m.videoUrl ? '🎥 Video' : m.audioUrl ? '🎤 Voice note' : m.sticker || m.stickerUrl ? '😀 Sticker' : m.post ? '📝 Shared a post' : '📷 Photo';
 }
 
 function ReplyPreview({ m, me, onCancel }: { m: Message; me: string; onCancel: () => void }) {
@@ -1536,118 +1626,125 @@ function ReplyPreview({ m, me, onCancel }: { m: Message; me: string; onCancel: (
 }
 
 /** Long-press (or tap ⋯) actions: quick emoji reactions, reply, and the message's other actions. */
-function MessageActions({
+/** Copies text to the phone's clipboard (with an older fallback for phones without the modern way). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.setAttribute('readonly', '');
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    t.remove();
+    return ok;
+  }
+}
+
+/**
+ * The menu for one message (react, reply, copy, forward, delete, …). Opens with a long press on the message (like
+ * WhatsApp), a right-click, or the ⋯ button on computers. It is placed next to the message and always fully on screen.
+ */
+function MessageMenu({
+  anchor,
   mine,
   myReaction,
   onReact,
   onReply,
   items,
   canReact,
+  onClose,
 }: {
+  anchor: DOMRect;
   mine: boolean;
   myReaction: string | null;
   onReact: (emoji: string | null) => void;
   onReply: () => void;
   items: MenuItem[];
   canReact: boolean;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  useBackToClose(open, () => setOpen(false));
-  // Where the menu goes on screen: always fully visible (never past the left or right edge).
-  const [pos, setPos] = useState<{ left: number; top: number; width: number; below: boolean }>({ left: 8, top: 0, width: 264, below: false });
+  useBackToClose(true, onClose);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    const openedAt = Date.now();
+    const close = (e: Event) => {
+      if (Date.now() - openedAt < 350) return; // the finger lifting after a long press
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) onClose();
     };
-    const shut = () => setOpen(false); // the menu stays where it opened, so scrolling closes it
-    document.addEventListener('mousedown', close);
+    const shut = () => Date.now() - openedAt > 350 && onClose(); // the menu stays where it opened, so scrolling closes it
+    document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
     window.addEventListener('scroll', shut, { passive: true });
     window.addEventListener('resize', shut);
     return () => {
-      document.removeEventListener('mousedown', close);
+      document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', close);
       window.removeEventListener('scroll', shut);
       window.removeEventListener('resize', shut);
     };
-  }, [open]);
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const vw = document.documentElement.clientWidth;
-          const width = Math.min(264, vw - 16);
-          // Lined up with the message's side, then kept inside the screen.
-          const ideal = mine ? r.right - width : r.left;
-          const left = Math.max(8, Math.min(ideal, vw - width - 8));
-          // Open below when the message is near the top of the screen (the header would cover the menu).
-          const below = r.top < 320;
-          setPos({ left, width, below, top: below ? r.bottom + 4 : r.top - 4 });
-          setOpen((o) => !o);
-        }}
-        className="rounded-full p-1.5 text-gray-400 hover:bg-sand-100 hover:text-gray-700"
-        aria-label="Message actions"
-        aria-expanded={open}
-      >
-        <Icon name="more" className="h-4 w-4" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          style={{ left: pos.left, top: pos.top, width: pos.width, transform: pos.below ? undefined : 'translateY(-100%)' }}
-          className="fixed z-40 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200"
-        >
-          {canReact && (
-            <div className="flex justify-between border-b border-sand-200 px-2 py-1.5">
-              {MESSAGE_REACTIONS.map((r) => (
-                <button
-                  key={r}
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    onReact(myReaction === r ? null : r);
-                  }}
-                  className={`rounded-full p-1 text-xl transition-transform hover:scale-125 ${myReaction === r ? 'bg-brand-50' : ''}`}
-                  aria-label={`React ${r}`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          )}
-          {canReact && (
+  }, [onClose]);
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const width = Math.min(264, vw - 16);
+  const left = Math.max(8, Math.min(mine ? anchor.right - width : anchor.left, vw - width - 8));
+  const height = (canReact ? 52 + 44 : 0) + items.length * 44;
+  // Above the message if it fits under the header, otherwise below it; never off the screen.
+  let top = anchor.top - 6 - height;
+  if (top < 72) top = Math.min(anchor.bottom + 6, vh - height - 8);
+  top = Math.max(8, top);
+  const pick = (fn: () => void) => () => {
+    onClose();
+    fn();
+  };
+  return createPortal(
+    <div ref={ref} role="menu" aria-label="Message options" style={{ left, top, width }} className="animate-fade-in fixed z-50 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
+      {canReact && (
+        <div className="flex justify-between border-b border-sand-200 px-2 py-1.5">
+          {MESSAGE_REACTIONS.map((r) => (
             <button
+              key={r}
               role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onReply();
-              }}
-              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-gray-900 hover:bg-sand-100"
+              onClick={pick(() => onReact(myReaction === r ? null : r))}
+              className={`rounded-full p-1 text-xl transition-transform hover:scale-125 ${myReaction === r ? 'bg-brand-50' : ''}`}
+              aria-label={`React ${r}`}
             >
-              <Icon name="back" className="h-4 w-4" /> Reply
-            </button>
-          )}
-          {items.map((it) => (
-            <button
-              key={it.label}
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                it.onSelect();
-              }}
-              className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold hover:bg-sand-100 ${it.danger ? 'text-red-700' : 'text-gray-900'}`}
-            >
-              <Icon name={it.icon} className="h-4 w-4" /> {it.label}
+              {r}
             </button>
           ))}
         </div>
       )}
-    </div>
+      {canReact && (
+        <button role="menuitem" onClick={pick(onReply)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-semibold text-gray-900 hover:bg-sand-100">
+          <Icon name="back" className="h-4 w-4" /> Reply
+        </button>
+      )}
+      {items.map((it) => (
+        <button
+          key={it.label}
+          role="menuitem"
+          onClick={pick(it.onSelect)}
+          className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-semibold hover:bg-sand-100 ${it.danger ? 'text-red-700' : 'text-gray-900'}`}
+        >
+          <Icon name={it.icon} className="h-4 w-4" /> {it.label}
+        </button>
+      ))}
+    </div>,
+    document.body,
   );
 }
+
+/** Very long messages show the start, with "Read more" (like WhatsApp). */
+const LONG_MESSAGE = 900;
 
 function Bubble({
   m,
@@ -1680,9 +1777,23 @@ function Bubble({
   const counts = reactions.reduce<Record<string, number>>((acc, [, e]) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {});
   const myReaction = m.reactions?.[me] ?? null;
   const react = (emoji: string | null) => void reactToMessage(db, me, chatId, m.id, emoji).catch((e) => toast(friendlyError(e), 'error'));
-  const actions = !gone && (
-    <MessageActions mine={mine} myReaction={myReaction} onReact={react} onReply={onReply} items={items} canReact={canReact} />
-  );
+  const [menu, setMenu] = useState<DOMRect | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const box = useRef<HTMLDivElement>(null);
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const held = useRef(false);
+  const openMenu = () => {
+    if (gone || !box.current) return;
+    navigator.vibrate?.(12);
+    setMenu(box.current.getBoundingClientRect());
+  };
+  const endHold = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  const longText = !!m.text && m.text.length > LONG_MESSAGE && !expanded;
+  const text = longText ? `${m.text.slice(0, LONG_MESSAGE - 200).trimEnd()}…` : m.text;
   return (
     <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${isNew ? (mine ? 'animate-msg-in-right' : 'animate-msg-in-left') : ''}`}>
       {!mine && (
@@ -1704,20 +1815,60 @@ function Bubble({
           </Link>
         )}
         <div className="flex items-center gap-1">
-          {mine && actions}
+          {mine && !gone && <MoreButton open={!!menu} onOpen={openMenu} />}
           <div
-            className={
+            ref={box}
+            data-message={m.id}
+            // Hold a message to see its options (like WhatsApp). Right-click does the same on a computer.
+            onContextMenu={(e) => {
+              if (gone) return;
+              e.preventDefault();
+              if (!menu) openMenu();
+            }}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' || gone) return;
+              held.current = false;
+              endHold();
+              hold.current = {
+                x: e.clientX,
+                y: e.clientY,
+                timer: window.setTimeout(() => {
+                  held.current = true;
+                  hold.current = null;
+                  openMenu();
+                }, 450),
+              };
+            }}
+            onPointerMove={(e) => {
+              if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10) endHold();
+            }}
+            onPointerUp={endHold}
+            onPointerCancel={endHold}
+            onClickCapture={(e) => {
+              // The tap that ends a long press doesn't also open a link or photo.
+              if (held.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                held.current = false;
+              }
+            }}
+            className={`transition-[filter,box-shadow] [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${menu ? 'brightness-95' : ''} ${
               !gone && (m.sticker || m.stickerUrl) && !m.replyTo
                 ? 'py-1'
                 : `rounded-2xl px-3 py-2 text-[15px] shadow-sm ${
                     gone ? 'bg-sand-100 italic text-gray-500' : mine ? 'rounded-br-md bg-brand-600 text-white' : 'rounded-bl-md bg-white text-gray-900 ring-1 ring-sand-200'
                   }`
-            }
+            } ${menu ? 'ring-2 ring-brand-300' : ''}`}
           >
             {gone ? (
               m.status === 'removed' ? 'Message removed by a moderator' : 'Message deleted'
             ) : (
               <>
+                {m.forwarded && (
+                  <span className={`mb-0.5 flex items-center gap-1 text-xs italic ${mine ? 'text-white/80' : 'text-gray-500'}`}>
+                    <Icon name="forward" className="h-3 w-3" /> Forwarded
+                  </span>
+                )}
                 {m.replyTo && (
                   <div className={`mb-1.5 rounded-lg border-l-4 px-2 py-1 text-xs ${mine ? 'border-white/70 bg-white/15' : 'border-brand-600 bg-sand-100'}`}>
                     <span className="block font-bold">
@@ -1737,14 +1888,23 @@ function Bubble({
                 )}
                 {m.post && <SharedPost post={m.post} mine={mine} />}
                 {m.imageUrl && <ChatPhoto url={m.imageUrl} />}
+                {m.videoUrl && <ChatVideo url={m.videoUrl} poster={m.videoPosterUrl ?? null} />}
                 {m.audioUrl && <VoicePlayer url={m.audioUrl} seconds={m.audioSeconds} light={mine} />}
                 {(m.sticker || m.stickerUrl) && <StickerView id={m.sticker} url={m.stickerUrl} />}
-                {m.text && (mine ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : <RichText text={m.text} />)}
+                {m.text && (mine ? <p className="whitespace-pre-wrap break-words">{text}</p> : <RichText text={text} />)}
+                {longText && (
+                  <button type="button" onClick={() => setExpanded(true)} className={`mt-1 text-sm font-bold ${mine ? 'text-white underline' : 'text-brand-700'}`}>
+                    Read more
+                  </button>
+                )}
               </>
             )}
           </div>
-          {!mine && actions}
+          {!mine && !gone && <MoreButton open={!!menu} onOpen={openMenu} />}
         </div>
+        {menu && (
+          <MessageMenu anchor={menu} mine={mine} myReaction={myReaction} onReact={react} onReply={onReply} items={items} canReact={canReact} onClose={closeMenu} />
+        )}
         {reactions.length > 0 && !gone && (
           <div className={`-mt-1.5 flex gap-1 ${mine ? 'mr-2' : 'ml-2'}`}>
             {Object.entries(counts).map(([e, n]) => (
@@ -1766,6 +1926,35 @@ function Bubble({
         </span>
       </div>
     </div>
+  );
+}
+
+/** The ⋯ next to a message, for computers (on phones, hold the message instead). */
+function MoreButton({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  return (
+    <button
+      onClick={() => !open && onOpen()}
+      className="rounded-full p-1.5 text-gray-400 hover:bg-sand-100 hover:text-gray-700 [@media(pointer:coarse)]:hidden"
+      aria-label="Message actions"
+      aria-expanded={open}
+    >
+      <Icon name="more" className="h-4 w-4" />
+    </button>
+  );
+}
+
+/** A video in a message: its preview picture until played (saves data), then plays right in the chat. */
+function ChatVideo({ url, poster }: { url: string; poster: string | null }) {
+  return (
+    <video
+      src={url}
+      poster={poster ?? undefined}
+      controls
+      playsInline
+      preload={poster ? 'none' : 'metadata'}
+      aria-label="Video"
+      className="mb-1 max-h-80 w-64 max-w-full rounded-xl bg-black"
+    />
   );
 }
 

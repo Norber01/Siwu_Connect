@@ -777,6 +777,12 @@ service cloud.firestore {
       return url == null
         || (str(url, 10, 300) && url.matches('^https?://[^/]+(/[^/]+)*/audio/' + uid + '/[A-Za-z0-9_-]+[.](webm|m4a|ogg)$'));
     }
+    function chatVideoOk(url, uid) {
+      return url == null
+        || (str(url, 10, 300) && url.matches('^https?://[^/]+(/[^/]+)*/chatvideos/' + uid + '/[A-Za-z0-9_-]+[.](mp4|mov|webm)$'));
+    }
+    // Whose uploads a message may show: your own, or (a forwarded message) any member's, already sent in a chat.
+    function mediaOwner(m) { return m.get('forwarded', false) == true ? '[A-Za-z0-9]+' : me(); }
     function roomOk(c) { return c.get('townId', '') == 'all' || inMyTowns(c.get('townId', '')); }
     function canUseChat(c) { return (c.type == 'room' && roomOk(c)) || (c.type != 'room' && me() in c.get('members', [])); }
     function dmOther(c) { return c.members[0] == me() ? c.members[1] : c.members[0]; }
@@ -835,7 +841,9 @@ service cloud.firestore {
           && (get(chatPath(chatId)).data.type != 'dm' || areFriends(dmOther(get(chatPath(chatId)).data))
               || requestOk(get(chatPath(chatId)).data))
           && d().keys().hasAll(['senderId', 'text', 'imageUrl', 'status', 'createdAt'])
-          && d().keys().hasOnly(['senderId', 'text', 'imageUrl', 'status', 'createdAt', 'audioUrl', 'audioSeconds', 'replyTo', 'story', 'post', 'sticker', 'stickerUrl'])
+          && d().keys().hasOnly(['senderId', 'text', 'imageUrl', 'status', 'createdAt', 'audioUrl', 'audioSeconds', 'replyTo', 'story', 'post', 'sticker', 'stickerUrl',
+              'videoUrl', 'videoPosterUrl', 'forwarded'])
+          && (!('forwarded' in d()) || d().forwarded == true)
           // A built-in sticker (by name) or a picture sticker.
           && (!('sticker' in d()) || (d().sticker is string && d().sticker.matches('^[a-z0-9_]{1,30}$')))
           && (!('stickerUrl' in d()) || stickerUrlOk(d().stickerUrl))
@@ -850,19 +858,22 @@ service cloud.firestore {
               && str(d().story.id, 1, 40) && str(d().story.text, 0, 120)
               && (d().story.url == null || str(d().story.url, 10, 300))))
           && d().senderId == me()
-          && str(d().text, 0, 2000)
-          && imageOk(d().imageUrl, me())
-          && audioOk(d().get('audioUrl', null), me())
+          && str(d().text, 0, 10000)
+          && imageOk(d().imageUrl, mediaOwner(d()))
+          && audioOk(d().get('audioUrl', null), mediaOwner(d()))
+          && chatVideoOk(d().get('videoUrl', null), mediaOwner(d()))
+          && imageOk(d().get('videoPosterUrl', null), mediaOwner(d()))
           && (!('audioSeconds' in d()) || (d().audioSeconds is int && d().audioSeconds >= 0 && d().audioSeconds <= 130))
-          && (d().text.size() > 0 || d().imageUrl != null || d().get('audioUrl', null) != null || 'post' in d()
+          && (d().text.size() > 0 || d().imageUrl != null || d().get('audioUrl', null) != null || d().get('videoUrl', null) != null || 'post' in d()
               || 'sticker' in d() || 'stickerUrl' in d())
           && d().status == 'sent'
           && d().createdAt == request.time
           && rateOk('lastMessageAt', 1);
         // Senders can delete their own messages.
         allow update: if (signedIn() && resource.data.senderId == me() && resource.data.status == 'sent'
-          && changed().hasOnly(['status', 'text', 'imageUrl', 'audioUrl'])
-          && d().status == 'deleted' && d().text == '' && d().imageUrl == null && d().get('audioUrl', null) == null)
+          && changed().hasOnly(['status', 'text', 'imageUrl', 'audioUrl', 'videoUrl', 'videoPosterUrl'])
+          && d().status == 'deleted' && d().text == '' && d().imageUrl == null && d().get('audioUrl', null) == null
+          && d().get('videoUrl', null) == null && d().get('videoPosterUrl', null) == null)
           // Anyone in the chat can react with one emoji (or take it back); only their own reaction changes.
           || (isActive() && canUseChat(get(chatPath(chatId)).data) && resource.data.status == 'sent'
             && changed().hasOnly(['reactions'])

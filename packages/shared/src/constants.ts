@@ -167,6 +167,10 @@ export const EXTRA_LIMITS = {
   videoMaxBytes: 50 * 1024 * 1024,
   videoMaxSeconds: 180,
   videosPerMember: 30,
+  /** Videos sent in chats (kept apart from the videos in posts). */
+  chatVideosPerMember: 200,
+  /** A chat message can be this long (like a long WhatsApp message). */
+  messageMax: 10_000,
   audioMaxBytes: 3 * 1024 * 1024,
   audioMaxSeconds: 120,
   audioPerMember: 500,

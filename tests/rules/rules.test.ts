@@ -912,6 +912,22 @@ describe('chat', () => {
     await assertSucceeds(ops.deleteMessage(db('alice'), 'room_odomi', msgs.docs[0]!.id, true));
   });
 
+  it('videos, long messages and forwarding', async () => {
+    const video = { url: 'https://x.example/chatvideos/alice/v1.mp4', posterUrl: 'https://x.example/images/alice/p1.webp' };
+    await assertSucceeds(ops.sendMessage(db('alice'), 'alice', 'room_odomi', '', null, null, { video }));
+    const mid = (await getDocs(collection(db('alice'), 'chats', 'room_odomi', 'messages'))).docs[0]!.id;
+    await assertSucceeds(ops.deleteMessage(db('alice'), 'room_odomi', mid, false, true));
+    // Someone else's video: only as a forwarded message.
+    await assertFails(ops.sendMessage(db('bob'), 'bob', 'room_odomi', '', null, null, { video }));
+    await assertSucceeds(ops.sendMessage(db('bob'), 'bob', 'room_odomi', '', null, null, { video, forwarded: true }));
+    await new Promise((r) => setTimeout(r, 1100));
+    await assertFails(ops.sendMessage(db('bob'), 'bob', 'room_odomi', '', null, null, { video: { url: 'https://x.example/videos/alice/v1.mp4', posterUrl: null }, forwarded: true }));
+    await assertSucceeds(ops.sendMessage(db('bob'), 'bob', 'room_odomi', 'x'.repeat(10000), null));
+    await new Promise((r) => setTimeout(r, 1100));
+    await assertFails(ops.sendMessage(db('bob'), 'bob', 'room_odomi', 'x'.repeat(10001), null));
+    await assertFails(setDoc(doc(collection(db('bob'), 'chats', 'room_odomi', 'messages')), { senderId: 'bob', text: 'hi', imageUrl: null, status: 'sent', createdAt: serverTimestamp(), forwarded: false }));
+  });
+
   it('typing, seen, replies and reactions', async () => {
     await befriend('alice', 'bob');
     const id = await ops.openDm(db('alice'), 'alice', 'bob');

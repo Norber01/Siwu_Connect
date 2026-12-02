@@ -43,6 +43,8 @@ const paths = {
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   menu: 'M4 6h16M4 12h16M4 18h16',
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-5M12 8h.01',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  forward: 'M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6v1',
   repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
 } as const;

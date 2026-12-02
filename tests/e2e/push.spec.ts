@@ -395,3 +395,76 @@ test('group info: the admin adds an about and a photo; members see them', async 
   await expect(page.getByText('Group photo changed.')).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole('img', { name: 'Group photo' })).toHaveAttribute('src', /\/images\//);
 });
+
+test('chat: long messages, hold a message for options (copy, forward), and videos', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('kofi_mensah@example.com');
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.goto('/chat/grp_demofamily');
+
+  // A long message is sent whole (it used to be cut at 2,000 characters) and opens with "Read more".
+  const tag = Date.now().toString(36);
+  const long = `Start ${tag} ` + 'Akpafu news and greetings. '.repeat(150) + `End ${tag}`;
+  expect(long.length).toBeGreaterThan(4000);
+  await page.getByLabel('Message', { exact: true }).fill(long);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Read more' }).click();
+  await expect(page.getByText(`End ${tag}`)).toBeVisible();
+
+  // Hold the message (touch): its options open, like WhatsApp. Copy puts the whole text on the clipboard.
+  const bubble = page.locator('[data-message]').filter({ hasText: `Start ${tag}` });
+  const box = (await bubble.boundingBox())!;
+  const at = { pointerType: 'touch', isPrimary: true, clientX: box.x + 20, clientY: box.y + 20, bubbles: true };
+  await bubble.dispatchEvent('pointerdown', at);
+  await page.waitForTimeout(600);
+  await bubble.dispatchEvent('pointerup', at);
+  const menu = page.getByRole('menu', { name: 'Message options' });
+  await expect(menu.getByRole('menuitem', { name: 'Reply' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Forward' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Copy' }).click();
+  await expect(page.getByText('Copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(long);
+
+  // Forward it (right-click works too): it arrives marked "Forwarded".
+  await page.waitForTimeout(1100); // one message per second
+  await bubble.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Forward' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Forward to' });
+  await dialog.getByRole('button', { name: /Todzi family/ }).click();
+  await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Forwarded', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('[data-message]').filter({ hasText: 'Forwarded' })).toHaveCount(1);
+
+  // A video, sent with the camera button, plays right in the chat.
+  await page.waitForTimeout(1100);
+  const webm = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 120;
+    const ctx = canvas.getContext('2d')!;
+    const rec = new MediaRecorder(canvas.captureStream(15), { mimeType: 'video/webm' });
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    for (let i = 0; i < 15; i++) {
+      ctx.fillStyle = `hsl(${i * 24}, 70%, 45%)`;
+      ctx.fillRect(0, 0, 160, 120);
+      await new Promise((r) => setTimeout(r, 66));
+    }
+    rec.stop();
+    await stopped;
+    const buf = new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer());
+    let s = '';
+    buf.forEach((x) => (s += String.fromCharCode(x)));
+    return btoa(s);
+  });
+  await page.getByLabel('Choose photo or video to send').setInputFiles({ name: 'clip.webm', mimeType: 'video/webm', buffer: Buffer.from(webm, 'base64') });
+  await expect(page.locator('video[src*="/chatvideos/"]')).toHaveCount(1, { timeout: 30_000 });
+  await page.screenshot({ path: '/tmp/claude-0/chat-video.png' });
+});

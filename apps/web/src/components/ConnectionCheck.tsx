@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useAuth, lastLoadError } from '../auth/AuthProvider';
 import { doc, getDocFromServer } from 'firebase/firestore';
-import { API_URL, compatMode, db } from '../lib/firebase';
+import { API_URL, auth, compatMode, db, usingEmulators } from '../lib/firebase';
 import { Button } from './ui';
 
 type Result = { label: string; ok: boolean; note?: string };
@@ -43,18 +43,47 @@ async function runChecks(signedIn: boolean | undefined, uid: string | null): Pro
     });
   }
 
-  const [authOk, dbOk] = await Promise.all([
+  const [authOk, dbOk, tokenHostOk] = await Promise.all([
     reachable('https://identitytoolkit.googleapis.com/'),
     reachable('https://firestore.googleapis.com/'),
+    reachable('https://securetoken.googleapis.com/'),
   ]);
   out.push({ label: 'Google sign-in service', ok: authOk, note: authOk ? undefined : 'Blocked on this network or by a VPN / private DNS / ad blocker.' });
   out.push({ label: 'Google database service', ok: dbOk, note: dbOk ? undefined : 'Blocked on this network or by a VPN / private DNS / ad blocker.' });
+  out.push({ label: 'Google sign-in renewal service', ok: tokenHostOk, note: tokenHostOk ? undefined : 'Blocked on this network or by a VPN / private DNS / ad blocker.' });
 
   out.push({
     label: 'Signed in',
     ok: signedIn === true,
     note: signedIn === undefined ? 'Still checking the sign-in.' : signedIn ? undefined : 'Not signed in.',
   });
+  let token: string | null = null;
+  if (uid && auth.currentUser) {
+    // The app needs a fresh sign-in pass (renewed every hour) to read the database.
+    try {
+      token = await Promise.race([
+        auth.currentUser.getIdToken(true),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out after 15 seconds')), 15_000)),
+      ]);
+      out.push({ label: 'Renewing your sign-in', ok: true });
+    } catch (e) {
+      out.push({ label: 'Renewing your sign-in', ok: false, note: `Error: ${(e as { code?: string }).code ?? ''} ${(e as Error).message}`.trim() });
+    }
+  }
+  if (uid && token && !usingEmulators) {
+    // The same read, as a plain web request (not the app's live database connection).
+    try {
+      const project = import.meta.env.VITE_FIREBASE_PROJECT_ID as string;
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/users/${uid}?mask.fieldPaths=username`, {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15_000),
+      });
+      out.push({ label: 'Reading your account (direct)', ok: r.ok, note: r.ok ? undefined : `Error: HTTP ${r.status}` });
+    } catch (e) {
+      out.push({ label: 'Reading your account (direct)', ok: false, note: `Error: ${(e as Error).message}` });
+    }
+  }
   if (uid) {
     // The real test: read this account's profile straight from the database (not the phone's copy).
     try {
@@ -64,7 +93,8 @@ async function runChecks(signedIn: boolean | undefined, uid: string | null): Pro
       ]);
       out.push({ label: 'Reading your account', ok: snap.exists(), note: snap.exists() ? undefined : 'Your profile was not found.' });
     } catch (e) {
-      out.push({ label: 'Reading your account', ok: false, note: `Error: ${(e as { code?: string }).code ?? (e as Error).message}` });
+      const code = (e as { code?: string }).code;
+      out.push({ label: 'Reading your account', ok: false, note: `Error: ${code ? `${code} · ` : ''}${(e as Error).message}`.slice(0, 300) });
     }
   }
   if (lastLoadError) out.push({ label: 'Loading your profile', ok: false, note: `Error: ${lastLoadError}` });
@@ -93,7 +123,7 @@ export function ConnectionCheck() {
               {r.note && <span className="block pl-6 text-xs text-gray-600">{r.note}</span>}
             </li>
           ))}
-          <li className="pt-1 text-[11px] text-gray-500">{compatMode ? 'Compatibility mode · ' : ''}{new Date().toLocaleString()} · send a screenshot of this to support</li>
+          <li className="pt-1 text-[11px] text-gray-500">{compatMode ? 'Compatibility mode · ' : ''}{navigator.userAgent.match(/Chrome\/[\d]+/)?.[0] ?? ''} · {new Date().toLocaleString()} · send a screenshot of this to support</li>
         </ul>
       )}
     </div>

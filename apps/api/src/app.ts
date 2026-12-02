@@ -210,9 +210,9 @@ export function createApp() {
   });
 
   /** Videos and voice notes are served with HTTP Range support, which phones need for playback and seeking. */
-  const streamMedia = (kind: 'videos' | 'audio') => async (c: Context<Ctx>) => {
+  const streamMedia = (kind: 'videos' | 'chatvideos' | 'audio') => async (c: Context<Ctx>) => {
     const { uid, file } = c.req.param() as { uid: string; file: string };
-    const ok = kind === 'videos' ? /^[A-Za-z0-9_-]+\.(mp4|mov|webm)$/ : /^[A-Za-z0-9_-]+\.(webm|m4a|ogg)$/;
+    const ok = kind !== 'audio' ? /^[A-Za-z0-9_-]+\.(mp4|mov|webm)$/ : /^[A-Za-z0-9_-]+\.(webm|m4a|ogg)$/;
     if (!ok.test(file) || !/^[A-Za-z0-9]+$/.test(uid)) fail(404, 'Not found');
     const key = `${kind}/${uid}/${file}`;
     const rangeHeader = c.req.header('range');
@@ -237,6 +237,7 @@ export function createApp() {
     return new Response(obj!.body, { headers });
   };
   app.get('/videos/:uid/:file', streamMedia('videos'));
+  app.get('/chatvideos/:uid/:file', streamMedia('chatvideos'));
   app.get('/audio/:uid/:file', streamMedia('audio'));
 
   app.get('/images/:uid/:file', async (c) => {
@@ -312,7 +313,10 @@ export function createApp() {
     return { bytes, type, ext: type === 'image/webp' ? 'webp' : 'jpg' };
   }
 
-  /** Short videos for posts: MP4, MOV or WebM, up to 50 MB; 30 videos per member. */
+  /**
+   * Short videos for posts: MP4, MOV or WebM, up to 50 MB; 30 videos per member. With ?to=chat, a video sent in a chat:
+   * kept in its own folder with its own, higher count, so chatting doesn't use up the videos for posts.
+   */
   app.post('/uploads/video', async (c) => {
     const uid = c.get('uid');
     const fs = c.get('fs');
@@ -324,17 +328,24 @@ export function createApp() {
     if (!ext) fail(415, 'Upload an MP4, MOV or WebM video');
     const declared = Number(c.req.header('content-length') ?? 0);
     if (declared > EXTRA_LIMITS.videoMaxBytes) fail(413, 'This video is too large (maximum 50 MB). Try a shorter clip.');
-    // Each video may also have a light copy, so up to two files per video.
-    const existing = await c.env.AVATARS.list({ prefix: `videos/${uid}/`, limit: 2 * EXTRA_LIMITS.videosPerMember + 1 });
-    if (existing.objects.length >= 2 * EXTRA_LIMITS.videosPerMember)
-      fail(409, `You can have at most ${EXTRA_LIMITS.videosPerMember} videos. Delete an old post with a video first.`);
+    const chat = c.req.query('to') === 'chat';
+    const folder = chat ? 'chatvideos' : 'videos';
+    if (chat) {
+      const existing = await c.env.AVATARS.list({ prefix: `chatvideos/${uid}/`, limit: EXTRA_LIMITS.chatVideosPerMember + 1 });
+      if (existing.objects.length >= EXTRA_LIMITS.chatVideosPerMember) fail(409, 'You have sent the most videos allowed in chats.');
+    } else {
+      // Each video may also have a light copy, so up to two files per video.
+      const existing = await c.env.AVATARS.list({ prefix: `videos/${uid}/`, limit: 2 * EXTRA_LIMITS.videosPerMember + 1 });
+      if (existing.objects.length >= 2 * EXTRA_LIMITS.videosPerMember)
+        fail(409, `You can have at most ${EXTRA_LIMITS.videosPerMember} videos. Delete an old post with a video first.`);
+    }
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     if (bytes.byteLength === 0) fail(400, 'Empty upload');
     if (bytes.byteLength > EXTRA_LIMITS.videoMaxBytes) fail(413, 'This video is too large (maximum 50 MB). Try a shorter clip.');
     const isMp4 = bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70; // "ftyp"
     const isWebm = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
     if (ext === 'webm' ? !isWebm : !isMp4) fail(415, 'File content does not match its type');
-    const key = `videos/${uid}/${fs.newId()}.${ext}`;
+    const key = `${folder}/${uid}/${fs.newId()}.${ext}`;
     await c.env.AVATARS.put(key, bytes, { httpMetadata: { contentType: type } });
     return c.json({ url: `${c.env.PUBLIC_API_URL.replace(/\/$/, '')}/${key}` });
   });
@@ -460,10 +471,10 @@ export function createApp() {
         if (writes.length) await fs.commit(writes);
         return docs.length === 20;
       },
-      // Chat messages: text, photos and voice notes wiped ("Message deleted" for the others).
+      // Chat messages: text, photos, videos and voice notes wiped ("Message deleted" for the others).
       async () => {
         const docs = await fs.query({ collection: 'messages', allDescendants: true, where: [['senderId', 'EQUAL', uid], ['status', 'EQUAL', 'sent']], limit: 200 });
-        if (docs.length) await fs.commit(docs.map((d) => ({ kind: 'update' as const, path: d.path, data: { status: 'deleted', text: '', imageUrl: null, audioUrl: null } })));
+        if (docs.length) await fs.commit(docs.map((d) => ({ kind: 'update' as const, path: d.path, data: { status: 'deleted', text: '', imageUrl: null, audioUrl: null, videoUrl: null, videoPosterUrl: null } })));
         return docs.length === 200;
       },
       // Event album photos.
@@ -503,7 +514,7 @@ export function createApp() {
       // Uploaded files.
       async () => {
         let more = false;
-        for (const prefix of [`avatars/${uid}/`, `images/${uid}/`, `videos/${uid}/`, `audio/${uid}/`]) {
+        for (const prefix of [`avatars/${uid}/`, `images/${uid}/`, `videos/${uid}/`, `chatvideos/${uid}/`, `audio/${uid}/`]) {
           const objects = await c.env.AVATARS.list({ prefix, limit: 500 });
           if (objects.objects.length) await c.env.AVATARS.delete(objects.objects.map((o) => o.key));
           if (objects.objects.length === 500) more = true;

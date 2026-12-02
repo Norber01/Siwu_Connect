@@ -713,6 +713,10 @@ export async function sendMessage(
     /** A built-in sticker (by id) or a picture sticker (its URL). */
     sticker?: string | null;
     stickerUrl?: string | null;
+    /** A video (uploaded with /uploads/video?to=chat) and its preview picture. */
+    video?: { url: string; posterUrl: string | null } | null;
+    /** Forwarded from another chat (its photo, video or voice note may be someone else's upload). */
+    forwarded?: boolean;
   } = {},
 ): Promise<void> {
   const ref = doc(collection(db, 'chats', chatId, 'messages'));
@@ -729,10 +733,14 @@ export async function sendMessage(
     ...(extra.post ? { post: { ...extra.post, text: extra.post.text.slice(0, 120) } } : {}),
     ...(extra.sticker ? { sticker: extra.sticker } : {}),
     ...(extra.stickerUrl ? { stickerUrl: extra.stickerUrl } : {}),
+    ...(extra.video ? { videoUrl: extra.video.url, videoPosterUrl: extra.video.posterUrl } : {}),
+    ...(extra.forwarded ? { forwarded: true } : {}),
   });
   const preview = text
     ? text.slice(0, 120)
-    : audio
+    : extra.video
+      ? '🎥 Video'
+      : audio
       ? '🎤 Voice note'
       : extra.post
         ? '📝 Shared a post'
@@ -748,12 +756,13 @@ export async function sendMessage(
   if (!chatId.startsWith('room_')) ping('message', `chats/${chatId}/messages/${ref.id}`);
 }
 
-export async function deleteMessage(db: Firestore, chatId: string, messageId: string, hadAudio = false): Promise<void> {
+export async function deleteMessage(db: Firestore, chatId: string, messageId: string, hadAudio = false, hadVideo = false): Promise<void> {
   await updateDoc(doc(db, 'chats', chatId, 'messages', messageId), {
     status: 'deleted',
     text: '',
     imageUrl: null,
     ...(hadAudio ? { audioUrl: null } : {}),
+    ...(hadVideo ? { videoUrl: null, videoPosterUrl: null } : {}),
   });
 }
 
