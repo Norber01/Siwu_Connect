@@ -21,6 +21,9 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/** The last reason the profile could not be loaded (shown on the slow-loading screen to help find the problem). */
+export let lastLoadError: string | null = null;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   // The profile is stored together with the uid it belongs to, so a value left over from a
@@ -72,7 +75,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           confirmed = snap.exists();
           setProfile(snap.exists() ? toProfile(snap) : null);
         },
-        () => retry(() => listenProfile(attempt + 1), attempt),
+        (e) => {
+          lastLoadError = (e as { code?: string }).code ?? e.message;
+          retry(() => listenProfile(attempt + 1), attempt);
+        },
       );
     };
     const listenRole = (attempt = 0) => {

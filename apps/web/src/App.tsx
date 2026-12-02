@@ -6,6 +6,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider';
 import { AppLayout, PublicLayout } from './components/Layout';
 import { Button, PageSpinner } from './components/ui';
+import { ConnectionCheck } from './components/ConnectionCheck';
 import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
 import { db } from './lib/firebase';
 import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage } from './pages/auth';
@@ -65,6 +66,7 @@ function FullScreenSpinner() {
             )}
           </div>
           {slow > 1 && <p className="text-xs text-gray-500">Resetting clears what the app saved on this phone. You stay signed in and lose nothing.</p>}
+          <ConnectionCheck />
         </div>
       )}
     </div>

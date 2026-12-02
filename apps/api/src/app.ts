@@ -192,7 +192,7 @@ export function createApp() {
     })(c, next);
   });
 
-  app.get('/health', (c) => c.json({ ok: true }));
+  app.get('/health', (c) => c.json({ ok: true, time: Date.now() })); // the time lets a phone check its own clock
 
   // Public: serve profile photos from R2.
   app.get('/avatars/:uid/:file', async (c) => {
