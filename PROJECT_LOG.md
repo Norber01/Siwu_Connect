@@ -365,3 +365,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Fixed: choosing several photos left the second crop screen stuck on a spinning "Done". Each photo now gets a fresh screen; a new e2e test covers this.
 - Back-button e2e test now waits for the pop-up's history step (it was flaky).
 - Checks: typecheck, lint, 30 unit tests and 26 e2e tests all pass. Site deployed, and the live check passes (9/9).
+- Founder request: removed the greeting card from the top of Home ("clumsy"). The Siwu word of the day is now a slim gold strip under the town buttons, shown only when a word has been added. All 26 e2e tests pass; deployed; live check 9/9.

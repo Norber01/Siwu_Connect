@@ -6,8 +6,6 @@ import { Announcements, CreatePostPrompt, Feed, QuickActions, UpcomingEvents } f
 import { TownChips } from '../components/TownChips';
 import { Landscape } from '../components/Brand';
 import { WordOfTheDayBar } from '../components/WordOfTheDay';
-import { Kente } from '../components/Layout';
-import { townShortName } from '@siwu/shared';
 import { BirthdaysToday, VisitingHome } from '../components/CommunityCards';
 import { TesterChecklist } from '../components/TesterChecklist';
 import { Icon } from '../components/Icon';
@@ -18,28 +16,6 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
 import { friendlyError } from '../lib/util';
 
-function greeting(): string {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-}
-
-/** Teal welcome block at the top of Home: greeting, your town, and the Siwu word of the day. */
-function HomeHero() {
-  const { profile } = useMe();
-  return (
-    <div className="-mx-4 !-mt-3 overflow-hidden">
-      <div className="bg-gradient-to-br from-brand-700 to-brand-600 px-4 pb-4 pt-3 text-white">
-        <p className="text-[13px] text-brand-100">{greeting()},</p>
-        <p className="text-[18px] font-extrabold leading-tight">
-          {profile.displayName.split(' ')[0]} 👋 <span className="font-bold text-brand-100">· Akpafu {townShortName(profile.hometownId)}</span>
-        </p>
-        <WordOfTheDayBar />
-      </div>
-      <Kente />
-    </div>
-  );
-}
-
 export function HomePage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('town');
@@ -49,12 +25,12 @@ export function HomePage() {
   return (
     <div className="space-y-3">
       <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
-      <HomeHero />
       <TownChips
         variant="towns"
         value={selected}
         onChange={(v) => setParams(v === 'all' ? {} : { town: v }, { replace: true })}
       />
+      <WordOfTheDayBar />
       <div>
         <h2 className="mb-1.5 text-[13px] font-extrabold text-brand-900">Stories</h2>
         <StoriesBar />
