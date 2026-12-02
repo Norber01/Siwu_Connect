@@ -496,3 +496,31 @@ test('chat: long messages, hold a message for options (copy, forward), and video
   await expect(page.locator('video[src*="/chatvideos/"]')).toHaveCount(1, { timeout: 30_000 });
   await page.screenshot({ path: '/tmp/claude-0/chat-video.png' });
 });
+
+test('tapping the Siwu Connect banner goes back to the top', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('kofi_mensah@example.com');
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.goto('/sports');
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  await page.evaluate(() => {
+    const tall = document.createElement('div'); // a long page
+    tall.style.height = '6000px';
+    (document.querySelector('main') ?? document.body).append(tall);
+  });
+  await page.mouse.wheel(0, 4000);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(2000);
+  await page.mouse.wheel(0, -300); // scrolling up a little brings the banner back
+  await expect(page.getByRole('link', { name: 'Siwu Connect home' })).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  await page.getByRole('link', { name: 'Siwu Connect home' }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page).toHaveURL(/\/sports$/);
+  // At the top, the banner goes Home.
+  await page.getByRole('link', { name: 'Siwu Connect home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+});

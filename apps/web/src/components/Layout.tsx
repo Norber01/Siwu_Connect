@@ -89,7 +89,18 @@ export function AppLayout() {
             }`}
           >
             <div className="flex h-16 items-center gap-2 px-4">
-              <Link to="/" aria-label="Siwu Connect home" className="flex min-w-0 flex-1 items-center gap-2">
+              <Link
+                to="/"
+                aria-label="Siwu Connect home"
+                onClick={(e) => {
+                  // Scrolled down: tapping the banner goes back to the very top of this page (like X). At the top: Home.
+                  if (window.scrollY > 0) {
+                    e.preventDefault();
+                    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                  }
+                }}
+                className="flex min-w-0 flex-1 items-center gap-2"
+              >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
                   <LogoMark size={32} />
                 </span>
@@ -101,6 +112,7 @@ export function AppLayout() {
                       type="button"
                       onClick={(e) => {
                         e.preventDefault();
+                        e.stopPropagation();
                         setFeedback(true);
                       }}
                       className="shrink-0 rounded-full bg-gold-400 px-1.5 text-[9px] font-black uppercase leading-[15px] tracking-wide text-[#0f2f41]"
