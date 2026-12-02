@@ -222,7 +222,7 @@ function BottomNav({
   return (
     <nav
       aria-label="Main"
-      className={`fixed inset-x-4 bottom-2 z-30 rounded-[18px] bg-brand-800 pb-[env(safe-area-inset-bottom)] shadow-xl shadow-brand-900/40 transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-30 rounded-t-[18px] bg-brand-800 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,47,65,0.18)] transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
         hidden ? 'pointer-events-none translate-y-[calc(100%+1rem)]' : 'translate-y-0'
       }`}
     >
