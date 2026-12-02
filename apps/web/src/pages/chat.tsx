@@ -6,6 +6,7 @@ import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media'
 import { compressVideo } from '../lib/compress-video';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PhotoViewer } from '../components/PhotoViewer';
+import { type Story, SingleStoryViewer, fetchStory } from './stories';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { type Timestamp, collection, doc, getCountFromServer, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
@@ -932,6 +933,8 @@ export function ChatRoomPage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
+  /** A quoted message to scroll to once earlier messages have loaded. */
+  const [jumping, setJumping] = useState<string | null>(null);
   /** Upload progress of a video being sent (0 to 1), or null. */
   const [videoProgress, setVideoProgress] = useState<number | null>(null);
   const [presence, setPresence] = useState<Presence[]>([]);
@@ -1083,6 +1086,35 @@ export function ChatRoomPage() {
     openedAt.current = Date.now();
   }, [chatId]);
 
+  // Tapping a quoted message scrolls to it (loading earlier messages if needed) and highlights it briefly.
+  const jumpState = useRef({ count: 0, max });
+  jumpState.current = { count: messages?.length ?? 0, max };
+  const jumpTo = useCallback(
+    (id: string) => {
+      const el = document.querySelector<HTMLElement>(`[data-message="${CSS.escape(id)}"]`);
+      if (el) {
+        setJumping(null);
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.animate?.(
+          [{ boxShadow: '0 0 0 4px rgba(212, 160, 23, 0.95)' }, { boxShadow: '0 0 0 4px rgba(212, 160, 23, 0.95)', offset: 0.6 }, { boxShadow: '0 0 0 0 rgba(212, 160, 23, 0)' }],
+          { duration: 1800 },
+        );
+      } else if (jumpState.current.count >= jumpState.current.max && jumpState.current.max < 1000) {
+        setJumping(id);
+        setMax((m) => m + 120);
+      } else {
+        setJumping(null);
+        toast('The original message is no longer in this chat.', 'error');
+      }
+    },
+    [toast],
+  );
+  useEffect(() => {
+    if (!jumping) return;
+    const t = window.setTimeout(() => jumpTo(jumping), 50);
+    return () => window.clearTimeout(t);
+  }, [messages, jumping, jumpTo]);
+
   // The messages are drawn only when they (or "seen") change — not on every key typed in the message box.
   const messageList = useMemo(() => {
     if (!chat || !messages) return null;
@@ -1098,6 +1130,7 @@ export function ChatRoomPage() {
           canReact={canSend}
           isNew={!m.createdAt || m.createdAt.getTime() > openedAt.current}
           onReply={() => setReplyTo(m)}
+          onQuote={jumpTo}
           seen={m.senderId === user.uid && m.id === lastMineId && !isRoom && m.createdAt ? (othersReadAt >= m.createdAt.getTime() ? 'Seen' : 'Sent') : null}
           showSender={chat.type !== 'dm' && arr[i - 1]?.senderId !== m.senderId}
           items={[
@@ -1783,6 +1816,7 @@ function Bubble({
   seen,
   canReact,
   isNew = false,
+  onQuote,
 }: {
   m: Message;
   mine: boolean;
@@ -1791,6 +1825,8 @@ function Bubble({
   showSender: boolean;
   items: MenuItem[];
   onReply: () => void;
+  /** Tapping the quoted message: go to it. */
+  onQuote: (id: string) => void;
   seen: string | null;
   canReact: boolean;
   /** Arrived while the chat is open: slides in gently. */
@@ -1896,22 +1932,19 @@ function Bubble({
                   </span>
                 )}
                 {m.replyTo && (
-                  <div className={`mb-1.5 rounded-lg border-l-4 px-2 py-1 text-xs ${mine ? 'border-white/70 bg-white/15' : 'border-brand-600 bg-sand-100'}`}>
+                  <button
+                    type="button"
+                    onClick={() => onQuote(m.replyTo!.id)}
+                    aria-label="Go to the message this replies to"
+                    className={`mb-1.5 block w-full rounded-lg border-l-4 px-2 py-1 text-left text-xs ${mine ? 'border-white/70 bg-white/15' : 'border-brand-600 bg-sand-100'}`}
+                  >
                     <span className="block font-bold">
                       <Name uid={m.replyTo.senderId} me={me} />
                     </span>
                     <span className="line-clamp-2 opacity-90">{m.replyTo.text}</span>
-                  </div>
+                  </button>
                 )}
-                {m.story && (
-                  <div className={`mb-1.5 flex items-center gap-2 rounded-lg px-2 py-1 text-xs ${mine ? 'bg-white/15' : 'bg-sand-100'}`}>
-                    {m.story.url && <img src={m.story.url} alt="" className="h-10 w-8 rounded object-cover" />}
-                    <span className="min-w-0">
-                      <span className="block font-bold">Replied to a story</span>
-                      {m.story.text && <span className="line-clamp-1 opacity-90">{m.story.text}</span>}
-                    </span>
-                  </div>
-                )}
+                {m.story && <StoryQuote story={m.story} mine={mine} />}
                 {m.post && <SharedPost post={m.post} mine={mine} />}
                 {m.imageUrl && <ChatPhoto url={m.imageUrl} />}
                 {m.videoUrl && <ChatVideo url={m.videoUrl} poster={m.videoPosterUrl ?? null} />}
@@ -1952,6 +1985,37 @@ function Bubble({
         </span>
       </div>
     </div>
+  );
+}
+
+/** "Replied to a story": tap to watch it again while it lasts (24 hours). */
+function StoryQuote({ story, mine }: { story: NonNullable<Message['story']>; mine: boolean }) {
+  const toast = useToast();
+  const [open, setOpen] = useState<Story | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const s = await fetchStory(story.id);
+          setBusy(false);
+          if (s) setOpen(s);
+          else toast('This story has ended. Stories last 24 hours.', 'error');
+        }}
+        aria-label="Open the story"
+        className={`mb-1.5 flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs ${mine ? 'bg-white/15' : 'bg-sand-100'} ${busy ? 'opacity-60' : ''}`}
+      >
+        {story.url && <img src={story.url} alt="" className="h-10 w-8 rounded object-cover" />}
+        <span className="min-w-0">
+          <span className="block font-bold">Replied to a story</span>
+          {story.text && <span className="line-clamp-1 opacity-90">{story.text}</span>}
+        </span>
+      </button>
+      {open && createPortal(<SingleStoryViewer story={open} onClose={() => setOpen(null)} />, document.body)}
+    </>
   );
 }
 

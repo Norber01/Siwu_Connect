@@ -216,6 +216,9 @@ test('events, marketplace, sports, notifications and feedback', async ({ page })
   await page.getByText('📝 Shared a post').click();
   await expect(page.getByText(`Akwaaba Ama ${tag}`)).toBeVisible();
   await expect(page.getByText('📝 Tap to open the post')).toBeVisible();
+  // Tapping the shared post opens it.
+  await page.getByText('📝 Tap to open the post').click();
+  await expect(page).toHaveURL(/\/p\//);
   await page.goto('/notifications');
   await expect(page.getByText('Approved and now live')).toBeVisible();
   await page.goto(listingUrl);

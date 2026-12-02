@@ -59,10 +59,32 @@ async function fetchStories(uid: string, hometownId: string): Promise<Story[]> {
       limit(150),
     ),
   );
-  return snap.docs.map((d) => {
-    const x = d.data();
-    return { id: d.id, ...(x as Omit<Story, 'id' | 'createdAt' | 'expiresAt'>), createdAt: toDate(x.createdAt), expiresAt: toDate(x.expiresAt) ?? new Date() };
-  });
+  return snap.docs.map((d) => toStory(d.id, d.data()));
+}
+
+function toStory(id: string, x: Record<string, unknown>): Story {
+  return { id, ...(x as Omit<Story, 'id' | 'createdAt' | 'expiresAt'>), createdAt: toDate(x.createdAt), expiresAt: toDate(x.expiresAt) ?? new Date() };
+}
+
+/** Loads one story (e.g. one a chat message replied to): null when it has ended (after 24 hours) or was removed. */
+export async function fetchStory(id: string): Promise<Story | null> {
+  try {
+    const d = await getDoc(doc(db, 'stories', id));
+    if (!d.exists()) return null;
+    const s = toStory(d.id, d.data());
+    return d.data().status === 'active' && s.expiresAt.getTime() > Date.now() ? s : null;
+  } catch {
+    return null; // not allowed to see it any more
+  }
+}
+
+/** One story opened from a chat (tapping a story reply). */
+export function SingleStoryViewer({ story, onClose }: { story: Story; onClose: () => void }) {
+  const { user, blocked } = useMe();
+  const groups = groupStories([story], user.uid, new Set(), blocked);
+  const noop = useCallback(() => {}, []);
+  if (!groups.length) return null;
+  return <StoryViewer groups={groups} start={0} onSeen={noop} onClose={onClose} />;
 }
 
 const SEEN_KEY = 'siwu.seenStories';

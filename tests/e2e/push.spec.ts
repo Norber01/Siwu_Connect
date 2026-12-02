@@ -423,7 +423,7 @@ test('chat: long messages, hold a message for options (copy, forward), and video
   await expect(page.getByText(`End ${tag}`)).toBeVisible();
 
   // Hold the message (touch): its options open, like WhatsApp. Copy puts the whole text on the clipboard.
-  const bubble = page.locator('[data-message]').filter({ hasText: `Start ${tag}` });
+  const bubble = page.locator('[data-message]').filter({ hasText: `Start ${tag}` }).first();
   const box = (await bubble.boundingBox())!;
   const at = { pointerType: 'touch', isPrimary: true, clientX: box.x + 20, clientY: box.y + 20, bubbles: true };
   await bubble.dispatchEvent('pointerdown', at);
@@ -445,6 +445,17 @@ test('chat: long messages, hold a message for options (copy, forward), and video
   await dialog.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Forwarded', { exact: true }).first()).toBeVisible();
   await expect(page.locator('[data-message]').filter({ hasText: 'Forwarded' })).toHaveCount(1);
+
+  // Reply to the long message, scroll away, then tap the quote: the chat goes back to the original.
+  await page.waitForTimeout(1100);
+  await bubble.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Reply' }).click();
+  await page.getByLabel('Message', { exact: true }).fill(`Reply ${tag}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(`Reply ${tag}`)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.locator('[data-message]').filter({ hasText: `Reply ${tag}` }).getByRole('button', { name: 'Go to the message this replies to' }).click();
+  await expect(bubble).toBeInViewport();
 
   // A video, sent with the camera button, plays right in the chat.
   await page.waitForTimeout(1100);
