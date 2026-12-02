@@ -78,7 +78,7 @@ export function AppLayout() {
         {/* Left column (tablets and computers) */}
         {profile && wide && <SideNav badges={badges} onCreate={() => setCreating(true)} onFeedback={() => setFeedback(true)} />}
 
-        <div className={`min-w-0 max-w-[600px] flex-1 border-sand-200 sm:border-x sm:pb-8 ${inChat ? 'pb-0' : 'pb-28'}`}>
+        <div className={`min-w-0 max-w-[600px] flex-1 border-sand-200 sm:border-x sm:pb-8 ${inChat ? 'pb-0' : 'pb-24'}`}>
           {/* Top bar (phones): soft sky gradient, logo, round search and bell buttons */}
           {!inChat && (
           <header
@@ -203,11 +203,11 @@ function BottomNav({
   // Your own profile page counts as "Me".
   const isMine = location.pathname === `/u/${profile.username}`;
   const item = (isActive: boolean) =>
-    `relative flex h-[62px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-1.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
+    `relative flex h-[50px] w-full flex-col items-center justify-center text-[10px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
   return (
     <nav
       aria-label="Main"
-      className={`fixed inset-x-3 bottom-2 z-30 rounded-[22px] bg-brand-800 pb-[env(safe-area-inset-bottom)] shadow-xl shadow-brand-900/40 transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+      className={`fixed inset-x-4 bottom-2 z-30 rounded-[18px] bg-brand-800 pb-[env(safe-area-inset-bottom)] shadow-xl shadow-brand-900/40 transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
         hidden ? 'pointer-events-none translate-y-[calc(100%+1rem)]' : 'translate-y-0'
       }`}
     >
@@ -216,7 +216,7 @@ function BottomNav({
           <NavLink to="/" end aria-label="Home" onClick={tab('/')} className={({ isActive }) => item(isActive)}>
             {({ isActive }) => (
               <>
-                <Icon name="home" filled={isActive} className="h-6 w-6" /> Home
+                <Icon name="home" filled={isActive} className="h-5 w-5" /> Home
               </>
             )}
           </NavLink>
@@ -225,7 +225,7 @@ function BottomNav({
           <NavLink to="/sports" aria-label="Sports" onClick={tab('/sports')} className={({ isActive }) => item(isActive)}>
             {({ isActive }) => (
               <>
-                <Icon name="ball" className={`h-6 w-6 ${isActive ? "stroke-[2.4]" : ""}`} /> Sports
+                <Icon name="ball" className={`h-5 w-5 ${isActive ? "stroke-[2.4]" : ""}`} /> Sports
               </>
             )}
           </NavLink>
@@ -235,9 +235,9 @@ function BottomNav({
             onClick={onCreate}
             disabled={!canCreate}
             aria-label="Create"
-            className="-mt-7 mb-2 flex h-[56px] w-[56px] items-center justify-center rounded-[18px] bg-gradient-to-br from-gold-400 to-gold-600 text-white shadow-lg shadow-gold-600/50 ring-4 ring-white hover:to-gold-400 disabled:opacity-50"
+            className="-mt-4 mb-1.5 flex h-[44px] w-[44px] items-center justify-center rounded-[14px] bg-gradient-to-br from-gold-400 to-gold-600 text-white shadow-lg shadow-gold-600/50 ring-[3px] ring-white hover:to-gold-400 disabled:opacity-50"
           >
-            <Icon name="plus" className="h-8 w-8" />
+            <Icon name="plus" className="h-6 w-6" />
           </button>
         </li>
         <li>
@@ -245,7 +245,7 @@ function BottomNav({
             {({ isActive }) => (
               <>
                 <span className="relative">
-                  <Icon name="message" filled={isActive} className="h-6 w-6" />
+                  <Icon name="message" filled={isActive} className="h-5 w-5" />
                   <CountBadge n={badges.chat} />
                 </span>
                 Chat
@@ -257,7 +257,7 @@ function BottomNav({
           <NavLink to="/me" aria-label="Me" onClick={tab('/me')} className={({ isActive }) => item(isActive || isMine)}>
             {({ isActive }) => (
               <>
-                <Icon name="user" filled={isActive || isMine} className="h-6 w-6" /> Me
+                <Icon name="user" filled={isActive || isMine} className="h-5 w-5" /> Me
               </>
             )}
           </NavLink>
