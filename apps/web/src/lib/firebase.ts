@@ -27,11 +27,26 @@ export const auth = getAuth(app);
  * was seen last time and works on a weak connection; fresh data loads in behind it.
  * Falls back to memory only where storage is unavailable (e.g. some private browsing modes).
  */
-function makeDb(): Firestore {
+/**
+ * Compatibility mode: on some phones and networks the database's normal live connection is blocked, and the app
+ * would wait forever. Then the loading screen switches this on (it is remembered on the phone) and the app uses
+ * plain, slower requests that get through.
+ */
+export const COMPAT_KEY = 'siwu.compatConnection';
+export const compatMode = (() => {
   try {
-    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    return localStorage.getItem(COMPAT_KEY) === '1';
   } catch {
-    return initializeFirestore(app, { localCache: memoryLocalCache() });
+    return false;
+  }
+})();
+
+function makeDb(): Firestore {
+  const network = compatMode ? { experimentalForceLongPolling: true } : {};
+  try {
+    return initializeFirestore(app, { ...network, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch {
+    return initializeFirestore(app, { ...network, localCache: memoryLocalCache() });
   }
 }
 export const db = makeDb();

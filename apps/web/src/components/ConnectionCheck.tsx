@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useAuth, lastLoadError } from '../auth/AuthProvider';
 import { doc, getDocFromServer } from 'firebase/firestore';
-import { API_URL, db } from '../lib/firebase';
+import { API_URL, compatMode, db } from '../lib/firebase';
 import { Button } from './ui';
 
 type Result = { label: string; ok: boolean; note?: string };
@@ -93,7 +93,7 @@ export function ConnectionCheck() {
               {r.note && <span className="block pl-6 text-xs text-gray-600">{r.note}</span>}
             </li>
           ))}
-          <li className="pt-1 text-[11px] text-gray-500">{new Date().toLocaleString()} · send a screenshot of this to support</li>
+          <li className="pt-1 text-[11px] text-gray-500">{compatMode ? 'Compatibility mode · ' : ''}{new Date().toLocaleString()} · send a screenshot of this to support</li>
         </ul>
       )}
     </div>

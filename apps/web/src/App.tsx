@@ -8,7 +8,7 @@ import { AppLayout, PublicLayout } from './components/Layout';
 import { Button, PageSpinner } from './components/ui';
 import { ConnectionCheck } from './components/ConnectionCheck';
 import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
-import { db } from './lib/firebase';
+import { COMPAT_KEY, compatMode, db } from './lib/firebase';
 import { ForgotPasswordPage, LoginPage, RegisterPage, WelcomePage } from './pages/auth';
 import { HomePage, TagPage, TownPage, TownsPage } from './pages/feeds';
 import { OnboardingPage } from './pages/Onboarding';
@@ -34,13 +34,30 @@ function FullScreenSpinner() {
   useEffect(() => {
     const a = setTimeout(() => setSlow(1), 8000);
     const b = setTimeout(() => setSlow(2), 20000);
+    // Still stuck after 12 seconds: this phone or network may block the database's live connection.
+    // Switch to the slower, more compatible connection (remembered on this phone) and reload, once.
+    const c = setTimeout(() => {
+      if (compatMode) return;
+      try {
+        localStorage.setItem(COMPAT_KEY, '1');
+        window.location.reload();
+      } catch {
+        // storage unavailable: the buttons below still work
+      }
+    }, 12000);
     return () => {
       clearTimeout(a);
       clearTimeout(b);
+      clearTimeout(c);
     };
   }, []);
   const reset = async () => {
     setResetting(true);
+    try {
+      localStorage.setItem(COMPAT_KEY, '1');
+    } catch {
+      // fine
+    }
     try {
       await terminate(db);
       await clearIndexedDbPersistence(db); // only the copy kept on this phone; everything is still online
