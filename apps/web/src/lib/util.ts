@@ -174,3 +174,19 @@ export function whatsappLink(phone: string, text: string): string {
   if (phone.startsWith('0')) digits = `233${digits.slice(1)}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
+
+/** Splits a long text into parts of at most `max` characters, at a paragraph, line or space where possible. */
+export function splitMessage(text: string, max: number): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    const window = rest.slice(0, max);
+    let cut = Math.max(window.lastIndexOf('\n\n'), window.lastIndexOf('\n'));
+    if (cut < max * 0.5) cut = window.lastIndexOf(' ');
+    if (cut < max * 0.5) cut = max;
+    parts.push(rest.slice(0, cut).trimEnd());
+    rest = rest.slice(cut).trimStart();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}

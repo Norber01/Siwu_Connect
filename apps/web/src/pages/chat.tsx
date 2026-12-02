@@ -19,7 +19,7 @@ import { useFriendships } from '../lib/friends';
 import { VoicePlayer, VoiceRecorder, canRecordVoice } from '../components/voice';
 import { FriendActions } from '../components/FriendButton';
 import { searchPeople } from '../lib/queries';
-import { friendlyError, preparePhoto } from '../lib/util';
+import { friendlyError, preparePhoto, splitMessage } from '../lib/util';
 import { Icon } from '../components/Icon';
 import { Menu, type MenuItem } from '../components/Menu';
 import { RichText } from '../components/PostCard';
@@ -1164,11 +1164,29 @@ export function ChatRoomPage() {
         lastTyping.current = 0;
         void setTyping(db, user.uid, chatId, false).catch(() => {});
       }
-      await sendMessage(db, user.uid, chatId, body, imageUrl, null, { replyTo: quote, video });
+      try {
+        await sendMessage(db, user.uid, chatId, body, imageUrl, null, { replyTo: quote, video });
+      } catch (e) {
+        // Older database rules took at most 2,000 characters: send a long message in parts rather than not at all.
+        if (media || body.length <= OLD_MESSAGE_MAX || !/permission/i.test(String(e))) throw e;
+        const parts = splitMessage(body, OLD_MESSAGE_MAX);
+        for (const [i, part] of parts.entries()) {
+          await new Promise((r) => setTimeout(r, 1100)); // one message per second
+          await sendMessage(db, user.uid, chatId, part, null, null, i === 0 ? { replyTo: quote } : {});
+        }
+        toast(`Long message sent in ${parts.length} parts.`);
+      }
       if (media) setText('');
     } catch (e) {
       if (!media) setText((t) => t || body);
-      toast(/permission/i.test(String(e)) ? 'Slow down a little, or this person may not accept messages from you.' : friendlyError(e), 'error');
+      toast(
+        /permission/i.test(String(e))
+          ? chat.type === 'dm'
+            ? 'Message not sent. Wait a second and try again (or this person may not accept messages from you).'
+            : 'Message not sent. Wait a second and try again.'
+          : friendlyError(e),
+        'error',
+      );
     } finally {
       setSending(false);
     }
@@ -1626,6 +1644,9 @@ function ReplyPreview({ m, me, onCancel }: { m: Message; me: string; onCancel: (
 }
 
 /** Long-press (or tap ⋯) actions: quick emoji reactions, reply, and the message's other actions. */
+/** The longest message the earlier database rules accepted. */
+const OLD_MESSAGE_MAX = 2000;
+
 /** Copies text to the phone's clipboard (with an older fallback for phones without the modern way). */
 async function copyText(text: string): Promise<boolean> {
   try {
