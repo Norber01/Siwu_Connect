@@ -128,7 +128,6 @@ export function AppLayout() {
                 </button>
               )}
             </div>
-            <Kente />
           </header>
           )}
 
