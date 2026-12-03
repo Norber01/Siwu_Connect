@@ -1,6 +1,6 @@
 /**
  * Downloads: photos get a small "Siwu Connect" stamp (logo + name) in the bottom-right corner, drawn on the
- * phone with a canvas. Videos are saved as they are (stamping a video would mean re-encoding it on the phone).
+ * phone with a canvas. The copy shown in the app stays clean. Videos are saved as they are (stamping a video would mean re-encoding it on the phone).
  */
 
 const LOGO = '/icon-192.png';
@@ -62,7 +62,7 @@ export function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, l
   ctx.restore();
 }
 
-/** The photo at `url` with the stamp, as a JPEG. */
+/** The photo at `url` (a same-origin or blob: URL) with the stamp, as a JPEG. */
 export async function stampedPhoto(url: string): Promise<Blob> {
   const [img, logo] = await Promise.all([loadImage(url), loadImage(LOGO).catch(() => null)]);
   const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
@@ -72,7 +72,52 @@ export async function stampedPhoto(url: string): Promise<Blob> {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff'; // transparent parts of a photo come out white, not black
+  ctx.fillRect(0, 0, w, h);
   ctx.drawImage(img, 0, 0, w, h);
   drawStamp(ctx, w, h, logo);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the photo'))), 'image/jpeg', 0.92));
+}
+
+/** Reads a photo or video from the server. A separate address, so the phone's cached copy (read without permission
+ * for the app to look inside it) is not reused. */
+async function fetchMedia(url: string): Promise<Blob> {
+  const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}dl=1`, { mode: 'cors', cache: 'no-store' });
+  if (!res.ok) throw new Error('Could not download it. Please try again.');
+  return res.blob();
+}
+
+/** Saves a file to the phone (Downloads), or offers to share it where downloads are not possible. */
+export async function saveBlob(blob: Blob, name: string): Promise<void> {
+  const href = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  }
+}
+
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+
+/** Downloads a photo with the Siwu Connect stamp. */
+export async function downloadPhoto(url: string): Promise<void> {
+  const src = URL.createObjectURL(await fetchMedia(url));
+  try {
+    await saveBlob(await stampedPhoto(src), `siwu-connect-${stamp()}.jpg`);
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+/** Downloads a video as it is. */
+export async function downloadVideo(url: string): Promise<void> {
+  const blob = await fetchMedia(url);
+  const ext = /\.(mp4|mov|webm)(\?|$)/.exec(url)?.[1] ?? (blob.type.includes('webm') ? 'webm' : 'mp4');
+  await saveBlob(blob, `siwu-connect-${stamp()}.${ext}`);
 }

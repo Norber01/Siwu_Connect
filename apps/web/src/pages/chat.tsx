@@ -3,6 +3,7 @@ import { useCrop } from '../components/Cropper';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media';
+import { useDownload } from '../components/Download';
 import { compressVideo } from '../lib/compress-video';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { PhotoViewer } from '../components/PhotoViewer';
@@ -933,6 +934,7 @@ export function ChatRoomPage() {
   const bottom = useRef<HTMLDivElement>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
+  const download = useDownload();
   const [attaching, setAttaching] = useState(false);
   /** A quoted message to scroll to once earlier messages have loaded. */
   const [jumping, setJumping] = useState<string | null>(null);
@@ -1145,6 +1147,12 @@ export function ChatRoomPage() {
               ? [{ label: 'Copy', icon: 'copy' as const, onSelect: () => void copyText(m.text).then((ok) => toast(ok ? 'Copied' : 'Could not copy on this phone.', ok ? 'success' : 'error')) }]
               : []),
             ...(m.status === 'sent' && canSend ? [{ label: 'Forward', icon: 'forward' as const, onSelect: () => setForwarding(m) }] : []),
+            ...(m.status === 'sent' && m.imageUrl
+              ? [{ label: 'Download photo', icon: 'download' as const, onSelect: () => void download([{ url: m.imageUrl!, type: 'image' }]) }]
+              : []),
+            ...(m.status === 'sent' && m.videoUrl
+              ? [{ label: 'Download video', icon: 'download' as const, onSelect: () => void download([{ url: m.videoUrl!, type: 'video' }]) }]
+              : []),
             ...(m.stickerUrl && m.status === 'sent'
               ? [{ label: 'Save to my stickers', icon: 'star' as const, onSelect: () => void saveStickerRef.current(m.stickerUrl!) }]
               : []),

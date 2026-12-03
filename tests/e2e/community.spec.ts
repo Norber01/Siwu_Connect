@@ -139,7 +139,21 @@ test('events, marketplace, sports, notifications and feedback', async ({ page })
   // Tapping the photo opens the full-screen viewer.
   await page.locator('article img[src*="/images/"]').first().click();
   await expect(page.getByRole('dialog', { name: 'Photo viewer' })).toBeVisible();
+  // Saving a photo: a JPEG with the Siwu Connect stamp drawn on it.
+  const [photoFile] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download photo' }).click()]);
+  expect(photoFile.suggestedFilename()).toMatch(/^siwu-connect-\d+\.jpg$/);
+  const jpg = readFileSync((await photoFile.path())!);
+  expect(jpg.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  await expect(page.getByText("Saved to your phone's Downloads ✔")).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
+  // The post's menu saves its photo and video (the video as it is).
+  await page.locator('article').filter({ hasText: `Sunset over Mempeasem ${tag}` }).getByRole('button', { name: 'Post actions' }).click();
+  const files: string[] = [];
+  page.on('download', (d) => files.push(d.suggestedFilename()));
+  await page.getByRole('menuitem', { name: 'Download photos and videos' }).click();
+  await expect.poll(() => files.length, { timeout: 20_000 }).toBe(2);
+  expect(files.some((f) => f.endsWith('.jpg'))).toBe(true);
+  expect(files.some((f) => /\.(webm|mp4)$/.test(f))).toBe(true);
   await page.goto('/?town=todzi');
   await expect(page.getByRole('region', { name: 'Upcoming events' }).getByText(`Todzi town meeting ${tag}`)).toBeVisible();
 

@@ -10,6 +10,7 @@ import { API_URL, auth } from '../lib/firebase';
 import type { MediaItem } from '../lib/ops';
 import { friendlyError, preparePhoto } from '../lib/util';
 import { Icon } from './Icon';
+import { useDownload } from './Download';
 
 // ---------------- uploading ----------------
 
@@ -619,6 +620,7 @@ export function MediaGallery({ media, postId, bleed = false }: { media: MediaIte
 export function Lightbox({ images, start, onClose }: { images: string[]; start: number; onClose: () => void }) {
   const [i, setI] = useState(start);
   const touch = useRef<number | null>(null);
+  const download = useDownload();
   useBackToClose(true, onClose);
   const go = useCallback((d: number) => setI((x) => (x + d + images.length) % images.length), [images.length]);
   useEffect(() => {
@@ -652,6 +654,16 @@ export function Lightbox({ images, start, onClose }: { images: string[]; start: 
       <img src={images[i]} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
       <button onClick={onClose} className="absolute right-3 top-3 rounded-full bg-white/15 p-2 text-white" aria-label="Close">
         <Icon name="close" />
+      </button>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          void download([{ url: images[i]!, type: 'image' }]);
+        }}
+        className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-2 text-sm font-semibold text-white"
+        aria-label="Download photo"
+      >
+        <Icon name="download" className="h-5 w-5" /> Save
       </button>
       {images.length > 1 && (
         <>

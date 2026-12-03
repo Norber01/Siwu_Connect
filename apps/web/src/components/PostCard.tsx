@@ -20,6 +20,7 @@ import { useToast } from './Toast';
 import { Avatar, Button, Modal } from './ui';
 import { MediaGallery } from './media';
 import { noteViewed } from '../lib/mix';
+import { useDownload } from './Download';
 import { CommentsSheet } from './Comments';
 import { SendToChatDialog } from '../pages/chat';
 import { AddFriendPill } from './FriendButton';
@@ -425,6 +426,7 @@ export function PostCard({
   trackView?: boolean;
 }) {
   const viewRef = useViewed(post.id, trackView);
+  const download = useDownload();
   const { user, profile, role } = useMe();
   const navigate = useNavigate();
   const toast = useToast();
@@ -519,6 +521,15 @@ export function PostCard({
   };
 
   const items: MenuItem[] = [];
+  if (post.media.length) {
+    const photos = post.media.every((m) => m.type === 'image');
+    const many = post.media.length > 1;
+    items.push({
+      label: many ? (photos ? 'Download photos' : 'Download photos and videos') : photos ? 'Download photo' : 'Download video',
+      icon: 'download',
+      onSelect: () => void download(post.media.map((m) => ({ url: m.url, type: m.type }))),
+    });
+  }
   if (isAuthor && active) items.push({ label: 'Edit post', icon: 'edit', onSelect: () => navigate(`/p/${post.id}/edit`) });
   if (isAuthor) items.push({ label: 'Delete post', icon: 'trash', danger: true, onSelect: () => setConfirm('delete') });
   if (!isAuthor && active) items.push({ label: 'Report post', icon: 'flag', onSelect: () => setReporting(true) });
