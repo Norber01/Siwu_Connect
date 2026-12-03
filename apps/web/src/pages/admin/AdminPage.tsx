@@ -32,6 +32,7 @@ import {
   searchPeople,
   fetchTargetDoc,
   fetchWords,
+  fetchTesterDays,
   fetchTesters,
   wordOfTheDay,
 } from '../../lib/queries';
@@ -206,6 +207,10 @@ function TestersTab() {
       </Card>
       <Card className="p-4">
         <h2 className="mb-2 font-bold text-gray-900">Pilot testers ({testers.length})</h2>
+        <p className="mb-2 text-xs text-gray-600">
+          ✅ = opened the app on {GOOGLE_TEST_DAYS} different days or more (Google Play's 14-day test). Otherwise you see how many days so far, and
+          when they last opened it.
+        </p>
         {q.isPending ? (
           <PageSpinner />
         ) : testers.length === 0 ? (
@@ -219,6 +224,7 @@ function TestersTab() {
                   <span className="block truncate text-sm font-semibold">{p.displayName}</span>
                   <span className="block text-xs text-gray-600">{townName(p.hometownId)}</span>
                 </Link>
+                <TesterDays uid={p.uid} />
                 {canSuspend(role, p.hometownId) && (
                   <Button small variant="ghost" onClick={() => set(p, false)}>
                     Remove
@@ -230,6 +236,33 @@ function TestersTab() {
         )}
       </Card>
     </div>
+  );
+}
+
+const GOOGLE_TEST_DAYS = 14;
+
+/** Days a tester opened the app: a ✅ once it reaches 14. */
+function TesterDays({ uid }: { uid: string }) {
+  const q = useQuery({ queryKey: ['admin', 'testerDays', uid], queryFn: () => fetchTesterDays(uid), staleTime: 60_000 });
+  if (!q.data) return <span className="text-xs text-gray-400">…</span>;
+  const n = q.data.length;
+  const last = q.data[0];
+  const today = new Date().toISOString().slice(0, 10);
+  const ago = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : null;
+  const lastLabel = ago === null ? 'not yet' : ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`;
+  return (
+    <span className="shrink-0 text-right" title={`Opened the app on ${n} day${n === 1 ? '' : 's'}; last ${lastLabel}`}>
+      {n >= GOOGLE_TEST_DAYS ? (
+        <span className="block text-sm font-bold text-brand-700" aria-label={`Done: ${n} days`}>
+          ✅ {n} days
+        </span>
+      ) : (
+        <span className="block text-sm font-bold text-gray-800" aria-label={`${n} of ${GOOGLE_TEST_DAYS} days`}>
+          {n}/{GOOGLE_TEST_DAYS} days
+        </span>
+      )}
+      <span className={`block text-[11px] ${ago !== null && ago >= 3 ? 'font-bold text-red-700' : 'text-gray-500'}`}>Last: {lastLabel}</span>
+    </span>
   );
 }
 

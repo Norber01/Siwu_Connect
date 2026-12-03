@@ -198,6 +198,26 @@ describe('profiles', () => {
   });
 });
 
+describe('pilot tester days', () => {
+  it('a tester notes today once; only today, only theirs; admins can read', async () => {
+    await seedUser('alice');
+    await seedUser('bob');
+    await seedRole('boss', 'super_admin');
+    await seed((a) => setDoc(doc(a, 'users', 'alice'), { tester: true }, { merge: true }));
+    const today = ops.utcDay();
+    await assertSucceeds(ops.recordTesterDay(db('alice'), 'alice', today));
+    await assertFails(ops.recordTesterDay(db('alice'), 'alice', today)); // already noted (no changes)
+    await assertFails(ops.recordTesterDay(db('alice'), 'alice', '2026-01-01')); // not today
+    await assertFails(ops.recordTesterDay(db('alice'), 'alice', 'yesterday'));
+    await assertFails(setDoc(doc(db('alice'), 'users', 'alice', 'days', today), { at: serverTimestamp(), extra: 1 }));
+    await assertFails(ops.recordTesterDay(db('bob'), 'alice', today)); // not their own
+    await assertFails(ops.recordTesterDay(db('bob'), 'bob', today)); // not a tester
+    await assertSucceeds(getDoc(doc(db('boss'), 'users', 'alice', 'days', today)));
+    await assertSucceeds(getDoc(doc(db('alice'), 'users', 'alice', 'days', today)));
+    await assertFails(getDoc(doc(db('bob'), 'users', 'alice', 'days', today)));
+  });
+});
+
 describe('officials', () => {
   beforeEach(async () => {
     await seedUser('chief', 'odomi');

@@ -14,7 +14,7 @@ import { CountBadge, NotificationBell, useUnreadNotifications } from '../pages/n
 import { LogoMark, Wordmark } from './Brand';
 import { LiveBanner } from './LiveBanner';
 import { SetupNeeded } from './SetupNeeded';
-import { useActivityHeartbeat } from '../lib/activity';
+import { useActivityHeartbeat, useTesterDays } from '../lib/activity';
 import { PeopleSuggest } from './PeopleSuggest';
 import { CreateSheet, FeedbackDialog, InviteButton } from './extras';
 import { Icon, type IconName } from './Icon';
@@ -59,6 +59,7 @@ export function AppLayout() {
   const [badges, setBadges] = useState<Badges>({ notifications: 0, chat: 0 });
   const wide = useMedia('(min-width: 640px)');
   useActivityHeartbeat(profile?.uid, profile?.status === 'active');
+  useTesterDays(profile?.uid, profile?.status === 'active' && !!profile?.tester);
   usePushNavigation();
   useTrackPages(location.pathname);
   // Like X: the top and bottom bars slide away while scrolling down the feed, and come back when scrolling up.

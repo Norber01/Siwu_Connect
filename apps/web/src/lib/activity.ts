@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
-import { setActive } from './ops';
+import { recordTesterDay, setActive, utcDay } from './ops';
+import { isPermissionDenied } from './util';
 
 const KEY = 'siwu.showActive';
 
@@ -67,3 +68,39 @@ export function activeLabel(at: Date | null | undefined, now = Date.now()): stri
 }
 
 export const isOnline = (at: Date | null | undefined) => activeLabel(at) === 'Active now';
+
+const DAY_KEY = 'siwu.testerDay';
+
+/** Pilot testers: notes each day the app is open (once a day per phone), for the admins' 14-day check. */
+export function useTesterDays(uid: string | null | undefined, tester: boolean) {
+  useEffect(() => {
+    if (!uid || !tester) return;
+    const note = () => {
+      if (document.visibilityState !== 'visible') return;
+      const day = utcDay();
+      let last: string | null = null;
+      try {
+        last = localStorage.getItem(DAY_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      if (last === `${uid}:${day}`) return;
+      const done = () => {
+        try {
+          localStorage.setItem(DAY_KEY, `${uid}:${day}`);
+        } catch {
+          /* storage unavailable */
+        }
+      };
+      // "Permission denied" means today is already noted (e.g. from another phone); other errors try again later.
+      void recordTesterDay(db, uid, day).then(done, (e) => isPermissionDenied(e) && done());
+    };
+    note();
+    const t = setInterval(note, 10 * 60_000); // past midnight with the app still open
+    document.addEventListener('visibilitychange', note);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', note);
+    };
+  }, [uid, tester]);
+}

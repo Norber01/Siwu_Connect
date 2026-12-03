@@ -47,6 +47,9 @@ export function TesterChecklist() {
         </button>
       </div>
       <p className="mb-2 text-sm text-gray-700">Try these and tell us what was easy, confusing or broken.</p>
+      <p className="mb-2 text-xs text-gray-600">
+        Please open the app every day for at least 14 days. As a tester, the days you open it are shared with the Siwu team (only the dates).
+      </p>
       <ul className="space-y-1.5">
         {ITEMS.map((i) => (
           <li key={i.id} className="flex items-center gap-2 text-sm">

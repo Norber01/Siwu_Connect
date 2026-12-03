@@ -160,4 +160,28 @@ async function signOutAndCheckMention(page: Page) {
   await page.getByRole('button', { name: 'Add Ama Serwaa as a friend' }).first().click();
   await expect(page.getByText('Friend request sent to Ama.')).toBeVisible();
   await expect(page.getByText('Requested', { exact: true }).first()).toBeVisible();
+
+  // Pilot testers: the admin sees how many days each tester has opened the app (✅ at 14, for Google Play).
+  const signOut = async () => {
+    await page.goto('/settings/account');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/welcome/);
+  };
+  await signOut();
+  await signIn(page, 'demo_admin');
+  await page.goto('/admin/testers');
+  await page.getByLabel('Search members').fill('kofi');
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await expect(page.getByText('@kofi_mensah is now a pilot tester 🧪')).toBeVisible();
+  await expect(page.getByLabel('0 of 14 days')).toBeVisible();
+  await signOut();
+  await signIn(page, 'kofi_mensah');
+  await expect(page.getByRole('region', { name: 'Pilot tester checklist' })).toBeVisible();
+  await expect(page.getByText('the days you open it are shared with the Siwu team')).toBeVisible();
+  await page.waitForTimeout(1500); // today's entry is saved
+  await signOut();
+  await signIn(page, 'demo_admin');
+  await page.goto('/admin/testers');
+  await expect(page.getByLabel('1 of 14 days')).toBeVisible();
+  await expect(page.getByText('Last: today')).toBeVisible();
 }

@@ -790,6 +790,14 @@ export async function setTyping(db: Firestore, uid: string, chatId: string, typi
   await setDoc(doc(db, 'chats', chatId, 'presence', uid), { typingAt: typing ? serverTimestamp() : null }, { merge: true });
 }
 
+/** Today's date (UTC) as "YYYY-MM-DD". */
+export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+
+/** Pilot testers: records that the app was opened today (once a day; a second phone the same day is a no-op). */
+export async function recordTesterDay(db: Firestore, uid: string, day = utcDay()): Promise<void> {
+  await setDoc(doc(db, 'users', uid, 'days', day), { at: serverTimestamp() });
+}
+
 /** Refreshes "Active now" (or clears it when the member hides their activity). */
 export async function setActive(db: Firestore, uid: string, show: boolean): Promise<void> {
   await updateDoc(doc(db, 'users', uid), { lastActiveAt: show ? serverTimestamp() : null });

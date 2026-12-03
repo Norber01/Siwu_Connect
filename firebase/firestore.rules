@@ -491,6 +491,18 @@ service cloud.firestore {
               && get(friendPath(me(), uid)).data.requesterId == uid
               && getAfter(friendPath(me(), uid)).data.status == 'accepted'));
     }
+    // Pilot testers: one entry per day the app was opened (UTC date as the id), so admins can see who has used it
+    // on enough days for Google Play's 14-day test. Only today's date, only by the tester, never changed.
+    match /users/{uid}/days/{day} {
+      allow read: if signedIn() && (uid == me() || hasRole());
+      allow delete: if signedIn() && uid == me();
+      allow create: if signedIn() && uid == me()
+        && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && timestamp.date(int(day.split('-')[0]), int(day.split('-')[1]), int(day.split('-')[2])) == request.time.date()
+        && exactKeys(['at']) && d().at == request.time
+        && get(userPath(me())).data.get('tester', false) == true;
+    }
+
     match /users/{uid}/notifications/{nid} {
       allow read, delete: if signedIn() && uid == me();
       allow create: if notifOk(uid, nid);

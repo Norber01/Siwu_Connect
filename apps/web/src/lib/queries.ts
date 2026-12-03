@@ -557,6 +557,12 @@ export async function fetchBirthdaysToday(): Promise<Profile[]> {
   return snap.docs.map(toProfile).filter((p) => p.status === 'active');
 }
 
+/** The days (UTC "YYYY-MM-DD") a pilot tester opened the app, newest first. */
+export async function fetchTesterDays(uid: string): Promise<string[]> {
+  const snap = await getDocs(query(collection(db, 'users', uid, 'days'), limit(120)));
+  return snap.docs.map((d) => d.id).sort().reverse();
+}
+
 export async function fetchTesters(): Promise<Profile[]> {
   const snap = await getDocs(query(collection(db, 'users'), where('tester', '==', true), limit(200)));
   return snap.docs.map(toProfile);
