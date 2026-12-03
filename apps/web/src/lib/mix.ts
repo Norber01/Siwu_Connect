@@ -1,13 +1,15 @@
 /**
  * Feed order, like other social apps (pure functions, no database access; unit-tested in mix.test.ts):
- * - New posts come first, newest at the top, until this phone has shown them on 2 refreshes.
- * - After that they join the rest, which is shuffled again on every refresh. Recent posts and posts with more
- *   reactions and comments are more likely to come near the top, but every post gets its turn.
- * - Officials' posts: new ones come first like any new post. Later, every 2 to 4 refreshes, one of them comes
- *   back to the top at random (a "spotlight").
+ * - Posts you have not seen yet come first, newest at the top. A post counts as seen once it has been on your
+ *   screen for about a second (not just because the app was opened).
+ * - Posts you have seen go below them, ordered by a score: newer is better, and reactions and comments help,
+ *   so an older post only rises above a newer one when it is clearly more popular. Friends' posts and posts
+ *   from your own town get a small boost. No random shuffle, and old posts never come back to the top.
+ * - "Latest" (a switch above the feed) is plain newest first.
+ * - Officials' posts above the feed: new ones come first until shown on 2 refreshes; later, every 2 to 4
+ *   refreshes, one of them comes back to the top at random (a "spotlight").
  *
- * "A refresh" is each time the feed is loaded from the internet (opening the app, coming back to Home after a
- * while, tapping Home at the top of the page, after posting). Loads within 20 seconds count as one.
+ * "A refresh" is each time the feed is loaded from the internet. Loads within 20 seconds count as one.
  */
 
 /** What this phone remembers about the feed. */
@@ -22,9 +24,11 @@ export interface FeedMemory {
   /** The official post brought back on refresh `spotlightLoad` (so every list in that refresh agrees). */
   spotlightId: string | null;
   spotlightLoad: number;
+  /** Post id → when it was first on this phone's screen (ms). */
+  viewed: Record<string, number>;
 }
 
-export const newMemory = (): FeedMemory => ({ load: 0, lastLoadAt: 0, seen: {}, nextSpotlight: 3, spotlightId: null, spotlightLoad: -1 });
+export const newMemory = (): FeedMemory => ({ load: 0, lastLoadAt: 0, seen: {}, nextSpotlight: 3, spotlightId: null, spotlightLoad: -1, viewed: {} });
 
 /** New posts stay first for this many refreshes. */
 export const FRESH_LOADS = 2;
@@ -84,29 +88,45 @@ export function markSeen(ids: string[], mem: FeedMemory): void {
   }
 }
 
-/** How likely a post is to come near the top of the shuffle (1 = normal). */
-function weight(p: Rankable, now: number): number {
-  const days = age(p, now) / DAY;
-  const engagement = Math.log2(1 + p.reactionCount + 2 * p.commentCount);
-  return 1 + 0.6 * engagement + (days < 7 ? 1.5 : days < 30 ? 0.5 : 0);
+/** Who is looking: their friends and hometown give a small boost. */
+export interface Viewer {
+  friends: ReadonlySet<string>;
+  townId: string | null;
 }
 
-/**
- * Orders one page of posts: new ones first (newest first), then a weighted shuffle of the rest. Marks the new ones
- * as shown when `mark` is true (a real refresh, not a page from the phone's cache).
- */
-export function rankPosts<T extends Rankable>(posts: T[], mem: FeedMemory, now = Date.now(), mark = true): T[] {
-  const seed = seedFor(mem);
-  const fresh = posts.filter((p) => isFresh(p, mem, now)).sort((a, b) => age(a, now) - age(b, now));
-  const freshIds = new Set(fresh.map((p) => p.id));
-  const rest = posts
-    .filter((p) => !freshIds.has(p.id))
-    // Weighted shuffle: each post draws a random number, raised to 1/weight, so heavier posts tend to draw higher.
-    .map((p) => ({ p, k: Math.pow(Math.max(jitter(p.id, seed), 1e-9), 1 / weight(p, now)) }))
-    .sort((a, b) => b.k - a.k)
+type Scorable = Rankable & { authorId?: string; townId?: string };
+
+/** Score for posts already seen: newer is better; reactions and comments help; friends and your town a little. */
+export function score(p: Scorable, now: number, viewer?: Viewer): number {
+  const hours = age(p, now) / 3_600_000;
+  const engagement = 1 + 0.4 * Math.log2(1 + p.reactionCount + 2 * p.commentCount);
+  const boost = (p.authorId && viewer?.friends.has(p.authorId) ? 1.3 : 1) * (p.townId && p.townId === viewer?.townId ? 1.15 : 1);
+  return (engagement * boost) / Math.pow(hours + 2, 1.5);
+}
+
+/** Remembers that a post has been on the screen. */
+export function markViewed(mem: FeedMemory, id: string, now = Date.now()): boolean {
+  if (mem.viewed[id]) return false;
+  mem.viewed[id] = now;
+  const keys = Object.keys(mem.viewed);
+  if (keys.length > 1000) {
+    keys
+      .sort((a, b) => mem.viewed[a]! - mem.viewed[b]!)
+      .slice(0, keys.length - 800)
+      .forEach((k) => delete mem.viewed[k]);
+  }
+  return true;
+}
+
+/** Orders one page of posts: not seen yet first (newest first), then the seen ones by score. */
+export function rankPosts<T extends Scorable>(posts: T[], mem: FeedMemory, now = Date.now(), viewer?: Viewer): T[] {
+  const unseen = posts.filter((p) => !mem.viewed[p.id]).sort((a, b) => age(a, now) - age(b, now));
+  const seen = posts
+    .filter((p) => mem.viewed[p.id])
+    .map((p) => ({ p, s: score(p, now, viewer) }))
+    .sort((a, b) => b.s - a.s)
     .map((x) => x.p);
-  if (mark) markSeen([...freshIds], mem);
-  return [...fresh, ...rest];
+  return [...unseen, ...seen];
 }
 
 /**
@@ -150,4 +170,15 @@ export function saveFeedMemory(): void {
   } catch {
     // private window or storage full: the order still works for this visit
   }
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+/** A post has been on the screen: it will sit below unseen posts from the next refresh on. */
+export function noteViewed(id: string): void {
+  if (!markViewed(feedMemory(), id)) return;
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveFeedMemory();
+  }, 2000);
 }

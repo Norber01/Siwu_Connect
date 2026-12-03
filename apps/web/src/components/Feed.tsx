@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { townName, townShortName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
-import { useFeed } from '../lib/hooks';
+import { setFeedOrder, useFeed, useFeedOrder } from '../lib/hooks';
 import { type Feed as FeedSpec, fetchAnnouncements, fetchMyLikes, fetchPinned, fetchUpcomingEvents } from '../lib/queries';
 import type { Announcement } from '../lib/types';
 import { friendlyError, timeAgo } from '../lib/util';
@@ -47,6 +47,7 @@ function AnnouncementCard({ a }: { a: Announcement }) {
 export function Feed({ feed, emptyTitle, emptyText }: { feed: FeedSpec; emptyTitle: string; emptyText?: React.ReactNode }) {
   const { user, blocked } = useMe();
   const posts = useFeed(feed);
+  const order = useFeedOrder();
   const pinned = useQuery({
     queryKey: ['pinned', feed],
     queryFn: async () => {
@@ -57,8 +58,21 @@ export function Feed({ feed, emptyTitle, emptyText }: { feed: FeedSpec; emptyTit
     staleTime: 60_000,
   });
 
-  if (posts.isPending) return <PageSpinner />;
-  if (!posts.data) return <ErrorState message={friendlyError(posts.error)} onRetry={() => posts.refetch()} />;
+  const sw = feed.kind !== 'author' && <OrderSwitch order={order} />;
+  if (posts.isPending)
+    return (
+      <>
+        {sw}
+        <PageSpinner />
+      </>
+    );
+  if (!posts.data)
+    return (
+      <>
+        {sw}
+        <ErrorState message={friendlyError(posts.error)} onRetry={() => posts.refetch()} />
+      </>
+    );
 
   const pinnedItems = (pinned.data?.items ?? []).filter((p) => !blocked.has(p.authorId));
   const pinnedIds = new Set(pinnedItems.map((p) => p.id));
@@ -68,32 +82,61 @@ export function Feed({ feed, emptyTitle, emptyText }: { feed: FeedSpec; emptyTit
 
   if (!rows.length && !pinnedItems.length) {
     return (
-      <EmptyState title={emptyTitle} icon="comment">
-        {emptyText}
-      </EmptyState>
+      <>
+        {sw}
+        <EmptyState title={emptyTitle} icon="comment">
+          {emptyText}
+        </EmptyState>
+      </>
     );
   }
 
   return (
-    <div className="-mx-4 border-t border-sand-200 px-4">
-      {/* One list (pinned first) with stable keys: when the pinned posts arrive a moment later, a post moving up
-          keeps its state, so a menu or window just opened on it stays open. */}
-      {[...pinnedItems.map((p) => ({ post: p, liked: pinned.data?.liked.get(p.id) ?? null })), ...rows].map(({ post, liked }) => (
-        <PostCard key={post.id} post={post} liked={liked} />
-      ))}
-      {posts.isPlaceholderData ? (
-        <p className="py-4 text-center text-sm text-gray-500">Getting the latest posts…</p>
-      ) : posts.hasNextPage ? (
-        <div className="flex justify-center py-2">
-          <AutoLoad key={posts.data.pages.length} onVisible={() => !posts.isFetchingNextPage && !posts.isFetchNextPageError && posts.fetchNextPage()} />
-          <Button variant="secondary" busy={posts.isFetchingNextPage} onClick={() => posts.fetchNextPage()}>
-            Load more posts
-          </Button>
-        </div>
-      ) : (
-        <p className="py-4 text-center text-sm text-gray-500">You're all caught up.</p>
-      )}
-      {posts.isFetchNextPageError && <p className="text-center text-sm text-red-700">{friendlyError(posts.error)}</p>}
+    <>
+      {sw}
+      <div className="-mx-4 border-t border-sand-200 px-4">
+        {/* One list (pinned first) with stable keys: when the pinned posts arrive a moment later, a post moving up
+            keeps its state, so a menu or window just opened on it stays open. */}
+        {[...pinnedItems.map((p) => ({ post: p, liked: pinned.data?.liked.get(p.id) ?? null })), ...rows].map(({ post, liked }) => (
+          <PostCard key={post.id} post={post} liked={liked} trackView={feed.kind !== 'author'} />
+        ))}
+        {posts.isPlaceholderData ? (
+          <p className="py-4 text-center text-sm text-gray-500">Getting the latest posts…</p>
+        ) : posts.hasNextPage ? (
+          <div className="flex justify-center py-2">
+            <AutoLoad key={posts.data.pages.length} onVisible={() => !posts.isFetchingNextPage && !posts.isFetchNextPageError && posts.fetchNextPage()} />
+            <Button variant="secondary" busy={posts.isFetchingNextPage} onClick={() => posts.fetchNextPage()}>
+              Load more posts
+            </Button>
+          </div>
+        ) : (
+          <p className="py-4 text-center text-sm text-gray-500">You're all caught up.</p>
+        )}
+        {posts.isFetchNextPageError && <p className="text-center text-sm text-red-700">{friendlyError(posts.error)}</p>}
+      </div>
+    </>
+  );
+}
+
+/** "For you" (not seen yet first, then the best of the rest) or "Latest" (newest first). */
+function OrderSwitch({ order }: { order: 'top' | 'latest' }) {
+  const opt = (value: 'top' | 'latest', label: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={order === value}
+      onClick={() => setFeedOrder(value)}
+      className={`rounded-full px-3 py-1 text-xs font-bold ${order === value ? 'bg-brand-800 text-white' : 'text-gray-600 hover:text-gray-900'}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="mb-2 flex justify-end">
+      <div role="radiogroup" aria-label="Feed order" className="flex gap-0.5 rounded-full bg-sand-100 p-0.5">
+        {opt('top', 'For you')}
+        {opt('latest', 'Latest')}
+      </div>
     </div>
   );
 }

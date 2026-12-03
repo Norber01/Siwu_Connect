@@ -19,6 +19,7 @@ import { ReportDialog } from './ReportDialog';
 import { useToast } from './Toast';
 import { Avatar, Button, Modal } from './ui';
 import { MediaGallery } from './media';
+import { noteViewed } from '../lib/mix';
 import { CommentsSheet } from './Comments';
 import { SendToChatDialog } from '../pages/chat';
 import { AddFriendPill } from './FriendButton';
@@ -161,6 +162,38 @@ function PostAvatar({ uid }: { uid: string }) {
       <Avatar url={null} name={author === null ? 'Deleted account' : '…'} size={42} square />
     </span>
   );
+}
+
+/** Counts a post as seen once most of it (or most of the screen, for a tall one) has been visible for a second. */
+function useViewed(id: string, on: boolean) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof IntersectionObserver === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e) return;
+        const enough = e.intersectionRect.height >= Math.min(e.boundingClientRect.height * 0.5, window.innerHeight * 0.4);
+        if (e.isIntersecting && enough) {
+          timer ??= setTimeout(() => {
+            noteViewed(id);
+            io.disconnect();
+          }, 1000);
+        } else if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { threshold: [0, 0.1, 0.25, 0.4, 0.5, 0.75, 1] },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [id, on]);
+  return ref;
 }
 
 /** Compact time like X: now, 5m, 3h, 2d, 24 Nov. */
@@ -379,7 +412,19 @@ function RepostButton({ post, disabled }: { post: Post; disabled: boolean }) {
   );
 }
 
-export function PostCard({ post, liked: initialReaction, linkToDetail = true }: { post: Post; liked: string | null; linkToDetail?: boolean }) {
+export function PostCard({
+  post,
+  liked: initialReaction,
+  linkToDetail = true,
+  trackView = false,
+}: {
+  post: Post;
+  liked: string | null;
+  linkToDetail?: boolean;
+  /** In a feed: remember once the post has been on the screen, so it moves below unseen posts next time. */
+  trackView?: boolean;
+}) {
+  const viewRef = useViewed(post.id, trackView);
   const { user, profile, role } = useMe();
   const navigate = useNavigate();
   const toast = useToast();
@@ -483,7 +528,7 @@ export function PostCard({ post, liked: initialReaction, linkToDetail = true }: 
     items.push({ label: 'Remove post (moderator)', icon: 'shield', danger: true, onSelect: () => setConfirm('remove') });
 
   return (
-    <article className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3" aria-label="Post">
+    <article ref={viewRef} className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3" aria-label="Post">
       {post.quoteOf && !post.text && !post.media.length && (
         <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
           <span className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">

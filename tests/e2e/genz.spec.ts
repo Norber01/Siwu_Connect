@@ -33,7 +33,18 @@ test('Gen Z features', async ({ page }) => {
   const postedAt = Date.now();
   await page.getByRole('button', { name: 'Saturday' }).click();
   await expect(page.getByText('1 vote')).toBeVisible();
-  await expect(page.getByRole('link', { name: `#${tag}` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `#${tag}`, exact: true })).toBeVisible();
+
+  // Feed order: "For you" (unseen first) or "Latest" (newest first), remembered on the phone.
+  await page.goto('/?town=mempeasem');
+  await page.getByRole('radio', { name: 'Latest' }).click();
+  await expect(page.getByRole('radio', { name: 'Latest' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('link', { name: `#${tag}`, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Latest' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'For you' }).click();
+  await expect(page.getByRole('radio', { name: 'For you' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('link', { name: `#${tag}`, exact: true })).toBeVisible();
 
   // Emoji reaction.
   // Hold the heart to choose an emoji (like on a phone).
@@ -46,7 +57,7 @@ test('Gen Z features', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Unlike' })).toBeVisible();
 
   // Hashtag page and Explore trending.
-  await page.getByRole('link', { name: `#${tag}` }).click();
+  await page.getByRole('link', { name: `#${tag}`, exact: true }).click();
   await expect(page.getByRole('heading', { name: `#${tag}` })).toBeVisible();
   await page.getByRole('link', { name: 'Explore', exact: true }).click();
   await expect(page.getByRole('link', { name: new RegExp(`#${tag}`) })).toBeVisible();

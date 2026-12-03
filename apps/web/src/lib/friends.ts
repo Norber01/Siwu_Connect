@@ -72,6 +72,13 @@ export function useFriendships() {
   };
 }
 
+/** My accepted friends right now (empty until the listener has loaded), for code outside components. */
+export function currentFriendIds(): Set<string> {
+  const out = new Set<string>();
+  for (const f of store?.data?.values() ?? []) if (f.status === 'accepted') out.add(f.otherUid);
+  return out;
+}
+
 /** Clear the shared listener (e.g. on sign-out). */
 export function resetFriendships() {
   store?.unsub?.();

@@ -18,7 +18,7 @@ import {
 } from 'firebase/firestore';
 import { LIMITS, normalize, searchTokens } from '@siwu/shared';
 import { db } from './firebase';
-import { beginLoad, feedMemory, isFresh, markSeen, pickSpotlight, rankPosts, saveFeedMemory } from './mix';
+import { type Viewer, beginLoad, feedMemory, isFresh, markSeen, pickSpotlight, rankPosts, saveFeedMemory } from './mix';
 import {
   toEvent,
   toFeedback,
@@ -55,28 +55,30 @@ function feedConstraints(feed: Feed): QueryConstraint[] {
   return [where('authorId', '==', feed.uid)];
 }
 
-/** Town and All-Akpafu feeds read this many recent posts at a time and mix them. */
+/** Town and All-Akpafu feeds read this many recent posts at a time and order them (see mix.ts). */
 const MIX_PAGE = 20;
 
-export async function fetchFeedPage(feed: Feed, cursor: DocumentSnapshot | null, fromCache = false): Promise<Page<Post>> {
-  const mixed = feed.kind !== 'author'; // a member's profile stays newest first
-  const size = mixed ? MIX_PAGE : LIMITS.feedPageSize;
+/** "For you": not seen yet first, then by score. "Latest": newest first. */
+export type FeedOrder = 'top' | 'latest';
+
+export async function fetchFeedPage(
+  feed: Feed,
+  cursor: DocumentSnapshot | null,
+  fromCache = false,
+  order: FeedOrder = 'top',
+  viewer?: Viewer,
+): Promise<Page<Post>> {
+  const mixed = feed.kind !== 'author' && order === 'top'; // a member's profile stays newest first
+  const size = feed.kind !== 'author' ? MIX_PAGE : LIMITS.feedPageSize;
   const constraints = [...feedConstraints(feed), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(size)];
   if (cursor) constraints.push(startAfter(cursor));
   const q = query(collection(db, 'posts'), ...constraints);
   const snap = fromCache ? await getDocsFromCache(q) : await getDocs(q);
   const items = snap.docs.map(toPost);
-  if (!mixed) return { items, cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1]! : null };
-  // A page read from the internet is a refresh (the first page) and counts as "shown"; one from the phone's cache doesn't.
-  const mem = feedMemory();
-  if (!cursor && !fromCache) beginLoad(mem);
-  const ranked = rankPosts(items, mem, Date.now(), !fromCache);
-  if (!fromCache) saveFeedMemory();
-  return {
-    items: ranked,
-    // The next page continues after the oldest post read, whatever order they are shown in.
-    cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1]! : null,
-  };
+  // The next page continues after the oldest post read, whatever order they are shown in.
+  const next = snap.docs.length === size ? snap.docs[snap.docs.length - 1]! : null;
+  if (!mixed) return { items, cursor: next };
+  return { items: rankPosts(items, feedMemory(), Date.now(), viewer), cursor: next };
 }
 
 /**
