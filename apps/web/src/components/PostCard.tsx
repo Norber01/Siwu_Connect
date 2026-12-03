@@ -27,12 +27,12 @@ import { AddFriendPill } from './FriendButton';
 import { townShortName } from '@siwu/shared';
 
 /** Plain text with safe links, #hashtags (→ tag page) and @mentions (→ profile). Never renders HTML. */
-export function RichText({ text }: { text: string }) {
+export function RichText({ text, me, light = false }: { text: string; /** Your @username, highlighted. */ me?: string; /** On a dark bubble. */ light?: boolean }) {
   const parts: React.ReactNode[] = [];
   linkify(text).forEach((part, i) => {
     if (part.href) {
       parts.push(
-        <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className="text-brand-700 underline">
+        <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={light ? 'text-white underline' : 'text-brand-700 underline'}>
           {part.text}
         </a>,
       );
@@ -46,11 +46,17 @@ export function RichText({ text }: { text: string }) {
       const word = m[3]!;
       parts.push(
         m[2] === '#' ? (
-          <Link key={`${i}-${start}`} to={`/tag/${word.toLowerCase()}`} className="font-semibold text-brand-700 hover:underline">
+          <Link key={`${i}-${start}`} to={`/tag/${word.toLowerCase()}`} className={`font-semibold hover:underline ${light ? 'text-white' : 'text-brand-700'}`}>
             #{word}
           </Link>
         ) : (
-          <Link key={`${i}-${start}`} to={`/u/${word.toLowerCase()}`} className="font-semibold text-brand-700 hover:underline">
+          <Link
+            key={`${i}-${start}`}
+            to={`/u/${word.toLowerCase()}`}
+            className={`font-semibold hover:underline ${
+              me && word.toLowerCase() === me ? 'rounded bg-gold-100 px-0.5 text-gold-800' : light ? 'text-white underline' : 'text-brand-700'
+            }`}
+          >
             @{word}
           </Link>
         ),
@@ -59,7 +65,7 @@ export function RichText({ text }: { text: string }) {
     }
     if (last < part.text.length) parts.push(<span key={`${i}-${last}-end`}>{part.text.slice(last)}</span>);
   });
-  return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-gray-900">{parts}</p>;
+  return <p className={`whitespace-pre-wrap break-words ${light ? '' : 'text-[15px] leading-relaxed text-gray-900'}`}>{parts}</p>;
 }
 
 function PollView({ post }: { post: Post }) {

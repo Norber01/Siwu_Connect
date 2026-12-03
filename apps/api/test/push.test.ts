@@ -155,6 +155,30 @@ describe('what notifies whom', () => {
     expect(await inbox('bobphone')).toEqual([]);
   });
 
+  it('@tags: the tagged member is told in a group and in a town chat they can see; not outsiders', async () => {
+    await device('bob', 'bobphone');
+    await device('carol', 'carolphone');
+    for (const u of ['alice', 'bob', 'carol']) await set(`usernames/${u}`, { uid: u });
+    await set('chats/g1', { type: 'group', name: 'Family', members: ['alice', 'bob', 'carol'] });
+    await set('chats/g1/messages/m1', { senderId: 'alice', status: 'sent', text: 'Hey @bob come and see', imageUrl: null, createdAt: new Date() });
+    await notify('alice', 'message', 'chats/g1/messages/m1');
+    expect(await inbox('bobphone')).toEqual([expect.objectContaining({ title: '📣 ALICE mentioned you', body: 'Family: Hey @bob come and see', url: '/chat/g1' })]);
+    expect(await inbox('carolphone')).toEqual([expect.objectContaining({ title: 'Family', body: 'ALICE: Hey @bob come and see' })]);
+    expect((await fs().get<{ type: string; note: string }>('users/bob/notifications/tag_m1'))?.data).toMatchObject({ type: 'chat_mention', note: 'Family' });
+    // Town chats: only a tagged member of that town (Carol is from Todzi, Bob from Odomi).
+    await set('chats/room_odomi', { type: 'room', townId: 'odomi', name: 'Akpafu Odomi' });
+    await set('chats/room_odomi/messages/m2', { senderId: 'alice', status: 'sent', text: '@bob @carol meeting at 4', createdAt: new Date() });
+    await notify('alice', 'message', 'chats/room_odomi/messages/m2');
+    expect(await inbox('bobphone')).toEqual([expect.objectContaining({ title: '📣 ALICE mentioned you', body: 'Akpafu Odomi chat: @bob @carol meeting at 4' })]);
+    expect(await inbox('carolphone')).toEqual([]);
+    expect(await fs().get('users/carol/notifications/tag_m2')).toBeNull();
+    // A group outsider tagged by username is not told.
+    await set('chats/g2', { type: 'group', name: 'Two', members: ['alice', 'bob'] });
+    await set('chats/g2/messages/m3', { senderId: 'alice', status: 'sent', text: 'cc @carol', createdAt: new Date() });
+    await notify('alice', 'message', 'chats/g2/messages/m3');
+    expect(await inbox('carolphone')).toEqual([]);
+  });
+
   it('comments notify the post’s author, unless they switched that off; likes respect "reactions"', async () => {
     await device('bob', 'bobphone');
     await set('posts/p1', { authorId: 'bob', townId: 'odomi', text: 'Festival photos', status: 'published' });

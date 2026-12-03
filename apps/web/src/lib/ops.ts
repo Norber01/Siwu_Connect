@@ -753,7 +753,8 @@ export async function sendMessage(
   });
   batch.set(doc(db, 'rate_limits', uid), { lastMessageAt: serverTimestamp() }, { merge: true });
   await batch.commit();
-  if (!chatId.startsWith('room_')) ping('message', `chats/${chatId}/messages/${ref.id}`);
+  // Town rooms are only notified when someone is @tagged.
+  if (!chatId.startsWith('room_') || /(^|\s)@[A-Za-z0-9_]{3}/.test(text)) ping('message', `chats/${chatId}/messages/${ref.id}`);
 }
 
 export async function deleteMessage(db: Firestore, chatId: string, messageId: string, hadAudio = false, hadVideo = false): Promise<void> {

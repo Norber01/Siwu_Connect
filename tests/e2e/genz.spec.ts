@@ -143,6 +143,18 @@ test('Gen Z features', async ({ page }) => {
   await page.getByRole('radio', { name: '🌙 Dark' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.getByRole('radio', { name: '☀️ Light' }).click();
+
+  // Tagging in a group chat: "@" + a few letters shows the members; tapping one fills in their @username.
+  await page.goto('/chat/grp_demofamily');
+  const box = page.getByLabel('Message', { exact: true });
+  await box.fill('');
+  await box.pressSequentially(`Meeting ${tag} @ko`);
+  await page.getByRole('listbox', { name: 'Tag someone' }).getByRole('option', { name: /Kofi Mensah/ }).click();
+  await expect(box).toHaveValue(`Meeting ${tag} @kofi_mensah `);
+  await expect(page.getByRole('listbox', { name: 'Tag someone' })).toHaveCount(0);
+  await box.pressSequentially('see you');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('[data-message]').filter({ hasText: `Meeting ${tag}` }).getByRole('link', { name: '@kofi_mensah' })).toBeVisible();
   await signOutAndCheckMention(page);
 });
 

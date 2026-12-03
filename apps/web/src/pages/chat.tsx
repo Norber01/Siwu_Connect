@@ -22,7 +22,8 @@ import { activeLabel, isOnline } from '../lib/activity';
 import { useFriendships } from '../lib/friends';
 import { VoicePlayer, VoiceRecorder, canRecordVoice } from '../components/voice';
 import { FriendActions } from '../components/FriendButton';
-import { searchPeople } from '../lib/queries';
+import { fetchProfile, searchPeople } from '../lib/queries';
+import type { Profile } from '../lib/types';
 import { friendlyError, preparePhoto, splitMessage } from '../lib/util';
 import { Icon } from '../components/Icon';
 import { Menu, type MenuItem } from '../components/Menu';
@@ -918,6 +919,7 @@ export function ChatRoomPage() {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [max, setMax] = useState(60);
   const [text, setText] = useState('');
+  const [tagQuery, setTagQuery] = useState<string | null>(null);
   const crop = useCrop();
   const [picker, setPicker] = useState(false);
   useBackToClose(picker, () => setPicker(false));
@@ -926,6 +928,7 @@ export function ChatRoomPage() {
   useEffect(() => {
     const el = document.getElementById('chat-input');
     if (!text && el) el.style.height = '';
+    if (!text) setTagQuery(null);
   }, [text]);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -981,6 +984,23 @@ export function ChatRoomPage() {
     },
     [chatId, user.uid],
   );
+  // "@" in a group or town chat: who to tag is the letters typed after "@" (see TagPicker).
+  const watchTag = (el: HTMLTextAreaElement) => {
+    const m = chat && chat.type !== 'dm' ? /(?:^|\s)@([\p{L}\p{N}_]{0,30})$/u.exec(el.value.slice(0, el.selectionStart ?? el.value.length)) : null;
+    setTagQuery(m ? m[1]! : null);
+  };
+  const pickTag = (p: Profile) => {
+    const el = document.getElementById('chat-input') as HTMLTextAreaElement | null;
+    const caret = el?.selectionStart ?? text.length;
+    const before = text.slice(0, caret).replace(/@[\p{L}\p{N}_]{0,30}$/u, `@${p.username} `);
+    const next = before + text.slice(caret);
+    onType(next);
+    setTagQuery(null);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(before.length, before.length);
+    });
+  };
   const onType = (value: string) => {
     setText(value);
     if (isRoom) return;
@@ -1392,6 +1412,9 @@ export function ChatRoomPage() {
             {text.length.toLocaleString()} / {EXTRA_LIMITS.messageMax.toLocaleString()}
           </p>
         )}
+        {tagQuery !== null && canSend && chat && chat.type !== 'dm' && (
+          <TagPicker chat={chat} query={tagQuery} me={user.uid} onPick={pickTag} />
+        )}
         {picker && canSend && (
           <StickerPicker
             onSticker={(id) => void sendSticker({ sticker: id })}
@@ -1435,6 +1458,7 @@ export function ChatRoomPage() {
               value={text}
               onChange={(e) => {
                 onType(e.target.value);
+                watchTag(e.target);
                 // Grows with the message (up to a few lines, then scrolls).
                 e.target.style.height = 'auto';
                 e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`;
@@ -1810,6 +1834,55 @@ function MessageMenu({
 /** Very long messages show the start, with "Read more" (like WhatsApp). */
 const LONG_MESSAGE = 900;
 
+/** "@" in a group or town chat: people to tag (group members, or members of the town for a town chat). */
+function TagPicker({ chat, query: q, me, onPick }: { chat: Chat; query: string; me: string; onPick: (p: Profile) => void }) {
+  const room = chat.type === 'room';
+  const members = useQuery({
+    queryKey: ['tagMembers', chat.id, chat.members.join()],
+    queryFn: async () => (await Promise.all(chat.members.filter((u) => u !== me).map((u) => fetchProfile(u).catch(() => null)))).filter((p): p is Profile => !!p),
+    enabled: !room,
+    staleTime: 5 * 60_000,
+  });
+  const search = useQuery({
+    queryKey: ['tagSearch', q],
+    queryFn: () => searchPeople(q),
+    enabled: room && q.length >= 2,
+    staleTime: 60_000,
+  });
+  const term = q.toLowerCase();
+  const list = room
+    ? (search.data ?? []).filter((p) => p.uid !== me && p.status === 'active' && (chat.townId === 'all' || p.hometownId === chat.townId))
+    : (members.data ?? []).filter((p) => !term || p.username.includes(term) || p.displayName.toLowerCase().split(/\s+/).some((w) => w.startsWith(term)));
+  return (
+    <div role="listbox" aria-label="Tag someone" className="mb-2 max-h-56 overflow-y-auto rounded-2xl bg-white shadow-lg ring-1 ring-sand-200">
+      {list.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-gray-600">
+          {room && q.length < 2 ? 'Type a name to tag someone from this town.' : members.isPending && !room ? 'Loading members…' : 'No one found.'}
+        </p>
+      ) : (
+        list.slice(0, 8).map((p) => (
+          <button
+            key={p.uid}
+            type="button"
+            role="option"
+            aria-selected="false"
+            // Keeps the keyboard open: the tap doesn't take focus from the message box.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onPick(p)}
+            className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-sand-100"
+          >
+            <Avatar url={p.photoUrl} name={p.displayName} size={34} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-gray-900">{p.displayName}</span>
+              <span className="block truncate text-xs text-gray-600">@{p.username}</span>
+            </span>
+          </button>
+        ))
+      )}
+    </div>
+  );
+}
+
 function Bubble({
   m,
   mine,
@@ -1837,6 +1910,7 @@ function Bubble({
   /** Arrived while the chat is open: slides in gently. */
   isNew?: boolean;
 }) {
+  const { profile: myProfile } = useMe();
   const toast = useToast();
   const { data: sender } = useProfileById(showSender ? m.senderId : null);
   const gone = m.status !== 'sent';
@@ -1955,7 +2029,7 @@ function Bubble({
                 {m.videoUrl && <ChatVideo url={m.videoUrl} poster={m.videoPosterUrl ?? null} />}
                 {m.audioUrl && <VoicePlayer url={m.audioUrl} seconds={m.audioSeconds} light={mine} />}
                 {(m.sticker || m.stickerUrl) && <StickerView id={m.sticker} url={m.stickerUrl} />}
-                {m.text && (mine ? <p className="whitespace-pre-wrap break-words">{text}</p> : <RichText text={text} />)}
+                {m.text && (mine ? <RichText text={text} light /> : <RichText text={text} me={myProfile.username} />)}
                 {longText && (
                   <button type="button" onClick={() => setExpanded(true)} className={`mt-1 text-sm font-bold ${mine ? 'text-white underline' : 'text-brand-700'}`}>
                     Read more

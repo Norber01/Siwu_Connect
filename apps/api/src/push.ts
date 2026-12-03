@@ -224,6 +224,18 @@ async function once(fs: Firestore, key: string): Promise<boolean> {
   }
 }
 
+/** Members tagged with @username in a chat message who can see that chat (at most 10; never the sender). */
+async function taggedIn(fs: Firestore, text: string, sender: string, where: { members: string[] } | { townId: string }): Promise<string[]> {
+  const names = [...new Set([...text.matchAll(/(?:^|\s)@([A-Za-z0-9_]{3,30})/g)].map((m) => m[1]!.toLowerCase()))].slice(0, 10);
+  if (!names.length) return [];
+  const found = await Promise.all(names.map((n) => fs.get<{ uid: string }>(`usernames/${n}`)));
+  const uids = [...new Set(found.map((f) => f?.data.uid).filter((u): u is string => !!u && u !== sender))];
+  if ('members' in where) return uids.filter((u) => where.members.includes(u));
+  if (where.townId === 'all') return uids;
+  const people = await Promise.all(uids.map((u) => fs.get<{ hometownId?: string; status?: string }>(`users/${u}`)));
+  return uids.filter((_, i) => people[i]?.data.hometownId === where.townId && people[i]?.data.status === 'active');
+}
+
 async function friendsOf(fs: Firestore, uid: string): Promise<string[]> {
   const rows = await fs.query<{ members: string[]; status: string }>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', uid]], limit: 500 });
   return rows.filter((r) => r.data.status === 'accepted').map((r) => r.data.members.find((m) => m !== uid)!).filter(Boolean);
@@ -391,11 +403,11 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
       const chatPath = `chats/${parts[1]}`;
       const [m, chat] = await Promise.all([
         fs.get<{ senderId: string; status: string; text?: string; imageUrl?: string | null; audioUrl?: string; videoUrl?: string | null; post?: unknown; story?: unknown; sticker?: string; stickerUrl?: string; createdAt?: Date }>(input.path),
-        fs.get<{ type: string; members?: string[]; name?: string }>(chatPath),
+        fs.get<{ type: string; members?: string[]; name?: string; townId?: string }>(chatPath),
       ]);
       if (!m || !chat || m.data.senderId !== uid || m.data.status !== 'sent' || !recent(m.data.createdAt, 5)) return 0;
-      if (chat.data.type !== 'dm' && chat.data.type !== 'group') return 0; // town rooms are too busy for notifications
-      if (!chat.data.members?.includes(uid)) return 0;
+      const room = chat.data.type === 'room';
+      if (!room && !chat.data.members?.includes(uid)) return 0;
       if (!(await once(fs, input.path))) return 0;
       const sender = await person(fs, uid);
       const d = m.data;
@@ -412,12 +424,29 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
               : d.imageUrl
                 ? '📷 Photo'
                 : 'New message';
+      const url = `/chat/${parts[1]}`;
+      // @tags in groups and town chats: the tagged members are told even in a busy town chat.
+      const place = room ? `${chat.data.name || 'the town chat'} chat` : chat.data.name || 'the group';
+      const tagged = chat.data.type === 'dm' ? [] : await taggedIn(fs, d.text ?? '', uid, room ? { townId: chat.data.townId ?? '' } : { members: chat.data.members ?? [] });
+      let sent = 0;
+      if (tagged.length) {
+        await fs.commit(
+          tagged.map((t) => ({
+            kind: 'set' as const,
+            path: `users/${t}/notifications/tag_${parts[3]}`,
+            data: { type: 'chat_mention', actorId: uid, postId: null, commentId: null, targetPath: chatPath, note: place, read: false, createdAt: FieldValue.serverTimestamp() },
+          })),
+        );
+        sent += await deliver(env, fs, { uids: tagged, topic: 'messages' }, { title: `📣 ${sender.name} mentioned you`, body: `${place}: ${preview}`, url, tag: `tag-${parts[3]}`, urgency: 'high', ttl: 2 * 86400 }, { exclude: uid });
+      }
+      if (room) return sent; // town rooms are too busy for a notification on every message
       const msg: PushMessage = d.story
-        ? { title: `${sender.name} replied to your story`, body: preview, url: `/chat/${parts[1]}` }
+        ? { title: `${sender.name} replied to your story`, body: preview, url }
         : chat.data.type === 'group'
-          ? { title: chat.data.name || 'Group chat', body: `${sender.name}: ${preview}`, url: `/chat/${parts[1]}` }
-          : { title: sender.name, body: preview, url: `/chat/${parts[1]}` };
-      return deliver(env, fs, { uids: chat.data.members, topic: 'messages' }, { ...msg, tag: `chat-${parts[1]}`, urgency: 'high', ttl: 2 * 86400 }, { exclude: uid });
+          ? { title: chat.data.name || 'Group chat', body: `${sender.name}: ${preview}`, url }
+          : { title: sender.name, body: preview, url };
+      const rest = (chat.data.members ?? []).filter((x) => !tagged.includes(x));
+      return sent + (await deliver(env, fs, { uids: rest, topic: 'messages' }, { ...msg, tag: `chat-${parts[1]}`, urgency: 'high', ttl: 2 * 86400 }, { exclude: uid }));
     }
 
     case 'match': {

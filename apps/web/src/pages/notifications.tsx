@@ -58,6 +58,7 @@ function notificationLink(n: AppNotification, actorUsername: string | undefined)
   if (n.type === 'friend_request') return '/chat';
   if (n.type === 'verified') return '/me';
   if (n.type === 'tester') return '/';
+  if (n.type === 'chat_mention') return `/chat/${(n.targetPath ?? '').split('/')[1] ?? ''}`;
   if (n.type === 'home_visit') return actorUsername ? `/u/${actorUsername}` : '/';
   if (n.type === 'friend_accepted') return actorUsername ? `/u/${actorUsername}` : '/chat';
   if (n.type === 'approved' || n.type === 'rejected') {
@@ -82,6 +83,8 @@ function NotificationRow({ n }: { n: AppNotification }) {
             ? 'user'
             : n.type === 'home_visit'
               ? 'home'
+              : n.type === 'chat_mention'
+                ? 'message'
             : approval
               ? n.type === 'approved'
                 ? 'check'
@@ -116,6 +119,8 @@ function NotificationRow({ n }: { n: AppNotification }) {
                     ? 'verified your account. Everyone now sees the blue tick next to your name ✔'
                     : n.type === 'home_visit'
                       ? `is home in ${n.note ?? 'Akpafu'} 🏡 Say hello!`
+                      : n.type === 'chat_mention'
+                        ? `mentioned you in ${n.note ?? 'a chat'} 📣`
                       : '';
   return (
     <li>
