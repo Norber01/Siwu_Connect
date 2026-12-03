@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { townShortName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
-import { fetchBirthdaysToday, fetchVisitingHome } from '../lib/queries';
+import { fetchBirthdaysToday } from '../lib/queries';
 import type { Profile } from '../lib/types';
 import { Avatar } from './ui';
 
@@ -34,19 +34,4 @@ export function BirthdaysToday() {
   const people = (q.data ?? []).filter((p) => !blocked.has(p.uid));
   if (!people.length) return null;
   return <PeopleStrip title="🎂 Birthdays today — say happy birthday!" people={people} note={(p) => townShortName(p.hometownId)} />;
-}
-
-/** "🏡 Home right now" — members visiting home (e.g. from abroad). */
-export function VisitingHome() {
-  const { user, blocked } = useMe();
-  const q = useQuery({ queryKey: ['visitingHome'], queryFn: fetchVisitingHome, staleTime: 10 * 60_000 });
-  const people = (q.data ?? []).filter((p) => !blocked.has(p.uid) && p.uid !== user.uid);
-  if (!people.length) return null;
-  return (
-    <PeopleStrip
-      title="🏡 Home right now"
-      people={people}
-      note={(p) => `${townShortName(p.homeVisitTown ?? '')} · ${p.homeVisitUntil?.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) ?? ''}`}
-    />
-  );
 }

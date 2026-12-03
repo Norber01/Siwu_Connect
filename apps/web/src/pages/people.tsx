@@ -185,8 +185,8 @@ export function ProfilePage() {
             </Link>
             {residence && <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">📍 {residence}</span>}
             {p.homeVisitUntil && p.homeVisitUntil.getTime() > Date.now() && p.homeVisitTown && (
-              <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">
-                ✈️ Visiting {townShortName(p.homeVisitTown)} until {p.homeVisitUntil.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              <span className="rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-bold text-white">
+                🏡 In {townShortName(p.homeVisitTown)} now · until {p.homeVisitUntil.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
               </span>
             )}
             {p.tester && <span className="rounded-lg bg-gold-400 px-2.5 py-1 text-xs font-bold text-[#0f2f41]">🧪 Pilot tester</span>}
@@ -905,7 +905,7 @@ function ExtrasCard() {
       </div>
       <div className="border-t border-sand-200 pt-4">
         <h2 className="mb-1 text-base font-bold text-gray-900">🏡 I'm home</h2>
-        <p className="mb-2 text-sm text-gray-600">Visiting home? Let people know, so friends can meet up. It shows on the home feed until the date you choose.</p>
+        <p className="mb-2 text-sm text-gray-600">Visiting home? It shows on your profile until the date you choose, and your friends get a notification so you can meet up.</p>
         {visiting && (
           <p className="mb-2 rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-800">
             You're visiting {townName(profile.homeVisitTown ?? '')} until {profile.homeVisitUntil!.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.
@@ -926,7 +926,7 @@ function ExtrasCard() {
             small
             disabled={!until}
             onClick={() =>
-              run(() => setHomeVisit(db, user.uid, { townId: town, until: new Date(`${until}T23:59:00`) }), "Welcome home! 🏡 People can see you're around.")
+              run(() => setHomeVisit(db, user.uid, { townId: town, until: new Date(`${until}T23:59:00`) }), "Welcome home! 🏡 Your friends have been told.")
             }
           >
             {visiting ? 'Update' : "I'm home"}

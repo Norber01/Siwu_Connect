@@ -217,6 +217,24 @@ describe('what notifies whom', () => {
     expect(await inbox('carolphone')).toEqual([]);
   });
 
+  it('"I’m home" tells friends once, in the bell and on the phone; not other members', async () => {
+    await device('bob', 'bobphone');
+    await device('carol', 'carolphone');
+    await set('friendships/alice_bob', { members: ['alice', 'bob'], requesterId: 'alice', status: 'accepted' });
+    const until = new Date(Date.now() + 5 * 86_400_000);
+    await set('users/alice', { username: 'alice', displayName: 'ALICE', hometownId: 'odomi', status: 'active', photoUrl: null, homeVisitTown: 'todzi', homeVisitUntil: until });
+    await notify('alice', 'homevisit', 'users/alice');
+    expect(await inbox('bobphone')).toEqual([expect.objectContaining({ title: '🏡 ALICE is home in Todzi', url: '/u/alice' })]);
+    expect(await inbox('carolphone')).toEqual([]);
+    const bell = await fs().get<{ type: string; actorId: string; note: string }>('users/bob/notifications/home_alice');
+    expect(bell?.data).toMatchObject({ type: 'home_visit', actorId: 'alice', note: expect.stringMatching(/^Todzi until /) });
+    expect(await fs().get('users/carol/notifications/home_alice')).toBeNull();
+    await notify('alice', 'homevisit', 'users/alice'); // same visit: once
+    expect(await inbox('bobphone')).toEqual([]);
+    await notify('bob', 'homevisit', 'users/alice'); // not Bob's profile
+    expect(await inbox('bobphone')).toEqual([]);
+  });
+
   it('a story reaction notifies the story’s author', async () => {
     await device('bob', 'bobphone');
     await set('stories/s1', { authorId: 'bob', status: 'active', audience: ['bob', 'alice'] });

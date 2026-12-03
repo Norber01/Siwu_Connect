@@ -276,7 +276,7 @@ export interface MatchUpdate {
 
 export interface AppNotification {
   id: string;
-  type: 'like' | 'comment' | 'reply' | 'mention' | 'repost' | 'tester' | 'friend_request' | 'friend_accepted' | 'approved' | 'rejected' | 'verified';
+  type: 'like' | 'comment' | 'reply' | 'mention' | 'repost' | 'tester' | 'friend_request' | 'friend_accepted' | 'approved' | 'rejected' | 'verified' | 'home_visit';
   actorId: string;
   postId: string | null;
   commentId: string | null;

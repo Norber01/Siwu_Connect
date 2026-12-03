@@ -6,7 +6,7 @@ import { Announcements, CreatePostPrompt, Feed, QuickActions, UpcomingEvents } f
 import { TownChips } from '../components/TownChips';
 import { Landscape } from '../components/Brand';
 import { WordOfTheDayBar } from '../components/WordOfTheDay';
-import { BirthdaysToday, VisitingHome } from '../components/CommunityCards';
+import { BirthdaysToday } from '../components/CommunityCards';
 import { TesterChecklist } from '../components/TesterChecklist';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, PageHeader, PageSpinner } from '../components/ui';
@@ -39,7 +39,6 @@ export function HomePage() {
       <PushPrompt />
       <TesterChecklist />
       <BirthdaysToday />
-      <VisitingHome />
       <Announcements townId={selected === 'all' ? null : selected} />
       <UpcomingEvents townId={selected === 'all' ? null : selected} />
       {selected === 'all' ? (

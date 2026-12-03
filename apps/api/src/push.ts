@@ -339,11 +339,40 @@ interface MatchDoc {
   venue?: string;
 }
 
+/** "I'm home": tells the member's friends once per visit, in the bell and on their phones. */
+async function homeVisit(env: Env, fs: Firestore, uid: string, path: string): Promise<number> {
+  const parts = path.split('/');
+  if (parts.length !== 2 || parts[0] !== 'users' || parts[1] !== uid) return 0;
+  const u = await fs.get<{ displayName?: string; username?: string; homeVisitTown?: string | null; homeVisitUntil?: Date | null }>(path);
+  const until = u?.data.homeVisitUntil;
+  if (!u || !u.data.homeVisitTown || !(until instanceof Date) || until.getTime() < Date.now()) return 0;
+  if (!(await once(fs, `${path}|home|${until.toISOString()}`))) return 0;
+  const friends = await friendsOf(fs, uid);
+  const note = `${townShortName(u.data.homeVisitTown)} until ${day(until)}`;
+  for (let i = 0; i < friends.length; i += 400) {
+    await fs.commit(
+      friends.slice(i, i + 400).map((f) => ({
+        kind: 'set' as const,
+        path: `users/${f}/notifications/home_${uid}`,
+        data: { type: 'home_visit', actorId: uid, postId: null, commentId: null, note, read: false, createdAt: FieldValue.serverTimestamp() },
+      })),
+    );
+  }
+  if (!vapidKeys(env)) return 0;
+  return deliver(env, fs, { uids: friends, topic: 'friends' }, {
+    title: `🏡 ${u.data.displayName || u.data.username} is home in ${townShortName(u.data.homeVisitTown)}`,
+    body: `Until ${day(until)}. Say hello!`,
+    url: `/u/${u.data.username}`,
+  });
+}
+
 /**
  * Checks what the caller just saved (it must be theirs and new) and notifies the right people, once.
  * Anything that does not check out is silently ignored.
  */
 export async function handleNotify(env: Env, fs: Firestore, uid: string, input: PushNotifyInput): Promise<number> {
+  // "I'm home" also lands in friends' bells, so it runs even where phone notifications are not set up.
+  if (input.kind === 'homevisit') return homeVisit(env, fs, uid, input.path);
   if (!vapidKeys(env)) return 0;
   const parts = input.path.split('/');
   switch (input.kind) {
@@ -473,20 +502,6 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
         },
         { exclude: uid },
       );
-    }
-
-    case 'homevisit': {
-      if (parts.length !== 2 || parts[0] !== 'users' || parts[1] !== uid) return 0;
-      const u = await fs.get<{ displayName?: string; username?: string; homeVisitTown?: string | null; homeVisitUntil?: Date | null }>(input.path);
-      const until = u?.data.homeVisitUntil;
-      if (!u || !u.data.homeVisitTown || !(until instanceof Date) || until.getTime() < Date.now()) return 0;
-      if (!(await once(fs, `${input.path}|home|${until.toISOString()}`))) return 0;
-      const friends = await friendsOf(fs, uid);
-      return deliver(env, fs, { uids: friends, topic: 'friends' }, {
-        title: `🏡 ${u.data.displayName || u.data.username} is home in ${townShortName(u.data.homeVisitTown)}`,
-        body: `Until ${day(until)}. Say hello!`,
-        url: `/u/${u.data.username}`,
-      });
     }
 
     case 'storyreaction': {
