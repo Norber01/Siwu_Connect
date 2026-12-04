@@ -15,6 +15,7 @@ import { LogoMark, Wordmark } from './Brand';
 import { LiveBanner } from './LiveBanner';
 import { SetupNeeded } from './SetupNeeded';
 import { useActivityHeartbeat, useTesterDays } from '../lib/activity';
+import { PullToRefresh } from './PullToRefresh';
 import { PeopleSuggest } from './PeopleSuggest';
 import { CreateSheet, FeedbackDialog, InviteButton } from './extras';
 import { Icon, type IconName } from './Icon';
@@ -158,6 +159,7 @@ export function AppLayout() {
             </div>
           )}
 
+          {profile && <PullToRefresh enabled={!inChat && !location.pathname.startsWith('/videos')} />}
           <main className="px-4 pt-3">
             {/* Pages slide in: from the right when you go forward, from the left when you go back. (Full-screen videos
                 only fade: a moving page would shift anything pinned to the screen.) */}

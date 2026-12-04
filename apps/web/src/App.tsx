@@ -6,6 +6,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider';
 import { AppLayout, PublicLayout } from './components/Layout';
 import { Button, PageSpinner } from './components/ui';
+import { LogoMark } from './components/Brand';
 import { ConnectionCheck } from './components/ConnectionCheck';
 import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
 import { COMPAT_KEY, compatMode, db } from './lib/firebase';
@@ -67,8 +68,13 @@ function FullScreenSpinner() {
     window.location.reload();
   };
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-      <PageSpinner />
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3.5 bg-sand-100 px-6 text-center" aria-label="Loading Siwu Connect">
+      {/* The same look as the launch screen in index.html, so opening the app moves smoothly from one to the other. */}
+      <span className="flex h-[84px] w-[84px] items-center justify-center rounded-[22px] bg-white shadow-[0_6px_20px_rgba(20,63,86,0.15)]">
+        <LogoMark size={60} />
+      </span>
+      <span className="text-xl font-black uppercase tracking-[0.04em] text-brand-800">Siwu Connect</span>
+      <span className="h-[22px] w-[22px] animate-spin rounded-full border-[3px] border-[#d9e6ee] border-t-brand-600" />
       {slow > 0 && (
         <div className="max-w-sm space-y-3 text-sm text-gray-600">
           <p>This is taking longer than usual. Check your internet connection, then try again.</p>

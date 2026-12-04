@@ -28,7 +28,32 @@
     <title>Siwu Connect — Akpafu community app</title>
   </head>
   <body class="bg-sand-100">
-    <div id="root"></div>
+    <!-- Shown the moment the page opens (instead of a blank screen) until the app takes over. -->
+    <style>
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #eef4f8; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      #boot .tile { width: 84px; height: 84px; border-radius: 22px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(20, 63, 86, 0.15); }
+      #boot .name { font-weight: 900; font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; color: #143f56; }
+      #boot .dot { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #d9e6ee; border-top-color: #1d6283; animation: bootspin 0.8s linear infinite; }
+      @keyframes bootspin { to { transform: rotate(360deg); } }
+    </style>
+    <div id="root">
+      <div id="boot" aria-label="Loading Siwu Connect">
+        <div class="tile">
+          <svg viewBox="0 9 64 48" width="60" height="45" aria-hidden="true">
+            <g transform="translate(2 9)">
+              <circle cx="17" cy="8" r="6.5" fill="#1f8a3a" />
+              <path fill="#1f8a3a" d="M3 46C3 27 9 17 20 17c7 0 11 4 13 9l-6 4c-1.5-4-4-6-7-6-7 0-10 8-10 22z" />
+              <circle cx="34" cy="6" r="6" fill="#f7c600" />
+              <path fill="#f7c600" d="M22 46c0-17 5-28 14-28s13 11 13 28h-7c0-13-2-21-6-21s-7 8-7 21z" />
+              <circle cx="51" cy="10" r="5.5" fill="#1f2a22" />
+              <path fill="#1f2a22" d="M43 46c0-14 3-24 9-24s9 10 9 24h-6c0-10-1-17-3-17s-3 7-3 17z" />
+            </g>
+          </svg>
+        </div>
+        <div class="name">Siwu Connect</div>
+        <div class="dot"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

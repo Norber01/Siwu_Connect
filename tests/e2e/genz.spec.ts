@@ -197,3 +197,43 @@ async function signOutAndCheckMention(page: Page) {
   await expect(page.getByLabel('1 of 14 days')).toBeVisible();
   await expect(page.getByText('Last: today')).toBeVisible();
 }
+
+test('pull down to refresh: new posts load in without reloading the page (no blank screen)', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  for (const url of ['http://127.0.0.1:8080', 'http://127.0.0.1:9099']) {
+    await expect.poll(() => fetch(url).then(() => true, () => false), { timeout: 60_000 }).toBe(true);
+  }
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await signIn(page, 'efua_adokor');
+  await page.goto('/?town=adokor');
+  await expect(page.locator('article').first()).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true)); // gone if the page reloads
+
+  // Meanwhile, a new post (from another tab).
+  const tag = `pull${Date.now().toString(36)}`;
+  const other = await context.newPage();
+  await other.goto('/new?town=adokor');
+  await other.getByLabel('Your post').fill(`Fresh news ${tag}`);
+  await other.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(other.getByText('Your post is live.')).toBeVisible();
+  await other.close();
+  await expect(page.getByText(`Fresh news ${tag}`)).toHaveCount(0);
+
+  // Pull down from the top of the page and let go.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(async () => {
+    const touch = (type: string, y: number) => {
+      const t = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: y });
+      window.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true }));
+    };
+    touch('touchstart', 150);
+    for (let y = 160; y <= 400; y += 20) {
+      touch('touchmove', y);
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    touch('touchend', 400);
+  });
+  await expect(page.getByText(`Fresh news ${tag}`)).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  await expect(page.getByRole('status', { name: /Refreshing|refresh/ })).toHaveCount(0);
+});

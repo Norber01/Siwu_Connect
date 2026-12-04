@@ -4,10 +4,13 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
+  /* No browser pull-to-refresh (it reloads the whole page and goes blank); the app has its own (PullToRefresh). */
+  overscroll-behavior-y: none;
   text-size-adjust: 100%;
 }
 body {
   @apply bg-sand-100 text-gray-900 antialiased;
+  overscroll-behavior-y: none;
 }
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-brand-600;
