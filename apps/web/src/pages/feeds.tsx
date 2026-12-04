@@ -4,7 +4,7 @@ import { TOWNS, isTownId, townName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
 import { Announcements, CreatePostPrompt, Feed, QuickActions, UpcomingEvents } from '../components/Feed';
 import { TownChips } from '../components/TownChips';
-import { Landscape } from '../components/Brand';
+import { TownBanner, TownPicture } from '../components/TownBanner';
 import { WordOfTheDayBar } from '../components/WordOfTheDay';
 import { BirthdaysToday } from '../components/CommunityCards';
 import { TesterChecklist } from '../components/TesterChecklist';
@@ -73,7 +73,7 @@ export function TownsPage() {
               className="block overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm hover:border-brand-300"
             >
               <div className="h-20 overflow-hidden">
-                <Landscape />
+                <TownPicture townId={t.id} />
               </div>
               <div className="flex items-center justify-between bg-brand-800 px-4 py-3 text-white">
                 <span>
@@ -111,11 +111,7 @@ export function TownPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={townName(townId)} back />
-      <div className="-mt-1 overflow-hidden rounded-2xl">
-        <div className="h-16 overflow-hidden">
-          <Landscape />
-        </div>
-      </div>
+      <TownBanner townId={townId} />
       <CreatePostPrompt townId={townId} />
       <Announcements townId={townId} />
       <Feed

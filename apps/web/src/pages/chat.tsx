@@ -15,6 +15,7 @@ import { type Timestamp, collection, doc, getCountFromServer, limit, onSnapshot,
 import { EXTRA_LIMITS, canModerate, myTowns, townShortName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
 import { api } from '../lib/api';
+import { useTownInfo } from '../lib/towns';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
 import { MESSAGE_REACTIONS, answerMessageRequest, clearChat, deleteMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
@@ -47,6 +48,8 @@ interface Chat {
   updatedAt: Date | null;
   /** A message request to an official (no friendship): the official accepts or declines it. */
   request?: { from: string; status: 'pending' | 'accepted' | 'declined' } | null;
+  /** A private chat the Super Admin opened (no friendship needed): both sides can write. */
+  byAdmin?: string;
 }
 interface Message {
   id: string;
@@ -92,6 +95,7 @@ function toChat(id: string, d: Record<string, unknown>): Chat {
     lastMessage: lm ? { ...lm, at: toDate(lm.at) } : null,
     updatedAt: toDate(d.updatedAt),
     request: (d.request as Chat['request']) ?? null,
+    byAdmin: (d.byAdmin as string | undefined) || undefined,
   };
 }
 
@@ -346,6 +350,7 @@ function GroupRow({ chat, unread, since }: { chat: Chat; unread: boolean; since:
 
 function RoomRow({ chat, unread, since }: { chat: Chat; unread: boolean; since: Date | null | undefined }) {
   const all = chat.townId === 'all';
+  const townPhoto = useTownInfo().data?.[chat.townId ?? '']?.photoUrl;
   return (
     <RowShell
       to={`/chat/${chat.id}`}
@@ -354,13 +359,29 @@ function RoomRow({ chat, unread, since }: { chat: Chat; unread: boolean; since: 
       unread={unread}
       time={chat.lastMessage?.at ?? null}
       avatar={
+        townPhoto ? (
+          <img src={townPhoto} alt="" className="h-[54px] w-[54px] shrink-0 rounded-full object-cover" />
+        ) : (
         <span className={`flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full text-2xl ${all ? 'bg-gradient-to-br from-sky-400 to-brand-700' : 'bg-brand-600'}`}>
           {all ? '🌍' : <Icon name="towns" className="h-7 w-7 text-white" />}
         </span>
+        )
       }
       title={all ? 'All Akpafu' : `${townShortName(chat.townId ?? '')} town chat`}
       preview={chat.lastMessage ? chat.lastMessage.text : 'Start the conversation'}
     />
+  );
+}
+
+/** A town chat's header: the town picture (when the Super Admin set one) and the name. */
+function RoomTitle({ townId, title }: { townId: string; title: React.ReactNode }) {
+  const photo = useTownInfo().data?.[townId]?.photoUrl;
+  if (!photo) return <>{title}</>;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <img src={photo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+      <span className="truncate">{title}</span>
+    </span>
   );
 }
 
@@ -533,14 +554,15 @@ function RequestRow({ uid, incoming }: { uid: string; incoming: boolean }) {
 }
 
 function GroupMenu({ chat, info, onInfo }: { chat: Chat; info: boolean; onInfo: (open: boolean) => void }) {
-  const { user } = useMe();
+  const { user, role } = useMe();
   const toast = useToast();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [name, setName] = useState(chat.name ?? '');
-  const admin = chat.admins?.includes(user.uid);
+  // Group admins, and the Super Admin when they are in the group, can change its name, photo and About.
+  const admin = chat.admins?.includes(user.uid) || (role?.role === 'super_admin' && chat.members.includes(user.uid));
   const items: MenuItem[] = [
     { label: 'Group info', icon: 'info', onSelect: () => onInfo(true) },
     { label: `Members (${chat.members.length})`, icon: 'towns', onSelect: () => setShowMembers(true) },
@@ -1101,7 +1123,7 @@ export function ChatRoomPage() {
   const request = chat?.request ?? null;
   // A message request: the sender may write while it waits; once accepted both may; a declined one is closed.
   const requestOpen = !!request && (request.status === 'accepted' || (request.status === 'pending' && request.from === user.uid));
-  const notFriends = !!otherUid && !friends.loading && friends.get(otherUid)?.status !== 'accepted' && !requestOpen;
+  const notFriends = !!otherUid && !friends.loading && friends.get(otherUid)?.status !== 'accepted' && !requestOpen && !chat?.byAdmin;
   const canSend = profile.status === 'active' && !blockedOther && !notFriends;
   const awaitingMyAnswer = !!request && request.status === 'pending' && request.from !== user.uid;
   // When the others last read the chat (for "Seen"), as one number so the list below only redraws when it changes.
@@ -1328,7 +1350,13 @@ export function ChatRoomPage() {
                   <span className="truncate">{other.displayName}</span> {(other.verified || other.official) && <VerifiedBadge gold={!!other.official} className="h-4 w-4" />}
                 </span>
                 <span className="block text-xs font-normal text-gray-600">
-                  {typingUids.length ? <span className="font-semibold text-brand-600">typing…</span> : (activeLabel(other.lastActiveAt) ?? '')}
+                  {typingUids.length ? (
+                    <span className="font-semibold text-brand-600">typing…</span>
+                  ) : chat.byAdmin && chat.byAdmin === otherUid ? (
+                    <span className="font-semibold text-amber-700">Siwu Connect admin</span>
+                  ) : (
+                    (activeLabel(other.lastActiveAt) ?? '')
+                  )}
                 </span>
               </span>
             </Link>
@@ -1348,6 +1376,8 @@ export function ChatRoomPage() {
               </span>
               </span>
             </button>
+          ) : chat.type === 'room' ? (
+            <RoomTitle townId={chat.townId ?? ''} title={title} />
           ) : (
             title
           )

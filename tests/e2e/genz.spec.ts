@@ -237,3 +237,47 @@ test('pull down to refresh: new posts load in without reloading the page (no bla
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
   await expect(page.getByRole('status', { name: /Refreshing|refresh/ })).toHaveCount(0);
 });
+
+test('the Super Admin messages anyone straight away and edits town pages', async ({ page }) => {
+  for (const url of ['http://127.0.0.1:8080', 'http://127.0.0.1:9099']) {
+    await expect.poll(() => fetch(url).then(() => true, () => false), { timeout: 60_000 }).toBe(true);
+  }
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const note = `Welcome ${Date.now().toString(36)}`;
+  await signIn(page, 'demo_admin');
+
+  // No friend request: "Message" opens the chat and the admin can write.
+  await page.goto('/u/ama_serwaa');
+  await page.getByRole('button', { name: 'Message', exact: true }).click();
+  await expect(page).toHaveURL(/\/chat\//);
+  await page.getByPlaceholder('Message', { exact: true }).fill(note);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(note)).toBeVisible();
+
+  // Town page: picture and description.
+  const about = `Odomi, the hill town ${Date.now().toString(36)}`;
+  await page.goto('/towns/odomi');
+  await page.getByRole('button', { name: 'Edit town' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Akpafu Odomi' });
+  await dialog.getByLabel('Choose town picture').setInputFiles('apps/web/public/icon-512.png');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Akpafu Odomi picture changed.')).toBeVisible();
+  await dialog.getByLabel('About the town').fill(about);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(about)).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Akpafu Odomi' }).first()).toBeVisible();
+
+  // Ama sees the chat (with the admin label) and can reply.
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome/);
+  await signIn(page, 'ama_serwaa');
+  await page.goto('/chat');
+  await page.getByText(note).first().click();
+  await expect(page.getByText('Siwu Connect admin')).toBeVisible();
+  await expect(page.getByPlaceholder('Message', { exact: true })).toBeVisible();
+  // Members cannot edit town pages.
+  await page.goto('/towns/odomi');
+  await expect(page.getByText(about)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit town' })).toHaveCount(0);
+});

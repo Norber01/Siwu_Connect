@@ -6,6 +6,7 @@ import {
   type AdminRole,
   EXTRA_LIMITS,
   LIMITS,
+  TOWNS,
   announcementSchema,
   announcementUpdateSchema,
   canAnnounce,
@@ -621,6 +622,11 @@ export function createApp() {
     if (u!.data.status !== 'active') fail(403, 'Your account is suspended.');
   }
   type GroupDoc = { type: string; name: string; members: string[]; admins: string[] };
+  /** The Super Admin may also change the name, photo and info of any group they are in. */
+  async function superAdminUid(fs: Firestore, uid: string) {
+    return (await roleOf(fs, uid))?.role === 'super_admin';
+  }
+
   async function myGroup(fs: Firestore, id: string, me: string) {
     if (!/^grp_[A-Za-z0-9]+$/.test(id)) fail(404, 'Group not found');
     const g = await fs.get<GroupDoc>(`chats/${id}`);
@@ -678,7 +684,7 @@ export function createApp() {
     const fs = c.get('fs');
     const me = c.get('uid');
     const g = await myGroup(fs, c.req.param('id'), me);
-    if (!g.data.admins.includes(me)) fail(403, 'Only the group admin can rename it.');
+    if (!g.data.admins.includes(me) && !(await superAdminUid(fs, me))) fail(403, 'Only the group admin can rename it.');
     const { name } = (await c.req.json().catch(() => ({}))) as { name?: unknown };
     await fs.commit([{ kind: 'update', path: g.path, data: { name: groupName(name), updatedAt: FieldValue.serverTimestamp() } }]);
     return c.json({ ok: true });
@@ -689,7 +695,7 @@ export function createApp() {
     const fs = c.get('fs');
     const me = c.get('uid');
     const g = await myGroup(fs, c.req.param('id'), me);
-    if (!g.data.admins.includes(me)) fail(403, 'Only the group admin can change the group info.');
+    if (!g.data.admins.includes(me) && !(await superAdminUid(fs, me))) fail(403, 'Only the group admin can change the group info.');
     const input = (await c.req.json().catch(() => ({}))) as { about?: unknown; photoUrl?: unknown };
     const data: Record<string, unknown> = {};
     if (input.about !== undefined) {
@@ -1206,6 +1212,35 @@ export function createApp() {
       return c.json({ ok: true });
     });
   }
+
+  // ---------- towns: picture and description (Super Admin) ----------
+  admin.post('/towns/:townId', async (c) => {
+    if (c.get('role').role !== 'super_admin') fail(403, 'Only the Super Admin can change a town page.');
+    const fs = c.get('fs');
+    const uid = c.get('uid');
+    const townId = c.req.param('townId');
+    if (!TOWNS.some((t) => t.id === townId)) fail(404, 'Town not found');
+    const input = (await c.req.json().catch(() => ({}))) as { about?: unknown; photoUrl?: unknown };
+    const data: Record<string, unknown> = {};
+    if (input.about !== undefined) {
+      const about = typeof input.about === 'string' ? input.about.replace(/\r/g, '').trim() : '';
+      if (about.length > 500) fail(400, 'Keep the town description under 500 characters.');
+      data.about = about;
+    }
+    if (input.photoUrl !== undefined) {
+      const url = input.photoUrl;
+      const base = c.env.PUBLIC_API_URL.replace(/\/$/, '');
+      const mine = typeof url === 'string' && url.startsWith(`${base}/images/${uid}/`) && /^[A-Za-z0-9_-]+\.(webp|jpg)$/.test(url.slice(base.length + 9 + uid.length));
+      if (url !== null && !mine) fail(400, 'Upload the town picture first.');
+      data.photoUrl = url;
+    }
+    if (!Object.keys(data).length) fail(400, 'Nothing to change.');
+    await fs.commit([
+      { kind: 'update', path: `towns/${townId}`, data: { ...data, updatedAt: FieldValue.serverTimestamp() } },
+      audit(fs, uid, 'town.edit', `towns/${townId}`, townId, { fields: Object.keys(data).join(',') }),
+    ]);
+    return c.json({ ok: true });
+  });
 
   // ---------- announcements ----------
   admin.post('/announcements', async (c) => {

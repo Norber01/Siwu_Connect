@@ -739,6 +739,12 @@ service cloud.firestore {
     function friendPath(a, b) { return /databases/$(database)/documents/friendships/$(pairId(a, b)); }
     // Officials (chiefs, assembly members, leaders): set by a Super Admin through the API.
     function isOfficial(uid) { return get(userPath(uid)).data.get('official', false) == true; }
+    // The Super Admin can open a private chat with anyone ("byAdmin" on the chat); both can then write.
+    function isSuperUid(uid) {
+      return exists(/databases/$(database)/documents/admin_roles/$(uid))
+        && get(/databases/$(database)/documents/admin_roles/$(uid)).data.role == 'super_admin';
+    }
+    function adminDm(c) { return c.get('byAdmin', null) != null && c.byAdmin in c.members && isSuperUid(c.byAdmin); }
     // A private chat started as a message request to an official: the sender may write while it waits; once the
     // official accepts, both may write; a declined request is closed.
     function requestOk(c) {
@@ -819,11 +825,16 @@ service cloud.firestore {
               && areFriends(d().members[0] == me() ? d().members[1] : d().members[0]))
             || (exactKeys(['type', 'members', 'lastMessage', 'createdAt', 'updatedAt', 'request'])
               && isOfficial(d().members[0] == me() ? d().members[1] : d().members[0])
-              && d().request == {'from': me(), 'status': 'pending'}))
+              && d().request == {'from': me(), 'status': 'pending'})
+            || (exactKeys(['type', 'members', 'lastMessage', 'createdAt', 'updatedAt', 'byAdmin'])
+              && d().byAdmin == me() && isSuper()))
         && d().lastMessage == null
         && d().createdAt == request.time && d().updatedAt == request.time;
+      // The Super Admin takes over an existing private chat (e.g. no longer friends) so both can write.
+      allow update: if (isActive() && isSuper() && resource.data.type == 'dm' && me() in resource.data.members
+          && changed().hasOnly(['byAdmin']) && d().byAdmin == me())
       // The official answers a message request (after reading it).
-      allow update: if (isActive() && resource.data.get('request', null) != null
+        || (isActive() && resource.data.get('request', null) != null
           && me() in resource.data.members
           && resource.data.request.from != me()
           && resource.data.request.status == 'pending'
@@ -851,7 +862,7 @@ service cloud.firestore {
           && canUseChat(get(chatPath(chatId)).data)
           && notBlockedDm(get(chatPath(chatId)).data)
           && (get(chatPath(chatId)).data.type != 'dm' || areFriends(dmOther(get(chatPath(chatId)).data))
-              || requestOk(get(chatPath(chatId)).data))
+              || requestOk(get(chatPath(chatId)).data) || adminDm(get(chatPath(chatId)).data))
           && d().keys().hasAll(['senderId', 'text', 'imageUrl', 'status', 'createdAt'])
           && d().keys().hasOnly(['senderId', 'text', 'imageUrl', 'status', 'createdAt', 'audioUrl', 'audioSeconds', 'replyTo', 'story', 'post', 'sticker', 'stickerUrl',
               'videoUrl', 'videoPosterUrl', 'forwarded'])

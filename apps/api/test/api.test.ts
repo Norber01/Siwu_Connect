@@ -508,6 +508,41 @@ describe('group chats', () => {
   });
 });
 
+describe('super admin powers', () => {
+  it('the Super Admin edits a group they are in (name, photo, About), not one they are not in', async () => {
+    await fs().commit([
+      { kind: 'set', path: 'chats/grp_x', data: { type: 'group', members: ['alice', 'bob', 'boss'], admins: ['alice'], name: 'Family' } },
+      { kind: 'set', path: 'chats/grp_y', data: { type: 'group', members: ['alice', 'bob'], admins: ['alice'], name: 'Private' } },
+    ]);
+    expect((await call('POST', '/chats/grp_x/rename', 'boss', { name: 'Akpafu family' })).status).toBe(200);
+    expect((await call('POST', '/chats/grp_x/info', 'boss', { about: 'Set by the admin.' })).status).toBe(200);
+    expect((await call('POST', '/chats/grp_x/info', 'boss', { photoUrl: 'http://localhost:8787/images/boss/abc.webp' })).status).toBe(200);
+    expect((await fs().get<{ name: string; about: string }>('chats/grp_x'))!.data).toMatchObject({ name: 'Akpafu family', about: 'Set by the admin.' });
+    expect((await call('POST', '/chats/grp_y/info', 'boss', { about: 'x' })).status).not.toBe(200);
+    expect((await call('POST', '/chats/grp_x/info', 'mod', { about: 'x' })).status).not.toBe(200);
+  });
+
+  it('only the Super Admin changes a town page (picture and description)', async () => {
+    await fs().commit([{ kind: 'set', path: 'towns/odomi', data: { name: 'Odomi' } }]);
+    expect((await call('POST', '/admin/towns/odomi', 'mod', { about: 'x' })).status).toBe(403);
+    expect((await call('POST', '/admin/towns/odomi', 'townadmin', { about: 'x' })).status).toBe(403);
+    expect((await call('POST', '/admin/towns/odomi', 'alice', { about: 'x' })).status).toBe(403);
+    expect((await call('POST', '/admin/towns/nowhere', 'boss', { about: 'x' })).status).toBe(404);
+    expect((await call('POST', '/admin/towns/odomi', 'boss', { about: 'x'.repeat(501) })).status).toBe(400);
+    expect((await call('POST', '/admin/towns/odomi', 'boss', { photoUrl: 'https://evil.example/x.jpg' })).status).toBe(400);
+    expect((await call('POST', '/admin/towns/odomi', 'boss', { photoUrl: 'http://localhost:8787/images/alice/abc.webp' })).status).toBe(400);
+    const res = await call('POST', '/admin/towns/odomi', 'boss', { about: 'The hill town.', photoUrl: 'http://localhost:8787/images/boss/abc.webp' });
+    expect(res.status).toBe(200);
+    expect((await fs().get<Record<string, unknown>>('towns/odomi'))!.data).toMatchObject({
+      name: 'Odomi',
+      about: 'The hill town.',
+      photoUrl: 'http://localhost:8787/images/boss/abc.webp',
+    });
+    expect((await call('POST', '/admin/towns/odomi', 'boss', { photoUrl: null })).status).toBe(200);
+    expect(await auditActions()).toContain('town.edit');
+  });
+});
+
 describe('pilot testers and reporters', () => {
   it('admins choose pilot testers from their towns; the member is told', async () => {
     const t = (who: string, uid: string, route: string) => call('POST', `/admin/users/${uid}/${route}`, who, {});

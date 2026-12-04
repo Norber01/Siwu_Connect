@@ -683,6 +683,26 @@ export async function answerMessageRequest(db: Firestore, chatId: string, from: 
   await updateDoc(doc(db, 'chats', chatId), { request: { from, status: accept ? 'accepted' : 'declined' } });
 }
 
+/** The Super Admin opens a private chat with anyone (no friend request needed); both can write straight away. */
+export async function openAdminDm(db: Firestore, uid: string, otherUid: string): Promise<string> {
+  const id = dmId(uid, otherUid);
+  const ref = doc(db, 'chats', id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    await setDoc(ref, {
+      type: 'dm',
+      members: [uid, otherUid].sort(),
+      lastMessage: null,
+      byAdmin: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } else if (snap.data().byAdmin !== uid) {
+    await updateDoc(ref, { byAdmin: uid });
+  }
+  return id;
+}
+
 /** Opens (creating if needed) the private chat between the caller and another member. */
 export async function openDm(db: Firestore, uid: string, otherUid: string): Promise<string> {
   const id = dmId(uid, otherUid);

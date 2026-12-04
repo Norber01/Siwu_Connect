@@ -160,7 +160,9 @@ async function authorizeDomains(env: Env): Promise<string> {
 }
 
 async function seedTowns(fs: Firestore): Promise<string> {
-  await fs.commit(TOWNS.map((t) => ({ kind: 'set' as const, path: `towns/${t.id}`, data: { ...t, active: true } })));
+  // Existing towns keep the picture and description the Super Admin gave them.
+  const existing = await Promise.all(TOWNS.map((t) => fs.get(`towns/${t.id}`)));
+  await fs.commit(TOWNS.map((t, i) => ({ kind: existing[i] ? ('update' as const) : ('set' as const), path: `towns/${t.id}`, data: { ...t, active: true } })));
   // One group chat per town plus an Akpafu-wide room. Existing rooms keep their last message.
   const rooms = [{ id: 'all', name: 'All Akpafu' }, ...TOWNS.map((t) => ({ id: t.id as string, name: t.name as string }))];
   const writes = [];

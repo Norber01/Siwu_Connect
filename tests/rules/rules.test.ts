@@ -838,6 +838,33 @@ describe('chat', () => {
     await assertFails(getDocs(collection(db('mod2'), 'chats', 'room_odomi', 'messages')));
   });
 
+  it('the Super Admin messages anyone without a friend request; others cannot open such a chat', async () => {
+    await seedUser('chief', 'sokpo');
+    await seedRole('chief', 'super_admin');
+    // Not friends: an ordinary member cannot open a chat, nor pretend to be the admin.
+    await assertFails(ops.openDm(db('alice'), 'alice', 'bob'));
+    await assertFails(
+      setDoc(doc(db('alice'), 'chats', 'alice_bob'), { type: 'dm', members: ['alice', 'bob'], lastMessage: null, byAdmin: 'alice', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
+    );
+    await assertFails(ops.openAdminDm(db('mod'), 'mod', 'carol'));
+    // The Super Admin opens it straight away; both sides write.
+    const id = await assertSucceeds(ops.openAdminDm(db('chief'), 'chief', 'alice'));
+    expect(id).toBe('alice_chief');
+    await assertSucceeds(ops.sendMessage(db('chief'), 'chief', id, 'Hello from Siwu Connect', null));
+    await assertSucceeds(ops.sendMessage(db('alice'), 'alice', id, 'Thank you!', null));
+    await assertFails(ops.sendMessage(db('bob'), 'bob', id, 'Let me in', null));
+    // The member cannot remove the admin mark.
+    await assertFails(updateDoc(doc(db('alice'), 'chats', id), { byAdmin: 'alice' }));
+    // An existing private chat (friends before, not any more) is taken over by the Super Admin.
+    await seed((a) => setDoc(doc(a, 'chats', 'bob_chief'), { type: 'dm', members: ['bob', 'chief'], lastMessage: null }));
+    await assertFails(ops.sendMessage(db('bob'), 'bob', 'bob_chief', 'hi', null));
+    await assertSucceeds(ops.openAdminDm(db('chief'), 'chief', 'bob'));
+    await assertSucceeds(ops.sendMessage(db('bob'), 'bob', 'bob_chief', 'hi', null));
+    // A blocked member stays blocked, even for the admin.
+    await seed((a) => setDoc(doc(a, 'users', 'carol', 'blocks', 'chief'), { at: Timestamp.now() }));
+    await assertFails(ops.openAdminDm(db('chief'), 'chief', 'carol'));
+  });
+
   it('stickers: built-in or picture stickers in chats; My stickers are private', async () => {
     await assertSucceeds(ops.sendMessage(db('alice'), 'alice', 'room_odomi', '', null, null, { sticker: 'akwaaba' }));
     await new Promise((r) => setTimeout(r, 1100));

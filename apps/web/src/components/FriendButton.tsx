@@ -4,7 +4,7 @@ import { useMe } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
 import { useFriendships } from '../lib/friends';
 import { api } from '../lib/api';
-import { openDm, openRequestDm, removeFriendship } from '../lib/ops';
+import { openAdminDm, openDm, openRequestDm, removeFriendship } from '../lib/ops';
 import { useProfileById } from '../lib/hooks';
 import { friendlyError, isPermissionDenied } from '../lib/util';
 import { useToast } from './Toast';
@@ -15,12 +15,13 @@ import { Button, Modal } from './ui';
  * Shows "Message" once you are friends.
  */
 export function FriendActions({ uid, name, small = true }: { uid: string; name: string; small?: boolean }) {
-  const { user, profile } = useMe();
+  const { user, profile, role } = useMe();
   const f = useFriendships();
   const toast = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const superAdmin = role?.role === 'super_admin';
   const rel = f.get(uid);
   const first = name.split(' ')[0];
   const { data: target } = useProfileById(uid);
@@ -44,6 +45,28 @@ export function FriendActions({ uid, name, small = true }: { uid: string; name: 
 
   if (uid === user.uid || f.loading) return null;
   const active = profile.status === 'active';
+
+  // The Super Admin can message anyone straight away (no friend request), as well as the usual friend buttons.
+  if (superAdmin && (!rel || (target?.official && rel.status !== 'accepted'))) {
+    return (
+      <>
+        <Button small={small} icon="message" busy={busy} disabled={!active} onClick={() => act(async () => navigate(`/chat/${await openAdminDm(db, user.uid, uid)}`))}>
+          Message
+        </Button>
+        {!target?.official && !rel && (
+          <Button
+            small={small}
+            variant="secondary"
+            icon="plus"
+            disabled={busy || !active}
+            onClick={() => act(() => api(`/friends/${uid}`, { json: {} }), `Friend request sent to ${first}.`)}
+          >
+            Add friend
+          </Button>
+        )}
+      </>
+    );
+  }
 
   // Officials don't take friend requests: anyone can send them a message, which they accept or decline.
   if (target?.official && rel?.status !== 'accepted')
