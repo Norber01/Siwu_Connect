@@ -12,6 +12,15 @@ body {
   @apply bg-sand-100 text-gray-900 antialiased;
   overscroll-behavior-y: none;
 }
+/* iPhone: no "Save image / Open link" bubble when holding photos, videos and links (the app has its own menu). */
+img,
+video,
+a {
+  -webkit-touch-callout: none;
+}
+img {
+  -webkit-user-drag: none;
+}
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-brand-600;
 }

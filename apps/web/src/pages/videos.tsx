@@ -240,6 +240,7 @@ function VideoSlide({
     <div ref={box} className="relative h-[100dvh] w-full snap-start snap-always" aria-label="Video">
       <video
         ref={video}
+        data-full={m.url}
         src={near ? (m.lowUrl && slowConnection() ? m.lowUrl : m.url) : undefined}
         poster={m.posterUrl ?? undefined}
         muted={muted}

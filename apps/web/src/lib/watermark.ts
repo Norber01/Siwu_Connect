@@ -106,8 +106,9 @@ export async function saveBlob(blob: Blob, name: string): Promise<void> {
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
 
 /** Downloads a photo with the Siwu Connect stamp. */
-export async function downloadPhoto(url: string): Promise<void> {
-  const src = URL.createObjectURL(await fetchMedia(url));
+export async function downloadPhoto(url: string, fallback?: string): Promise<void> {
+  const blob = await fetchMedia(url).catch((e) => (fallback ? fetchMedia(fallback) : Promise.reject(e)));
+  const src = URL.createObjectURL(blob);
   try {
     await saveBlob(await stampedPhoto(src), `siwu-connect-${stamp()}.jpg`);
   } finally {

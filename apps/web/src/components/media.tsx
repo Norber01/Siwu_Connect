@@ -416,6 +416,7 @@ export function FeedVideo({ m, single, bare = false, aspect }: { m: MediaItem; s
   const video = (
     <video
       ref={ref}
+      data-full={m.url}
       src={m.lowUrl && slowConnection() ? m.lowUrl : m.url}
       poster={m.posterUrl ?? undefined}
       controls={!bare}
@@ -515,6 +516,7 @@ function BleedGallery({ media, postId, onOpen }: { media: MediaItem[]; postId?: 
             {m.type === 'image' ? (
               <button type="button" className="block w-full" onClick={() => onOpen(m)} aria-label="View photo">
                 <img
+                  data-full={m.url}
                   src={m.thumbUrl ?? m.url}
                   srcSet={m.thumbUrl && !slow ? `${m.thumbUrl} 720w, ${m.url} 1280w` : undefined}
                   sizes={m.thumbUrl && !slow ? '(max-width: 600px) 100vw, 600px' : undefined}
@@ -583,6 +585,7 @@ export function MediaGallery({ media, postId, bleed = false }: { media: MediaIte
             {m.type === 'image' ? (
               <button type="button" className="block w-full" onClick={() => setOpen(images.indexOf(m))} aria-label="View photo">
                 <img
+                  data-full={m.url}
                   src={m.thumbUrl ?? m.url}
                   srcSet={m.thumbUrl && single && !slow ? `${m.thumbUrl} 720w, ${m.url} 1280w` : undefined}
                   sizes={m.thumbUrl && single && !slow ? '(max-width: 600px) 100vw, 560px' : undefined}

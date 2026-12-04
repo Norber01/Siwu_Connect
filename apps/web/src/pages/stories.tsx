@@ -343,7 +343,7 @@ function StoryViewer({
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Story" className="fixed inset-0 z-50 flex items-center justify-center bg-black">
+    <div role="dialog" aria-modal="true" aria-label="Story" data-no-hold className="fixed inset-0 z-50 flex items-center justify-center bg-black">
       <div className={`relative h-full w-full max-w-md overflow-hidden ${story.type === 'text' ? STORY_BGS[story.bg] : 'bg-black'}`}>
         {story.type === 'image' && <img src={story.url!} alt="" className="h-full w-full object-contain" />}
         {story.type === 'video' && (

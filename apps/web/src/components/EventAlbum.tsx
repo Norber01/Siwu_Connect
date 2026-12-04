@@ -75,7 +75,7 @@ export function EventAlbum({ eventId, townId, canAdd }: { eventId: string; townI
           {photos.map((p, i) => (
             <li key={p.id}>
               <button onClick={() => setOpen(i)} className="block aspect-square w-full overflow-hidden rounded-lg bg-sand-100" aria-label={`Open photo ${i + 1}`}>
-                <img src={p.thumbUrl ?? p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                <img data-full={p.url} src={p.thumbUrl ?? p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
               </button>
             </li>
           ))}

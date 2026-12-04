@@ -7,6 +7,7 @@ import { useAuth } from './auth/AuthProvider';
 import { AppLayout, PublicLayout } from './components/Layout';
 import { Button, PageSpinner } from './components/ui';
 import { LogoMark } from './components/Brand';
+import { HoldMenu } from './components/HoldMenu';
 import { ConnectionCheck } from './components/ConnectionCheck';
 import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
 import { COMPAT_KEY, compatMode, db } from './lib/firebase';
@@ -135,6 +136,7 @@ export function App() {
   return (
     <>
       <InstallPrompt />
+      <HoldMenu />
       <AppRoutes />
     </>
   );

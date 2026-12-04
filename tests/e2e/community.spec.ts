@@ -154,6 +154,22 @@ test('events, marketplace, sports, notifications and feedback', async ({ page })
   await expect.poll(() => files.length, { timeout: 20_000 }).toBe(2);
   expect(files.some((f) => f.endsWith('.jpg'))).toBe(true);
   expect(files.some((f) => /\.(webm|mp4)$/.test(f))).toBe(true);
+  // Holding a photo or a link opens the app's own menu, not the browser's.
+  const post = page.locator('article').filter({ hasText: `Sunset over Mempeasem ${tag}` });
+  const cancelled = await post.locator('img[src*="/images/"]').first().evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  expect(cancelled).toBe(true); // the browser's menu is blocked
+  const sheet = page.getByRole('dialog', { name: 'Photo options' });
+  await expect(sheet).toBeVisible();
+  const [held] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Save photo' }).click()]);
+  expect(held.suggestedFilename()).toMatch(/\.jpg$/);
+  await expect(sheet).toHaveCount(0);
+  await post.getByRole('link', { name: 'Mempeasem', exact: true }).first().click({ button: 'right' });
+  const linkSheet = page.getByRole('dialog', { name: 'Link options' });
+  await expect(linkSheet.getByRole('button', { name: 'Open' })).toBeVisible();
+  await expect(linkSheet.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await linkSheet.getByRole('button', { name: 'Open' }).click();
+  await expect(page).toHaveURL(/\/towns\/mempeasem/);
+  await page.goBack();
   await page.goto('/?town=todzi');
   await expect(page.getByRole('region', { name: 'Upcoming events' }).getByText(`Todzi town meeting ${tag}`)).toBeVisible();
 
