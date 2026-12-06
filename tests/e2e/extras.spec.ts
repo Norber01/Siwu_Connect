@@ -46,9 +46,22 @@ test('suggestions, swiping between tabs and drawing on a chat photo', async ({ p
   // Chat photo: crop, then draw on it with the pencil, then send.
   await page.goto('/chat/room_all');
   await page.getByLabel('Choose photo or video to send').setInputFiles('apps/web/public/icon-512.png');
+  // Free crop: drag the bottom edge up, so the square photo becomes a wide one.
+  await expect(page.getByRole('radio', { name: '✂️ Free' })).toHaveAttribute('aria-checked', 'true');
+  const area = page.getByRole('group', { name: /Crop area/ });
+  const before = (await area.boundingBox())!;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height * 0.5, { steps: 8 });
+  await page.mouse.up();
+  const after = (await area.boundingBox())!;
+  expect(after.height).toBeLessThan(before.height * 0.6);
+  await page.screenshot({ path: test.info().outputPath('crop.png') });
   await page.getByRole('button', { name: '✏️ Draw on photo' }).click();
   const canvas = page.getByLabel('Photo — draw on it with your finger');
   await expect(canvas).toBeVisible();
+  const c = (await canvas.boundingBox())!;
+  expect(c.width / c.height).toBeGreaterThan(1.6); // about twice as wide as tall now
   await page.getByRole('radio', { name: 'Colour #3b82f6' }).click();
   const box = (await canvas.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);

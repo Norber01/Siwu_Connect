@@ -19,7 +19,7 @@ export function PhotoField({ url, onChange, label = 'Photo (optional)' }: { url:
 
   const crop = useCrop();
   const pick = async (picked: File | undefined) => {
-    const file = picked && (await crop(picked, { shapes: ['original', 'landscape', 'square', 'wide'] }));
+    const file = picked && (await crop(picked, { shapes: ['free', 'landscape', 'square', 'wide'] }));
     if (input.current) input.current.value = '';
     if (!file) return;
     setBusy(true);

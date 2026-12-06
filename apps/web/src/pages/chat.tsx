@@ -1328,7 +1328,7 @@ export function ChatRoomPage() {
 
   const sendPhoto = async (picked: File | undefined) => {
     if (picked?.type.startsWith('video/')) return sendVideo(picked);
-    const file = picked && (await crop(picked, { shapes: ['original', 'square'], draw: true, title: 'Edit photo' }));
+    const file = picked && (await crop(picked, { shapes: ['free', 'square', 'portrait', 'wide'], draw: true, title: 'Edit photo' }));
     if (!file) return;
     setUploading(true);
     try {

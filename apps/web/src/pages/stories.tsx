@@ -557,7 +557,7 @@ export function NewStoryPage() {
 
   const crop = useCrop();
   const pick = async (picked: File | undefined) => {
-    const f = picked && (await crop(picked, { shapes: ['story', 'original', 'square'] }));
+    const f = picked && (await crop(picked, { shapes: ['story', 'free', 'square'] }));
     if (!f) return;
     setFile(f);
     setPreview(URL.createObjectURL(f));

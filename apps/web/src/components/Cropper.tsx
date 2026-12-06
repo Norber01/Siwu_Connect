@@ -1,16 +1,19 @@
 import { useBackToClose } from '../lib/back';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import EasyCrop, { type Area } from 'react-easy-crop';
+import { FreeCrop } from './FreeCrop';
 import { PhotoEditor } from './PhotoEditor';
 import { Button } from './ui';
 
 /**
  * "Crop your photo" before it is uploaded: drag to move, pinch or use the slider to zoom, pick a shape.
+ * "Free" lets you drag the corners and edges of the box to any size and shape (see FreeCrop).
  * Usage: `const crop = useCrop(); const file2 = await crop(file, { shapes: ['original', 'square'] })` → the cropped
  * file, or null when cancelled. Videos and GIFs pass through untouched.
  */
-export type CropShape = 'original' | 'square' | 'portrait' | 'wide' | 'story' | 'landscape';
+export type CropShape = 'free' | 'original' | 'square' | 'portrait' | 'wide' | 'story' | 'landscape';
 const SHAPES: Record<CropShape, { label: string; aspect: number | null }> = {
+  free: { label: '✂️ Free', aspect: null },
   original: { label: 'Original', aspect: null },
   square: { label: 'Square', aspect: 1 },
   portrait: { label: '4:5', aspect: 4 / 5 },
@@ -145,6 +148,9 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
         </Button>
       </div>
       <div className="relative flex-1">
+        {shape === 'free' ? (
+          <FreeCrop src={job.url} onChange={setArea} />
+        ) : (
         <EasyCrop
           image={job.url}
           crop={crop}
@@ -157,8 +163,10 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
           onCropComplete={(_, px) => setArea(px)}
           onMediaLoaded={(m) => setNatural(m.naturalWidth / m.naturalHeight || 1)}
         />
+        )}
       </div>
       <div className="space-y-3 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3">
+        {shape !== 'free' && (
         <label className="flex items-center gap-3 text-sm text-white">
           <span className="shrink-0">Zoom</span>
           <input
@@ -172,6 +180,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
             aria-label="Zoom"
           />
         </label>
+        )}
         {shapes.length > 1 && (
           <div role="radiogroup" aria-label="Shape" className="flex flex-wrap justify-center gap-2">
             {shapes.map((s) => (
@@ -200,7 +209,9 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
             </button>
           </div>
         )}
-        <p className="text-center text-xs text-white/70">Drag to move · pinch or slide to zoom</p>
+        <p className="text-center text-xs text-white/70">
+          {shape === 'free' ? 'Drag the corners or edges to crop · drag inside to move' : 'Drag to move · pinch or slide to zoom'}
+        </p>
       </div>
       </>
       )}

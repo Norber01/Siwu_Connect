@@ -236,7 +236,7 @@ export function MediaPicker({
     if (list.length > room) setError(`You can add ${EXTRA_LIMITS.mediaPerPost} photos or videos per post.`);
     // Each photo can be cropped first (videos go straight up).
     for (const f of list.slice(0, Math.max(0, room))) {
-      const file = await crop(f, { shapes: ['original', 'square', 'portrait', 'wide'] });
+      const file = await crop(f, { shapes: ['free', 'square', 'portrait', 'wide'] });
       if (file) void addFile(file);
     }
   };
