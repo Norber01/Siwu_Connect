@@ -71,13 +71,15 @@ export function AdminPage() {
   const superAdmin = isSuperAdmin(role);
   const moderatorRole = role.role === 'moderator' || role.role === 'assistant_moderator';
   const showAnnouncements = !moderatorRole;
-  const showUsers = !moderatorRole;
+  // Members (users, pilot testers) are the Super Admin's; town admins do not manage people or categories.
+  const showUsers = superAdmin;
+  const showCategories = role.role !== 'town_admin';
 
   const tabs = [
     { to: 'reports', label: 'Reports' },
     { to: 'approvals', label: 'Approvals' },
     { to: 'words', label: 'Siwu words' },
-    { to: 'categories', label: 'Categories' },
+    ...(showCategories ? [{ to: 'categories', label: 'Categories' }] : []),
     ...(showUsers ? [{ to: 'users', label: 'Users' }, { to: 'testers', label: 'Pilot testers' }] : []),
     ...(showAnnouncements ? [{ to: 'announcements', label: 'Announcements' }] : []),
     ...(superAdmin
@@ -119,7 +121,7 @@ export function AdminPage() {
         <Route path="reports" element={<ReportsTab />} />
         <Route path="approvals" element={<ApprovalsTab />} />
         <Route path="words" element={<WordsTab />} />
-        <Route path="categories" element={<CategoriesTab />} />
+        {showCategories && <Route path="categories" element={<CategoriesTab />} />}
         {showUsers && <Route path="users" element={<UsersTab />} />}
         {showUsers && <Route path="testers" element={<TestersTab />} />}
         {showAnnouncements && <Route path="announcements" element={<AnnouncementsTab />} />}

@@ -1,6 +1,7 @@
 import { useBackToClose } from '../lib/back';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import EasyCrop, { type Area } from 'react-easy-crop';
+import { PhotoEditor } from './PhotoEditor';
 import { Button } from './ui';
 
 /**
@@ -24,6 +25,8 @@ export interface CropOptions {
   /** Round preview, for profile photos. */
   round?: boolean;
   title?: string;
+  /** Offer the pencil: draw on the photo after cropping (chat photos). */
+  draw?: boolean;
 }
 
 type Crop = (file: File, opts?: CropOptions) => Promise<File | null>;
@@ -74,6 +77,11 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   const [area, setArea] = useState<Area | null>(null);
   const [busy, setBusy] = useState(false);
   const aspect = SHAPES[shape].aspect ?? natural;
+  // Drawing on the cropped photo (the pencil): its picture, while the drawing screen is open.
+  const [drawSrc, setDrawSrc] = useState<string | null>(null);
+  useEffect(() => () => {
+    if (drawSrc) URL.revokeObjectURL(drawSrc);
+  }, [drawSrc]);
   useBackToClose(true, () => onDone(null));
 
   // A real modal window, so it opens on top of any window already open (e.g. Group info).
@@ -100,6 +108,18 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
       onDone(job.file); // could not crop on this phone: use the photo as it is
     }
   };
+  const openDraw = async () => {
+    if (!area) return;
+    setBusy(true);
+    let f: File = job.file;
+    try {
+      f = await cropToFile(job.url, area, job.file.name);
+    } catch {
+      /* could not crop on this phone: draw on the photo as it is */
+    }
+    setBusy(false);
+    setDrawSrc(URL.createObjectURL(f));
+  };
 
   return (
     <dialog
@@ -111,6 +131,10 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
       }}
       className="fixed inset-0 m-0 h-[100dvh] max-h-none w-screen max-w-none bg-black p-0 backdrop:bg-black open:flex open:flex-col"
     >
+      {drawSrc ? (
+        <PhotoEditor src={drawSrc} name={job.file.name} onCancel={() => setDrawSrc(null)} onDone={(f) => onDone(f)} />
+      ) : (
+      <>
       <div className="flex items-center justify-between px-4 py-3 text-white">
         <button type="button" onClick={() => onDone(null)} className="rounded-full px-3 py-1.5 font-semibold hover:bg-white/10">
           Cancel
@@ -164,8 +188,22 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
             ))}
           </div>
         )}
+        {job.opts.draw && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => void openDraw()}
+              disabled={busy || !area}
+              className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-50"
+            >
+              ✏️ Draw on photo
+            </button>
+          </div>
+        )}
         <p className="text-center text-xs text-white/70">Drag to move · pinch or slide to zoom</p>
       </div>
+      </>
+      )}
     </dialog>
   );
 }

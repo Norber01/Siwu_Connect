@@ -1,4 +1,5 @@
 import { useBackToClose } from '../lib/back';
+import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
 import { useCrop } from '../components/Cropper';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -469,12 +470,20 @@ export function ChatListPage() {
           ) : (
             <FriendRequests />
           )}
+          <div className="mt-4">
+            <PeopleYouMayKnow />
+          </div>
         </div>
       ) : (
         <>
           {f.incoming.length > 0 && (
             <div className="px-4 pt-2">
               <FriendRequests />
+            </div>
+          )}
+          {filter === 'friends' && (
+            <div className="px-4 pb-2 pt-1">
+              <PeopleYouMayKnow />
             </div>
           )}
           {list.length === 0 ? (
@@ -1319,7 +1328,7 @@ export function ChatRoomPage() {
 
   const sendPhoto = async (picked: File | undefined) => {
     if (picked?.type.startsWith('video/')) return sendVideo(picked);
-    const file = picked && (await crop(picked, { shapes: ['original', 'square'] }));
+    const file = picked && (await crop(picked, { shapes: ['original', 'square'], draw: true, title: 'Edit photo' }));
     if (!file) return;
     setUploading(true);
     try {

@@ -403,7 +403,9 @@ service cloud.firestore {
 
         allow create: if isActive()
           && d().keys().hasAll(['authorId', 'townId', 'text', 'status', 'createdAt'])
-          && d().keys().hasOnly(['authorId', 'townId', 'text', 'status', 'createdAt', 'replyTo', 'replyToUid'])
+          && d().keys().hasOnly(['authorId', 'townId', 'text', 'status', 'createdAt', 'replyTo', 'replyToUid', 'mentions'])
+          // People tagged with @username (they are notified).
+          && (!('mentions' in d()) || (d().mentions is list && d().mentions.size() >= 1 && d().mentions.size() <= 10))
           // A reply belongs to a top-level comment on the same post (one level of replies, like Facebook).
           && (!('replyTo' in d())
               || (str(d().replyTo, 1, 40) && str(d().replyToUid, 1, 128)
@@ -475,6 +477,11 @@ service cloud.firestore {
               && !exists(postPath(d().postId))
               && getAfter(postPath(d().postId)).data.authorId == me()
               && uid in getAfter(postPath(d().postId)).data.get('mentions', []))
+            // @mention in a brand-new comment written by the caller.
+            || (d().type == 'mention' && nid == 'cmention_' + d().commentId
+              && !exists(commentPath(d().postId, d().commentId))
+              && getAfter(commentPath(d().postId, d().commentId)).data.authorId == me()
+              && uid in getAfter(commentPath(d().postId, d().commentId)).data.get('mentions', []))
             // Repost or quote of the member's post, in a brand-new post by the caller.
             || (d().type == 'repost' && nid == 'repost_' + d().postId && d().commentId == null
               && !exists(postPath(d().postId))
@@ -1008,10 +1015,10 @@ service cloud.firestore {
       allow delete: if isActive() && isStaff();
     }
 
-    // ---------- categories for the directory (one list per kind, kept by admins) ----------
+    // ---------- categories for the directory (one list per kind, kept by admins; not town admins) ----------
     match /categories/{kind} {
       allow read: if signedIn();
-      allow create, update: if isActive() && isStaff()
+      allow create, update: if isActive() && isStaff() && get(rolePath()).data.role != 'town_admin'
         && kind in ['business', 'job', 'scholarship', 'training']
         && exactKeys(['names', 'updatedBy', 'updatedAt'])
         && d().names is list && d().names.size() <= 60

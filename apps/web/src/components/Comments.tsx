@@ -7,9 +7,9 @@ import { useMe } from '../auth/AuthProvider';
 import { api } from '../lib/api';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
-import { addComment, deleteComment, setCommentLike } from '../lib/ops';
-import { fetchComments } from '../lib/queries';
-import type { Comment, Post } from '../lib/types';
+import { addComment, deleteComment, extractMentions, setCommentLike } from '../lib/ops';
+import { fetchComments, resolveMentions, searchPeople } from '../lib/queries';
+import type { Comment, Post, Profile } from '../lib/types';
 import { friendlyError, isPermissionDenied, timeAgo } from '../lib/util';
 import { Icon } from './Icon';
 import { Menu, type MenuItem } from './Menu';
@@ -31,6 +31,25 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
   const [error, setError] = useState<string | null>(null);
   // Replying to a comment (the reply goes under its top-level comment).
   const [replying, setReplying] = useState<{ to: string; uid: string; name: string } | null>(null);
+  // "@" typed: the letters after it, to pick someone to tag.
+  const [tagQuery, setTagQuery] = useState<string | null>(null);
+  const inputId = sheet ? 'sheet-comment' : 'new-comment';
+  const onType = (el: HTMLTextAreaElement) => {
+    setText(el.value);
+    const m = /(?:^|\s)@([\p{L}\p{N}_]{0,30})$/u.exec(el.value.slice(0, el.selectionStart ?? el.value.length));
+    setTagQuery(m ? m[1]! : null);
+  };
+  const pickTag = (p: Profile) => {
+    const el = document.getElementById(inputId) as HTMLTextAreaElement | null;
+    const caret = el?.selectionStart ?? text.length;
+    const before = text.slice(0, caret).replace(/@[\p{L}\p{N}_]{0,30}$/u, `@${p.username} `);
+    setText(before + text.slice(caret));
+    setTagQuery(null);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(before.length, before.length);
+    });
+  };
   const q = useQuery({ queryKey: ['comments', post.id, max], queryFn: () => fetchComments(post.id, max) });
 
   const refresh = () => {
@@ -49,8 +68,10 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
     setBusy(true);
     setError(null);
     try {
-      await addComment(db, user.uid, post, parsed.data, replying ? { to: replying.to, uid: replying.uid } : null);
+      const mentions = await resolveMentions(extractMentions(parsed.data));
+      await addComment(db, user.uid, post, parsed.data, replying ? { to: replying.to, uid: replying.uid } : null, mentions);
       setText('');
+      setTagQuery(null);
       setReplying(null);
       refresh();
     } catch (err) {
@@ -86,6 +107,7 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
           </button>
         </p>
       )}
+      {tagQuery !== null && <CommentTagPicker query={tagQuery} me={user.uid} onPick={pickTag} />}
       <div className="flex items-end gap-2">
       <label htmlFor={sheet ? 'sheet-comment' : 'new-comment'} className="sr-only">
         Add a comment
@@ -95,8 +117,8 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
         rows={1}
         maxLength={LIMITS.commentMaxChars}
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={replying ? `Reply to ${replying.name}…` : 'Add a comment…'}
+        onChange={(e) => onType(e.target)}
+        placeholder={replying ? `Reply to ${replying.name}…` : 'Add a comment… (@ to tag someone)'}
         className="max-h-40 min-h-[44px] flex-1 resize-none rounded-full bg-sand-100 px-4 py-2.5 text-base outline-none focus:ring-2 focus:ring-brand-200"
       />
       <Button type="submit" busy={busy} disabled={!text.trim()}>
@@ -293,12 +315,48 @@ function CommentItem({
   );
 }
 
+/** "@" in a comment: people to tag (type at least two letters of a name). */
+function CommentTagPicker({ query: q, me, onPick }: { query: string; me: string; onPick: (p: Profile) => void }) {
+  const search = useQuery({ queryKey: ['tagSearch', q], queryFn: () => searchPeople(q), enabled: q.length >= 2, staleTime: 60_000 });
+  const list = (search.data ?? []).filter((p) => p.uid !== me && p.status === 'active');
+  return (
+    <div role="listbox" aria-label="Tag someone" className="mb-2 max-h-56 overflow-y-auto rounded-2xl bg-white shadow-lg ring-1 ring-sand-200">
+      {list.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-gray-600">{q.length < 2 ? 'Type a name to tag someone.' : search.isFetching ? 'Searching…' : 'No one found.'}</p>
+      ) : (
+        list.slice(0, 8).map((p) => (
+          <button
+            key={p.uid}
+            type="button"
+            role="option"
+            aria-selected="false"
+            // Keeps the keyboard open: the tap doesn't take focus from the comment box.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onPick(p)}
+            className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-sand-100"
+          >
+            <Avatar url={p.photoUrl} name={p.displayName} size={34} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-gray-900">{p.displayName}</span>
+              <span className="block truncate text-xs text-gray-600">@{p.username}</span>
+            </span>
+          </button>
+        ))
+      )}
+    </div>
+  );
+}
+
 function CommentAvatar({ uid }: { uid: string }) {
   const { data } = useProfileById(uid);
-  return (
-    <span className="pt-1">
-      <Avatar url={data?.photoUrl} name={data?.displayName ?? '?'} size={36} />
-    </span>
+  const pic = <Avatar url={data?.photoUrl} name={data?.displayName ?? '?'} size={36} />;
+  // Tapping the picture opens the person's profile (like tapping their name).
+  return data ? (
+    <Link to={`/u/${data.username}`} className="shrink-0 self-start pt-1" aria-label={`${data.displayName}'s profile`}>
+      {pic}
+    </Link>
+  ) : (
+    <span className="shrink-0 pt-1">{pic}</span>
   );
 }
 

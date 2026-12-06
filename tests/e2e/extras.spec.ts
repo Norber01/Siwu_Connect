@@ -1,0 +1,63 @@
+/**
+ * People you may know, swiping between the bottom-bar pages, and drawing on a chat photo
+ * (sample accounts from scripts/demo-data.mjs, emulator only).
+ */
+import { execFileSync } from 'node:child_process';
+import { type Page, expect, test } from '@playwright/test';
+
+async function signIn(page: Page, username: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(`${username}@example.com`);
+  await page.getByLabel('Password').fill('demo-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+}
+
+/** A one-finger sideways swipe across the middle of the screen. */
+async function swipe(page: Page, from: number, to: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const y = 290; // the stories row (the suggestions strip scrolls sideways itself, so swipes there are ignored)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+  for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 5, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test('suggestions, swiping between tabs and drawing on a chat photo', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'phone features');
+  for (const url of ['http://127.0.0.1:8080', 'http://127.0.0.1:9099']) {
+    await expect.poll(() => fetch(url).then(() => true, () => false), { timeout: 60_000 }).toBe(true);
+  }
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await signIn(page, 'demo_admin');
+
+  // Someone from the same hometown is suggested, with Add friend.
+  const suggestions = page.getByRole('region', { name: 'People you may know' });
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions.getByRole('button', { name: 'Add friend' }).first()).toBeVisible();
+
+  // Swipe left: Home → Sports → Chat; swipe right goes back.
+  await swipe(page, 330, 60);
+  await expect(page).toHaveURL(/\/sports$/);
+  await swipe(page, 330, 60);
+  await expect(page).toHaveURL(/\/chat$/);
+  await swipe(page, 60, 330);
+  await expect(page).toHaveURL(/\/sports$/);
+
+  // Chat photo: crop, then draw on it with the pencil, then send.
+  await page.goto('/chat/room_all');
+  await page.getByLabel('Choose photo or video to send').setInputFiles('apps/web/public/icon-512.png');
+  await page.getByRole('button', { name: '✏️ Draw on photo' }).click();
+  const canvas = page.getByLabel('Photo — draw on it with your finger');
+  await expect(canvas).toBeVisible();
+  await page.getByRole('radio', { name: 'Colour #3b82f6' }).click();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.8, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '↶ Undo' })).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath('draw.png') });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(canvas).toBeHidden();
+  await expect(page.getByRole('button', { name: 'View photo' }).last()).toBeVisible({ timeout: 20_000 });
+});

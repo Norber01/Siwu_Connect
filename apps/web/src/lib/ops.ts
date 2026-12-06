@@ -288,6 +288,8 @@ export async function addComment(
   text: string,
   /** Replying to a comment: the top-level comment's id, and the person being answered. */
   reply: { to: string; uid: string } | null = null,
+  /** uids of members tagged with @username in the comment. */
+  mentions: string[] = [],
 ): Promise<string> {
   const ref = doc(collection(db, 'posts', post.id, 'comments'));
   const batch = writeBatch(db);
@@ -298,6 +300,7 @@ export async function addComment(
     status: 'published',
     createdAt: serverTimestamp(),
     ...(reply ? { replyTo: reply.to, replyToUid: reply.uid } : {}),
+    ...(mentions.length ? { mentions: [...new Set(mentions)].slice(0, 10) } : {}),
   });
   batch.update(doc(db, 'posts', post.id), {
     commentCount: increment(1),
@@ -327,7 +330,22 @@ export async function addComment(
       createdAt: serverTimestamp(),
     });
   }
+  // Tagged people hear about it too (not the caller, and not someone already told about this comment).
+  const tagged = [...new Set(mentions)]
+    .slice(0, 10)
+    .filter((m) => m !== uid && !(notifyAuthor && m === post.authorId) && !(notifyReply && m === reply!.uid));
+  for (const m of tagged) {
+    batch.set(doc(db, 'users', m, 'notifications', `cmention_${ref.id}`), {
+      type: 'mention',
+      actorId: uid,
+      postId: post.id,
+      commentId: ref.id,
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  }
   await batch.commit();
+  for (const m of tagged) ping('notification', `users/${m}/notifications/cmention_${ref.id}`);
   if (notifyAuthor) ping('notification', `users/${post.authorId}/notifications/comment_${ref.id}`);
   if (notifyReply) ping('notification', `users/${reply!.uid}/notifications/reply_${ref.id}`);
   return ref.id;

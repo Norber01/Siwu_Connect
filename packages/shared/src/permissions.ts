@@ -5,7 +5,8 @@ import { TOWN_IDS } from './towns';
  * Role hierarchy (founder-confirmed 2026-11-23):
  *  - Super Admin: everything a Town Admin or Moderator can do, in every town,
  *    plus roles, platform settings, town configuration and the audit log.
- *  - Town Admin: moderation, announcements, pins and suspensions in assigned towns.
+ *  - Town Admin: moderation, announcements and pins in assigned towns. Nothing to do with members
+ *    (no suspending, verifying or pilot testers; founder decision 2026-12-06).
  *  - Moderator and Assistant moderator (one each, founder decision 2026-11-25): review reports, remove/restore
  *    content and approve listings in every town. Same powers; the Moderator leads.
  *  - Sports reporter: create matches and post live score updates (no moderation powers).
@@ -44,11 +45,10 @@ export function canAnnounce(r: AdminRole | null | undefined, townId: string): bo
   return false;
 }
 
-/** Suspend or restore a user whose hometown is `townId`. */
+/** Suspend, restore, verify or mark as a pilot tester a member whose hometown is `townId`: Super Admin only. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function canSuspend(r: AdminRole | null | undefined, townId: string): boolean {
-  if (!r) return false;
-  if (r.role === 'super_admin') return true;
-  return r.role === 'town_admin' && r.townIds.includes(townId);
+  return r?.role === 'super_admin';
 }
 
 export const canManageRoles = isSuperAdmin;

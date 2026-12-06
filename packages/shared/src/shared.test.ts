@@ -80,6 +80,7 @@ describe('permissions', () => {
     expect(canModerate(townAdmin, 'todzi')).toBe(false);
     expect(canAnnounce(townAdmin, 'all')).toBe(false);
     expect(canSuspend(townAdmin, 'adokor')).toBe(false);
+    expect(canSuspend(townAdmin, 'odomi')).toBe(false); // town admins do not manage members
   });
   it('moderator and assistant moderate every town but cannot announce or suspend', () => {
     for (const r of [mod, assistant]) {

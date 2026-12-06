@@ -451,6 +451,35 @@ describe('friend requests', () => {
   });
 });
 
+describe('people you may know', () => {
+  it('friends of friends first (with mutual count), then members from my hometown; never existing friends or blocks', async () => {
+    const friends = (a: string, b: string) => ({
+      kind: 'set' as const,
+      path: `friendships/${[a, b].sort().join('_')}`,
+      data: { members: [a, b].sort(), requesterId: a, status: 'accepted', createdAt: new Date(), acceptedAt: new Date() },
+    });
+    await seedUser('carol', 'sokpo');
+    await seedUser('dave', 'odomi');
+    await seedUser('erin', 'odomi');
+    await fs().commit([
+      { kind: 'update', path: 'users/dave', data: { createdAt: new Date() } },
+      { kind: 'update', path: 'users/erin', data: { createdAt: new Date() } },
+      friends('alice', 'bob'),
+      friends('bob', 'carol'),
+      { kind: 'set', path: 'users/erin/blocks/alice', data: { createdAt: new Date() } },
+    ]);
+    const res = await call('GET', '/friends/suggestions', 'alice');
+    expect(res.status).toBe(200);
+    const { people } = (await res.json()) as { people: { uid: string; mutual: number; sameTown: boolean }[] };
+    expect(people[0]).toEqual({ uid: 'carol', mutual: 1, sameTown: false });
+    expect(people).toContainEqual({ uid: 'dave', mutual: 0, sameTown: true });
+    const ids = people.map((p) => p.uid);
+    expect(ids).not.toContain('alice');
+    expect(ids).not.toContain('bob'); // already friends
+    expect(ids).not.toContain('erin'); // blocked alice
+  });
+});
+
 describe('backups', () => {
   it('Super Admin backs up every collection to private storage; others cannot', async () => {
     await seedPost('pb1', 'alice');
@@ -567,7 +596,7 @@ describe('verified badge', () => {
     const v = (who: string, uid: string, route: string) => call('POST', `/admin/users/${uid}/${route}`, who, {});
     expect((await v('bob', 'bob', 'verify')).status).toBe(403);
     expect((await v('townadmin', 'bob', 'verify')).status).toBe(403); // bob is from Todzi
-    expect((await v('townadmin', 'alice', 'verify')).status).toBe(200);
+    expect((await v('townadmin', 'alice', 'verify')).status).toBe(403); // town admins do not manage members
     expect((await v('boss', 'bob', 'verify')).status).toBe(200);
     expect((await v('boss', 'bob', 'verify')).status).toBe(409);
     expect((await fs().get<{ verified: boolean }>('users/bob'))!.data.verified).toBe(true);

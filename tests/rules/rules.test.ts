@@ -436,6 +436,23 @@ describe('comments', () => {
     expect((await getDoc(doc(db('bob'), 'posts', 'p1'))).data()?.commentCount).toBe(2);
   });
 
+  it('people tagged in a comment are notified; nobody else can be', async () => {
+    await seedUser('carol');
+    await seedUser('dave');
+    const post = { id: 'p1', townId: 'todzi', authorId: 'alice' };
+    const cid = await ops.addComment(db('bob'), 'bob', post, 'Look @carol', null, ['carol']);
+    expect((await getDoc(doc(db('carol'), 'users', 'carol', 'notifications', `cmention_${cid}`))).data()).toMatchObject({
+      type: 'mention',
+      actorId: 'bob',
+      postId: 'p1',
+      commentId: cid,
+    });
+    // Someone who was not tagged cannot be sent a "mentioned you" for that comment.
+    await assertFails(
+      setDoc(doc(db('bob'), 'users', 'dave', 'notifications', `cmention_${cid}`), { type: 'mention', actorId: 'bob', postId: 'p1', commentId: cid, read: false, createdAt: serverTimestamp() }),
+    );
+  });
+
   it('rejects wrong town, fake counters and comment flooding', async () => {
     await assertFails(ops.addComment(db('bob'), 'bob', { id: 'p1', townId: 'odomi', authorId: 'alice' }, 'wrong town'));
     await assertFails(
@@ -1163,6 +1180,9 @@ describe('Gen Z features', () => {
     await seedRole('carol', 'moderator', ['odomi']);
     const list = (uid: string, names: unknown) => ({ names, updatedBy: uid, updatedAt: serverTimestamp() });
     await assertFails(setDoc(doc(db('bob'), 'categories', 'business'), list('bob', ['Food'])));
+    await seedUser('ta');
+    await seedRole('ta', 'town_admin', ['odomi']);
+    await assertFails(setDoc(doc(db('ta'), 'categories', 'business'), list('ta', ['Food']))); // town admins do not keep categories
     await assertSucceeds(setDoc(doc(db('carol'), 'categories', 'business'), list('carol', ['Food', 'Tailoring'])));
     await assertFails(setDoc(doc(db('carol'), 'categories', 'cars'), list('carol', ['Food']))); // not a directory kind
     await assertFails(setDoc(doc(db('carol'), 'categories', 'job'), list('bob', ['Teaching']))); // must be signed as yourself

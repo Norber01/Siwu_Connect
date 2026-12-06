@@ -299,6 +299,11 @@ export async function pushNotification(env: Env, fs: Firestore, recipient: strin
       break;
     }
     case 'mention': {
+      if (n.commentId) {
+        const c = await fs.get<{ text?: string }>(`posts/${n.postId}/comments/${n.commentId}`);
+        msg = { title: `📣 ${actor!.name} mentioned you in a comment`, body: clip(c?.data.text), url: `${postUrl}#comments`, tag: `comments-${n.postId}` };
+        break;
+      }
       const post = await fs.get<PostLike>(`posts/${n.postId}`);
       msg = { title: `${actor!.name} mentioned you`, body: postSnippet(post?.data), url: postUrl };
       break;

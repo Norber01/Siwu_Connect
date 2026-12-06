@@ -65,7 +65,7 @@ function notificationLink(n: AppNotification, actorUsername: string | undefined)
     const [col, id] = (n.targetPath ?? '').split('/');
     return col === 'listings' ? `/market/${id}` : col === 'directory' ? `/directory/${id}` : '/';
   }
-  return `/p/${n.postId}${n.type === 'comment' || n.type === 'reply' ? '#comments' : ''}`;
+  return `/p/${n.postId}${n.type === 'comment' || n.type === 'reply' || (n.type === 'mention' && n.commentId) ? '#comments' : ''}`;
 }
 
 function NotificationRow({ n }: { n: AppNotification }) {
@@ -102,7 +102,9 @@ function NotificationRow({ n }: { n: AppNotification }) {
     n.type === 'like'
       ? 'reacted to your post'
       : n.type === 'mention'
-        ? 'mentioned you in a post'
+        ? n.commentId
+          ? 'mentioned you in a comment 📣'
+          : 'mentioned you in a post'
         : n.type === 'tester'
           ? 'made you a pilot tester 🧪 Thank you! Look for the checklist on your home page.'
           : n.type === 'repost'

@@ -1,4 +1,5 @@
 import { openTab, useBackToClose, useTrackPages } from '../lib/back';
+import { useSwipeTabs } from '../lib/swipe';
 import { useShowOnScrollUp } from '../lib/scroll';
 import { usePushNavigation } from './PushSettings';
 import { useCallback, useEffect, useState } from 'react';
@@ -23,6 +24,9 @@ import { ThemePicker } from './theme';
 import { Avatar } from './ui';
 
 /** Bottom bar on phones (icons, like X). Events, market and more live in the side menu. */
+/** The bottom bar's pages, left to right, for swiping between them. */
+const SWIPE_TABS = ['/', '/sports', '/chat', '/me'];
+
 const tabs: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/explore', label: 'Explore', icon: 'search' },
@@ -72,6 +76,33 @@ export function AppLayout() {
   const typing = useTyping();
   const bars = scrollShow || inChat;
   const veryWide = useMedia('(min-width: 1024px)');
+  // Swipe sideways on a main page to move along the bottom bar: Home ⇄ Sports ⇄ Chat ⇄ Me.
+  const swipeNavigate = useNavigate();
+  const [swiped, setSwiped] = useState<{ to: string; dir: 1 | -1 } | null>(null);
+  const swipeAt =
+    location.pathname === '/' || location.pathname === '/sports' || location.pathname === '/chat'
+      ? location.pathname
+      : profile && location.pathname === `/u/${profile.username}`
+        ? '/me'
+        : null;
+  useSwipeTabs(
+    SWIPE_TABS,
+    swipeAt,
+    (to, dir) => {
+      setSwiped({ to: to === '/me' && profile ? `/u/${profile.username}` : to, dir });
+      openTab(swipeNavigate, location.pathname, to);
+    },
+    !!profile && !wide && !inChat,
+  );
+  const pageAnim = location.pathname.startsWith('/videos')
+    ? 'animate-fade-in'
+    : swiped && swiped.to === location.pathname
+      ? swiped.dir === 1
+        ? 'animate-page-in'
+        : 'animate-page-back'
+      : navType === 'POP'
+        ? 'animate-page-back'
+        : 'animate-page-in';
   useEffect(() => setDrawer(false), [location.pathname]);
   // Stable, so the open menu doesn't re-apply its scroll lock every time the layout redraws.
   const closeDrawer = useCallback(() => setDrawer(false), []);
@@ -165,7 +196,7 @@ export function AppLayout() {
                 only fade: a moving page would shift anything pinned to the screen.) */}
             <div
               key={location.pathname}
-              className={location.pathname.startsWith('/videos') ? 'animate-fade-in' : navType === 'POP' ? 'animate-page-back' : 'animate-page-in'}
+              className={pageAnim}
             >
               <Outlet />
             </div>

@@ -7,6 +7,7 @@ import { TownChips } from '../components/TownChips';
 import { TownBanner, TownPicture } from '../components/TownBanner';
 import { WordOfTheDayBar } from '../components/WordOfTheDay';
 import { BirthdaysToday } from '../components/CommunityCards';
+import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
 import { TesterChecklist } from '../components/TesterChecklist';
 import { Icon } from '../components/Icon';
 import { EmptyState, ErrorState, PageHeader, PageSpinner } from '../components/ui';
@@ -39,6 +40,7 @@ export function HomePage() {
       <PushPrompt />
       <TesterChecklist />
       <BirthdaysToday />
+      <PeopleYouMayKnow />
       <Announcements townId={selected === 'all' ? null : selected} />
       <UpcomingEvents townId={selected === 'all' ? null : selected} />
       {selected === 'all' ? (
