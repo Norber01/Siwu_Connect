@@ -25,6 +25,6 @@ export async function api<T = { ok: true }>(
     throw new ApiError(0, 'Could not reach Siwu Connect. Check your connection and try again.');
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Something went wrong. Please try again.');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `Something went wrong. Please try again. (server ${res.status})`);
   return data as T;
 }

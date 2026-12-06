@@ -31,11 +31,15 @@ export function friendlyError(e: unknown): string {
         return 'This email is already registered with a different sign-in method.';
       case 'auth/user-disabled':
         return 'This account has been disabled.';
+      case 'resource-exhausted':
+        return 'Siwu Connect is very busy right now (daily limit reached). Please try again later. (code: resource-exhausted)';
       default:
-        return 'Something went wrong. Please try again.';
+        // The short code helps the Siwu team find the cause when a member reports it.
+        return `Something went wrong. Please try again. (code: ${e.code})`;
     }
   }
-  return 'Something went wrong. Please try again.';
+  const detail = e instanceof Error ? (e.name && e.name !== 'Error' ? e.name : e.message).slice(0, 60) : '';
+  return `Something went wrong. Please try again.${detail ? ` (${detail})` : ''}`;
 }
 
 export function isPermissionDenied(e: unknown): boolean {

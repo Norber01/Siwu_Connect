@@ -35,7 +35,7 @@ export function uploadWithProgress(path: string, blob: Blob, onProgress: (fracti
           /* ignore */
         }
         if (xhr.status >= 200 && xhr.status < 300 && body.url) resolve(body.url);
-        else reject(new ApiError(xhr.status, body.error ?? 'Upload failed. Please try again.'));
+        else reject(new ApiError(xhr.status, body.error ?? `Upload failed. Please try again. (server ${xhr.status})`));
       };
       xhr.send(blob);
     })();
