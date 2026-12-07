@@ -1196,6 +1196,7 @@ export function ChatRoomPage() {
           onQuote={jumpTo}
           seen={m.senderId === user.uid && m.id === lastMineId && !isRoom && m.createdAt ? (othersReadAt >= m.createdAt.getTime() ? 'Seen' : 'Sent') : null}
           showSender={chat.type !== 'dm' && arr[i - 1]?.senderId !== m.senderId}
+          avatarSpace={chat.type !== 'dm'}
           items={[
             ...(m.text && m.status === 'sent'
               ? [{ label: 'Copy', icon: 'copy' as const, onSelect: () => void copyText(m.text).then((ok) => toast(ok ? 'Copied' : 'Could not copy on this phone.', ok ? 'success' : 'error')) }]
@@ -1454,7 +1455,7 @@ export function ChatRoomPage() {
           </p>
         )}
         {messageList}
-        {typingUids.length > 0 && <TypingBubble uids={typingUids} group={chat.type === 'group'} />}
+        {typingUids.length > 0 && <TypingBubble uids={typingUids} group={chat.type === 'group'} indent={chat.type !== 'dm'} />}
         <div ref={bottom} />
       </div>
 
@@ -1724,10 +1725,10 @@ function Name({ uid, me }: { uid: string; me: string }) {
   return <>{uid === me ? 'You' : (data?.displayName.split(' ')[0] ?? '…')}</>;
 }
 
-function TypingBubble({ uids, group }: { uids: string[]; group: boolean }) {
+function TypingBubble({ uids, group, indent }: { uids: string[]; group: boolean; indent: boolean }) {
   const { user } = useMe();
   return (
-    <div className="flex items-center gap-2 pl-10" aria-live="polite">
+    <div className={`flex items-center gap-2 ${indent ? 'pl-10' : ''}`} aria-live="polite">
       <span className="flex gap-1 rounded-2xl rounded-bl-md bg-white px-3 py-2.5 shadow-sm ring-1 ring-sand-200" aria-hidden="true">
         {[0, 150, 300].map((d) => (
           <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-gray-400" style={{ animationDelay: `${d}ms` }} />
@@ -1947,6 +1948,7 @@ function Bubble({
   me,
   chatId,
   showSender,
+  avatarSpace,
   items,
   onReply,
   seen,
@@ -1959,6 +1961,8 @@ function Bubble({
   me: string;
   chatId: string;
   showSender: boolean;
+  /** Group and town chats keep room on the left for the sender's picture; private chats don't need it. */
+  avatarSpace: boolean;
   items: MenuItem[];
   onReply: () => void;
   /** Tapping the quoted message: go to it. */
@@ -1995,7 +1999,7 @@ function Bubble({
   const text = longText ? `${m.text.slice(0, LONG_MESSAGE - 200).trimEnd()}…` : m.text;
   return (
     <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${isNew ? (mine ? 'animate-msg-in-right' : 'animate-msg-in-left') : ''}`}>
-      {!mine && (
+      {!mine && avatarSpace && (
         <span className="w-8 shrink-0">
           {showSender &&
             (sender ? (
