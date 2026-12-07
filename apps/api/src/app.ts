@@ -795,8 +795,8 @@ export function createApp() {
   // ---------- friends: "People you may know" ----------
   // Friends of my friends (most mutual friends first), then members from my hometown, newest first.
   // Leaves out me, anyone I already have a friendship or request with, blocks either way, officials and suspended members.
-  // Kept small on purpose: about 16 outgoing calls (Cloudflare's free plan allows 50 per request) and at most
-  // ~1,100 document reads (10 friends × 100 friendships, plus the people checked).
+  // Kept small on purpose: about 12 outgoing calls (Cloudflare's free plan allows 50 per request) and at most
+  // ~450 document reads (6 friends × 60 friendships, plus the people checked). The app asks at most every 12 hours.
   app.get('/friends/suggestions', async (c) => {
     const fs = c.get('fs');
     const me = c.get('uid');
@@ -811,10 +811,10 @@ export function createApp() {
     const skip = new Set<string>([me, ...myRows.map((r) => other(r, me)!), ...myBlocks.map((b) => b.id)]);
     const friends = myRows.filter((r) => r.data.status === 'accepted').map((r) => other(r, me)!);
     // A different handful of friends each time, so suggestions change as the list is reopened.
-    const sample = friends.sort(() => Math.random() - 0.5).slice(0, 10);
+    const sample = friends.sort(() => Math.random() - 0.5).slice(0, 6);
     const mutual = new Map<string, number>();
     const theirRows = await Promise.all(
-      sample.map((f) => fs.query<F>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', f]], limit: 100 }).catch(() => [])),
+      sample.map((f) => fs.query<F>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', f]], limit: 60 }).catch(() => [])),
     );
     theirRows.forEach((rows, i) => {
       for (const r of rows) {
@@ -831,7 +831,7 @@ export function createApp() {
           ['status', 'EQUAL', 'active'],
         ],
         orderBy: [['createdAt', 'DESCENDING']],
-        limit: 30,
+        limit: 20,
       })
       .catch(() => []);
     const ranked = [...mutual.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([uid, n]) => ({ uid, mutual: n }));

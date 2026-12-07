@@ -27,6 +27,26 @@ function readHidden(): string[] {
   }
 }
 
+/** Suggestions are worked out at most every 12 hours per phone (each time costs database reads). */
+const CACHE_HOURS = 12;
+
+async function loadSuggestions(uid: string): Promise<{ people: Suggestion[] }> {
+  const key = `siwu.suggestions.${uid}`;
+  try {
+    const c = JSON.parse(localStorage.getItem(key) ?? 'null') as { at: number; people: Suggestion[] } | null;
+    if (c && Array.isArray(c.people) && Date.now() - c.at < CACHE_HOURS * 3600_000) return { people: c.people };
+  } catch {
+    /* nothing saved */
+  }
+  const r = await api<{ people: Suggestion[] }>('/friends/suggestions', { method: 'GET' });
+  try {
+    localStorage.setItem(key, JSON.stringify({ at: Date.now(), people: r.people }));
+  } catch {
+    /* private mode */
+  }
+  return r;
+}
+
 /**
  * "People you may know": friends of your friends (most mutual friends first), then people from your hometown.
  * Tap × to stop seeing someone here (remembered on this phone).
@@ -36,9 +56,10 @@ export function PeopleYouMayKnow({ max = 12 }: { max?: number }) {
   const f = useFriendships();
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const q = useQuery({
-    queryKey: ['friendSuggestions'],
-    queryFn: () => api<{ people: Suggestion[] }>('/friends/suggestions', { method: 'GET' }),
-    staleTime: 30 * 60_000,
+    queryKey: ['friendSuggestions', profile.uid],
+    queryFn: () => loadSuggestions(profile.uid),
+    staleTime: Infinity,
+    gcTime: Infinity,
     enabled: profile.status === 'active',
     retry: 1,
   });
