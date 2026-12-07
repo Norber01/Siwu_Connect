@@ -34,7 +34,12 @@ async function register(page: Page, opts: { email: string; name: string; usernam
   await expect(page).toHaveURL(/\/welcome/);
   await page.getByRole('link', { name: 'Create Account' }).click();
   await page.getByLabel('Email').fill(opts.email);
-  await page.getByLabel('Password').fill('correct-horse-42');
+  await page.getByLabel('Password', { exact: true }).fill('correct-horse-42');
+  // The two passwords must match.
+  await page.getByLabel('Confirm password').fill('correct-horse-43');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('The two passwords are not the same')).toBeVisible();
+  await page.getByLabel('Confirm password').fill('correct-horse-42');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Set up your profile' })).toBeVisible();
   await page.getByLabel('Username').fill(opts.username);

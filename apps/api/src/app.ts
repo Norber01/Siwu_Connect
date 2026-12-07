@@ -795,27 +795,31 @@ export function createApp() {
   // ---------- friends: "People you may know" ----------
   // Friends of my friends (most mutual friends first), then members from my hometown, newest first.
   // Leaves out me, anyone I already have a friendship or request with, blocks either way, officials and suspended members.
+  // Kept small on purpose: about 12 outgoing calls (Cloudflare's free plan allows 50 per request) and at most
+  // ~450 document reads (6 friends × 60 friendships, plus the people checked). The app asks at most every 12 hours.
   app.get('/friends/suggestions', async (c) => {
     const fs = c.get('fs');
     const me = c.get('uid');
     type F = { members: string[]; status: string };
     const [mine, myRows, myBlocks] = await Promise.all([
       fs.get<UserDoc>(`users/${me}`),
-      fs.query<F>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', me]], limit: 500 }),
-      fs.query({ collection: 'blocks', parent: `users/${me}`, limit: 500 }),
+      fs.query<F>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', me]], limit: 300 }),
+      fs.query({ collection: 'blocks', parent: `users/${me}`, limit: 300 }),
     ]);
     if (!mine) return c.json({ people: [] });
     const other = (r: { data: F }, uid: string) => r.data.members.find((m) => m !== uid);
     const skip = new Set<string>([me, ...myRows.map((r) => other(r, me)!), ...myBlocks.map((b) => b.id)]);
-    const friends = myRows.filter((r) => r.data.status === 'accepted').map((r) => other(r, me)!).slice(0, 30);
+    const friends = myRows.filter((r) => r.data.status === 'accepted').map((r) => other(r, me)!);
+    // A different handful of friends each time, so suggestions change as the list is reopened.
+    const sample = friends.sort(() => Math.random() - 0.5).slice(0, 6);
     const mutual = new Map<string, number>();
     const theirRows = await Promise.all(
-      friends.map((f) => fs.query<F>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', f]], limit: 200 }).catch(() => [])),
+      sample.map((f) => fs.query<F>({ collection: 'friendships', where: [['members', 'ARRAY_CONTAINS', f]], limit: 60 }).catch(() => [])),
     );
     theirRows.forEach((rows, i) => {
       for (const r of rows) {
         if (r.data.status !== 'accepted') continue;
-        const o = other(r, friends[i]!);
+        const o = other(r, sample[i]!);
         if (o && !skip.has(o)) mutual.set(o, (mutual.get(o) ?? 0) + 1);
       }
     });
@@ -827,24 +831,26 @@ export function createApp() {
           ['status', 'EQUAL', 'active'],
         ],
         orderBy: [['createdAt', 'DESCENDING']],
-        limit: 40,
+        limit: 20,
       })
       .catch(() => []);
-    const ranked = [...mutual.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([uid, n]) => ({ uid, mutual: n }));
+    const ranked = [...mutual.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([uid, n]) => ({ uid, mutual: n }));
     for (const t of townRows) if (!skip.has(t.id) && !mutual.has(t.id)) ranked.push({ uid: t.id, mutual: 0 });
-    const top = ranked.slice(0, 40);
-    // Check each person: still active, not an official, and has not blocked me.
-    const checks = await Promise.all(
-      top.map(async (p) => {
-        const [u, blockedMe] = await Promise.all([
-          fs.get<UserDoc & { official?: boolean }>(`users/${p.uid}`),
-          fs.get(`users/${p.uid}/blocks/${me}`),
-        ]);
-        if (!u || u.data.status !== 'active' || u.data.official || blockedMe) return null;
+    const top = ranked.slice(0, 30);
+    // Check everyone in one call: still active, not an official, and has not blocked me.
+    const docs = await fs.getMany<UserDoc & { official?: boolean }>([
+      ...top.map((p) => `users/${p.uid}`),
+      ...top.map((p) => `users/${p.uid}/blocks/${me}`),
+    ]);
+    const people = top
+      .map((p, i) => {
+        const u = docs[i];
+        if (!u || u.data.status !== 'active' || u.data.official || docs[top.length + i]) return null;
         return { uid: p.uid, mutual: p.mutual, sameTown: u.data.hometownId === mine.data.hometownId };
-      }),
-    );
-    return c.json({ people: checks.filter((x) => !!x).slice(0, 20) });
+      })
+      .filter((x) => !!x)
+      .slice(0, 20);
+    return c.json({ people });
   });
 
   // ---------- friends: send or accept a request (checked here, with clear reasons) ----------

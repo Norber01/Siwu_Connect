@@ -90,6 +90,10 @@ export interface QueryOptions {
   afterPath?: string;
 }
 
+/** Brief problems on Google's side that are worth trying again. */
+const TRANSIENT = new Set([408, 429, 500, 502, 503, 504]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export class Firestore {
   private readonly root: string;
   private readonly docsPrefix: string;
@@ -102,17 +106,35 @@ export class Firestore {
     this.root = `${base}/v1/${this.docsPrefix}`;
   }
 
-  private async request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  /**
+   * One call to Firestore. Reads (`retry`) are tried up to 3 times when Google has a brief hiccup (overloaded,
+   * unavailable, timeout), so a member doesn't see "Something went wrong" for a passing blip. Writes are not
+   * repeated here: a write that may have gone through must not be applied twice.
+   */
+  private async request<T>(url: string, init: RequestInit = {}, retry = false): Promise<T> {
     const token = await googleAccessToken(this.env);
-    const res = await fetch(url, {
-      ...init,
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers },
-    });
-    if (!res.ok) {
+    for (let attempt = 0; ; attempt++) {
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          ...init,
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers },
+        });
+      } catch (e) {
+        if (retry && attempt < 2) {
+          await sleep(250 * 3 ** attempt);
+          continue;
+        }
+        throw e;
+      }
+      if (res.ok) return (await res.json()) as T;
       const body = await res.text();
+      if (retry && attempt < 2 && TRANSIENT.has(res.status)) {
+        await sleep(250 * 3 ** attempt);
+        continue;
+      }
       throw new FirestoreError(res.status, body);
     }
-    return (await res.json()) as T;
   }
 
   newId(): string {
@@ -123,12 +145,35 @@ export class Firestore {
 
   async get<T = Record<string, unknown>>(path: string): Promise<Doc<T> | null> {
     try {
-      const raw = await this.request<{ name: string; fields?: Record<string, FsValue> }>(`${this.root}/${path}`);
+      const raw = await this.request<{ name: string; fields?: Record<string, FsValue> }>(`${this.root}/${path}`, {}, true);
       return { id: path.split('/').pop()!, path, data: decodeFields(raw.fields ?? {}) as T };
     } catch (e) {
       if (e instanceof FirestoreError && e.status === 404) return null;
       throw e;
     }
+  }
+
+  /**
+   * Several documents in one call (Cloudflare's free plan allows only 50 outgoing calls per request).
+   * The result is in the same order as `paths`; null where a document does not exist.
+   */
+  async getMany<T = Record<string, unknown>>(paths: string[]): Promise<(Doc<T> | null)[]> {
+    if (!paths.length) return [];
+    const out = new Map<string, Doc<T>>();
+    for (let i = 0; i < paths.length; i += 100) {
+      const chunk = paths.slice(i, i + 100);
+      const rows = await this.request<{ found?: { name: string; fields?: Record<string, FsValue> } }[]>(
+        `${this.root}:batchGet`,
+        { method: 'POST', body: JSON.stringify({ documents: chunk.map((p) => `${this.docsPrefix}/${p}`) }) },
+        true,
+      );
+      for (const r of rows) {
+        if (!r.found) continue;
+        const path = r.found.name.split('/documents/')[1]!;
+        out.set(path, { id: path.split('/').pop()!, path, data: decodeFields(r.found.fields ?? {}) as T });
+      }
+    }
+    return paths.map((p) => out.get(p) ?? null);
   }
 
   async query<T = Record<string, unknown>>(q: QueryOptions): Promise<Doc<T>[]> {
@@ -147,10 +192,11 @@ export class Firestore {
     }
     if (q.limit) structuredQuery.limit = q.limit;
     const url = q.parent ? `${this.root}/${q.parent}:runQuery` : `${this.root}:runQuery`;
-    const rows = await this.request<{ document?: { name: string; fields?: Record<string, FsValue> } }[]>(url, {
-      method: 'POST',
-      body: JSON.stringify({ structuredQuery }),
-    });
+    const rows = await this.request<{ document?: { name: string; fields?: Record<string, FsValue> } }[]>(
+      url,
+      { method: 'POST', body: JSON.stringify({ structuredQuery }) },
+      true,
+    );
     return rows
       .filter((r) => r.document)
       .map((r) => {

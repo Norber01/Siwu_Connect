@@ -35,12 +35,18 @@ export async function googleAccessToken(env: Env): Promise<string> {
     .setExpirationTime(now + 3600)
     .sign(key);
 
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
-  });
-  if (!res.ok) throw new Error(`Google token exchange failed: ${res.status}`);
+  // Tried twice: a brief hiccup at Google should not fail the member's request.
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    }).catch(() => null);
+    if (res?.ok || (res && res.status < 500 && res.status !== 429)) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  if (!res?.ok) throw new Error(`Google token exchange failed: ${res?.status ?? 'network error'}`);
   const json = (await res.json()) as { access_token: string; expires_in: number };
   cached = { token: json.access_token, expiresAt: now + json.expires_in, email: sa.client_email };
   return json.access_token;

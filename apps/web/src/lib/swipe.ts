@@ -37,7 +37,7 @@ export function useSwipeTabs(order: string[], current: string | null, go: (to: s
       const p = e.touches[0]!;
       if (p.clientX < EDGE || p.clientX > window.innerWidth - EDGE) return;
       if (blocked(e.target)) return;
-      start.current = { x: p.clientX, y: p.clientY, t: Date.now() };
+      start.current = { x: p.clientX, y: p.clientY, t: e.timeStamp };
     };
     const onEnd = (e: TouchEvent) => {
       const s = start.current;
@@ -47,7 +47,8 @@ export function useSwipeTabs(order: string[], current: string | null, go: (to: s
       if (!p) return;
       const dx = p.clientX - s.x;
       const dy = p.clientY - s.y;
-      if (Date.now() - s.t > 700 || Math.abs(dx) < Math.max(70, window.innerWidth * 0.2) || Math.abs(dx) < Math.abs(dy) * 2) return;
+      // When the finger moved (not when the busy phone got round to it), so a quick swipe on a busy page still counts.
+      if (e.timeStamp - s.t > 700 || Math.abs(dx) < Math.max(70, window.innerWidth * 0.2) || Math.abs(dx) < Math.abs(dy) * 2) return;
       // Text being selected: not a swipe.
       if (window.getSelection()?.toString()) return;
       const { order: o, current: c, go: g } = latest.current;
