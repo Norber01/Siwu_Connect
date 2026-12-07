@@ -38,6 +38,7 @@ test('suggestions, swiping between tabs and drawing on a chat photo', async ({ p
   // Swipe left: Home → Sports → Chat; swipe right goes back.
   await swipe(page, 330, 60);
   await expect(page).toHaveURL(/\/sports$/);
+  await expect(page.getByRole('heading', { name: 'Sports Centre' })).toBeVisible();
   await swipe(page, 330, 60);
   await expect(page).toHaveURL(/\/chat$/);
   await swipe(page, 60, 330);
@@ -73,4 +74,40 @@ test('suggestions, swiping between tabs and drawing on a chat photo', async ({ p
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(canvas).toBeHidden();
   await expect(page.getByRole('button', { name: 'View photo' }).last()).toBeVisible({ timeout: 20_000 });
+});
+
+test('chat wallpapers: a preset for one chat, a photo for all chats; only on this phone', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'phone features');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await signIn(page, 'demo_admin');
+  await page.goto('/chat/room_all');
+  const layer = page.getByTestId('chat-wallpaper');
+  await expect(layer).toHaveCount(0);
+
+  // A preset, for this chat only.
+  await page.getByRole('button', { name: 'Chat wallpaper' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Chat wallpaper' });
+  await dialog.getByRole('button', { name: 'Sunset' }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(layer).toBeVisible();
+  await page.getByLabel('Message', { exact: true }).fill('Nice wallpaper!');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Nice wallpaper!')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('wallpaper-preset.png') });
+  await page.reload();
+  await expect(layer).toBeVisible(); // remembered
+  await page.goto('/chat/room_odomi');
+  await expect(layer).toHaveCount(0); // other chats unchanged
+
+  // A photo for all chats.
+  await page.getByRole('button', { name: 'Chat wallpaper' }).click();
+  await dialog.getByRole('radio', { name: 'All chats' }).click();
+  await dialog.getByLabel('Choose a wallpaper photo').setInputFiles('apps/web/public/icon-512.png');
+  await page.getByRole('button', { name: 'Done' }).first().click(); // crop screen
+  await expect(dialog.getByLabel('Darken photo')).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(layer).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('wallpaper-photo.png') });
+  await page.goto('/chat/room_all');
+  await expect(layer).toBeVisible(); // still its own (Sunset)
 });

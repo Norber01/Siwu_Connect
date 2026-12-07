@@ -1,5 +1,7 @@
 import { useBackToClose } from '../lib/back';
 import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
+import { ChatWallpaperLayer, WallpaperButton } from '../components/ChatWallpaper';
+import { useWallpaper } from '../lib/wallpaper';
 import { useCrop } from '../components/Cropper';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -952,6 +954,7 @@ export function ChatRoomPage() {
   const [text, setText] = useState('');
   const [tagQuery, setTagQuery] = useState<string | null>(null);
   const crop = useCrop();
+  const { wallpaper } = useWallpaper(chatId);
   const [picker, setPicker] = useState(false);
   useBackToClose(picker, () => setPicker(false));
   const saveSticker = useSaveSticker();
@@ -1326,6 +1329,8 @@ export function ChatRoomPage() {
     }
   };
 
+  // A wallpaper is on: short notes on it get a light pill so they stay readable.
+  const papered = !!wallpaper;
   const sendPhoto = async (picked: File | undefined) => {
     if (picked?.type.startsWith('video/')) return sendVideo(picked);
     const file = picked && (await crop(picked, { shapes: ['free', 'square', 'portrait', 'wide'], draw: true, title: 'Edit photo' }));
@@ -1343,7 +1348,8 @@ export function ChatRoomPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col sm:min-h-[calc(100vh-11rem)]">
+    <div className="relative flex min-h-[100dvh] flex-col sm:min-h-[calc(100vh-11rem)]">
+      <ChatWallpaperLayer chatId={chatId} />
       {/* Like WhatsApp: the top of the screen shows who you're talking to (no app banner in a conversation). */}
       <div ref={headerRef} className="sticky top-0 z-20 -mx-4 border-b border-sand-200 bg-white px-4 pt-[calc(8px+env(safe-area-inset-top))] sm:pt-2">
       <PageHeader
@@ -1392,12 +1398,21 @@ export function ChatRoomPage() {
           )
         }
         back
-        actions={chat.type === 'group' ? <GroupMenu chat={chat} info={groupInfo} onInfo={setGroupInfo} /> : undefined}
+        actions={
+          <span className="flex items-center">
+            <WallpaperButton chatId={chatId} />
+            {chat.type === 'group' && <GroupMenu chat={chat} info={groupInfo} onInfo={setGroupInfo} />}
+          </span>
+        }
       />
       </div>
-      {chat.type === 'room' && <p className="mb-2 mt-2 text-xs text-gray-600">Visible to all Siwu Connect members. Be kind — the community rules apply.</p>}
+      {chat.type === 'room' && (
+        <p className={`relative mb-2 mt-2 text-xs text-gray-600 ${papered ? 'self-center rounded-full bg-white/85 px-3 py-1 text-center' : ''}`}>
+          Visible to all Siwu Connect members. Be kind — the community rules apply.
+        </p>
+      )}
       {awaitingMyAnswer && (
-        <div role="status" className="mt-2 rounded-2xl bg-gold-100 p-3 text-sm text-gray-900">
+        <div role="status" className="relative mt-2 rounded-2xl bg-gold-100 p-3 text-sm text-gray-900">
           <p>
             <strong>{other?.displayName ?? 'This member'}</strong> sent you a message request. Read it below, then decide.
           </p>
@@ -1420,12 +1435,12 @@ export function ChatRoomPage() {
         </div>
       )}
       {request?.status === 'pending' && request.from === user.uid && (
-        <p role="status" className="mt-2 rounded-2xl bg-sand-100 p-3 text-sm text-gray-700">
+        <p role="status" className="relative mt-2 rounded-2xl bg-sand-100 p-3 text-sm text-gray-700">
           ⏳ Message request sent. <strong>{other?.displayName ?? 'They'}</strong> will read it and decide whether to accept.
         </p>
       )}
 
-      <div className="flex-1 space-y-2 pb-3">
+      <div className="relative flex-1 space-y-2 pb-3">
         {messages.length >= max && (
           <div className="flex justify-center">
             <Button small variant="secondary" onClick={() => setMax((m) => m + 60)}>
@@ -1433,7 +1448,11 @@ export function ChatRoomPage() {
             </Button>
           </div>
         )}
-        {messages.length === 0 && <p className="py-10 text-center text-sm text-gray-600">No messages yet. Say hello 👋</p>}
+        {messages.length === 0 && (
+          <p className="py-10 text-center text-sm text-gray-600">
+            <span className={papered ? 'rounded-full bg-white/85 px-3 py-1' : ''}>No messages yet. Say hello 👋</span>
+          </p>
+        )}
         {messageList}
         {typingUids.length > 0 && <TypingBubble uids={typingUids} group={chat.type === 'group'} />}
         <div ref={bottom} />
