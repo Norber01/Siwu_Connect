@@ -16,7 +16,8 @@ test('founder runs first-time setup and becomes Super Admin', async ({ page }) =
   // A stranger cannot run it.
   await page.goto('/register');
   await page.getByLabel('Email').fill('stranger@example.com');
-  await page.getByLabel('Password').fill('correct-horse-42');
+  await page.getByLabel('Password', { exact: true }).fill('correct-horse-42');
+  await page.getByLabel('Confirm password').fill('correct-horse-42');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/onboarding/);
   await page.goto('/setup');
@@ -29,7 +30,8 @@ test('founder runs first-time setup and becomes Super Admin', async ({ page }) =
   // The founder signs up, verifies the email, then runs setup.
   await page.goto('/register');
   await page.getByLabel('Email').fill('founder@example.com');
-  await page.getByLabel('Password').fill('correct-horse-42');
+  await page.getByLabel('Password', { exact: true }).fill('correct-horse-42');
+  await page.getByLabel('Confirm password').fill('correct-horse-42');
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByRole('link', { name: /first-time setup/ }).click();
   await expect(page.getByText(/verify your email/)).toBeVisible();
