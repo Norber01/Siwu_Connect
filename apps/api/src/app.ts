@@ -44,7 +44,7 @@ import {
   topicsFor,
   vapidKeys,
 } from './push';
-import { type Caller, deleteAuthUser, verifyIdToken } from './auth';
+import { type Caller, type SignInInfo, deleteAuthUser, lookupSignIn, passwordReset, verifyIdToken } from './auth';
 import { runSetup, setupStatus } from './setup';
 import { runBackup } from './backup';
 import type { Env } from './env';
@@ -1301,6 +1301,59 @@ export function createApp() {
       audit(fs, uid, 'town.edit', `towns/${townId}`, townId, { fields: Object.keys(data).join(',') }),
     ]);
     return c.json({ ok: true });
+  });
+
+  // ---------- sign-in help (Super Admin) ----------
+  // For members who forgot their password or which email they used. The admin sees the email and how the member
+  // signs in, and can send a reset email or get a one-time reset link (to send on WhatsApp). The member chooses the
+  // new password; the admin never sees or sets it. Admin accounts are not reset this way. Every use is audited.
+  const superOnly = (c: { get(k: 'role'): AdminRole }) => {
+    if (c.get('role').role !== 'super_admin') fail(403, 'Only the Super Admin can help members sign in.');
+  };
+  const withProfile = async (fs: Firestore, info: SignInInfo) => {
+    const u = await fs.get<{ displayName?: string; username?: string; hometownId?: string; status?: string }>(`users/${info.uid}`);
+    return {
+      ...info,
+      profile: u ? { displayName: u.data.displayName ?? '', username: u.data.username ?? '', hometownId: u.data.hometownId ?? '', status: u.data.status ?? '' } : null,
+    };
+  };
+  admin.get('/signin', async (c) => {
+    superOnly(c);
+    const fs = c.get('fs');
+    const email = (c.req.query('email') ?? '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) fail(400, 'Type the full email address.');
+    const info = await lookupSignIn(c.env, { email });
+    if (!info) return c.json({ found: false });
+    await fs.commit([audit(fs, c.get('uid'), 'member.signin.lookup', `users/${info.uid}`, '', { by: 'email' })]);
+    return c.json({ found: true, member: await withProfile(fs, info) });
+  });
+  admin.get('/signin/:uid', async (c) => {
+    superOnly(c);
+    const fs = c.get('fs');
+    const uid = c.req.param('uid');
+    const info = await lookupSignIn(c.env, { uid });
+    if (!info) fail(404, 'This member has no sign-in account (it may have been deleted).');
+    await fs.commit([audit(fs, c.get('uid'), 'member.signin.lookup', `users/${uid}`, '')]);
+    return c.json({ found: true, member: await withProfile(fs, info!) });
+  });
+  admin.post('/signin/:uid/reset', async (c) => {
+    superOnly(c);
+    const fs = c.get('fs');
+    const me = c.get('uid');
+    const uid = c.req.param('uid');
+    const input = (await c.req.json().catch(() => ({}))) as { mode?: unknown };
+    const link = input.mode === 'link';
+    if (!link && input.mode !== 'email') fail(400, 'Choose email or link.');
+    const info = await lookupSignIn(c.env, { uid });
+    if (!info) fail(404, 'This member has no sign-in account (it may have been deleted).');
+    if (!info!.email) fail(409, 'This account has no email address, so its password cannot be reset.');
+    if (!info!.providers.includes('password'))
+      fail(409, 'This member signs in with Google, not a password. Tell them to tap "Continue with Google" and pick the same Google account.');
+    if (uid !== me && (await fs.get(`admin_roles/${uid}`))) fail(403, 'Admin accounts reset their own password with "Forgot password?" on the sign-in page.');
+    const url = await passwordReset(c.env, info!.email!, link);
+    if (link && !url) fail(409, 'Could not create the link. Try "Send reset email" instead.');
+    await fs.commit([audit(fs, me, link ? 'member.signin.resetLink' : 'member.signin.resetEmail', `users/${uid}`, '')]);
+    return c.json({ ok: true, ...(link ? { link: url } : {}) });
   });
 
   // ---------- announcements ----------

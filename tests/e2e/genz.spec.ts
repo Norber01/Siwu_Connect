@@ -281,3 +281,38 @@ test('the Super Admin messages anyone straight away and edits town pages', async
   await expect(page.getByText(about)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit town' })).toHaveCount(0);
 });
+
+test('sign-in help: the Super Admin finds a member’s email and gets a reset link for WhatsApp', async ({ page }) => {
+  for (const url of ['http://127.0.0.1:8080', 'http://127.0.0.1:9099']) {
+    await expect.poll(() => fetch(url).then(() => true, () => false), { timeout: 60_000 }).toBe(true);
+  }
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await signIn(page, 'demo_admin');
+  await page.goto('/admin/signin');
+  await page.getByLabel('Name, @username or email').fill('kofi');
+  await page.getByRole('list', { name: 'Members found' }).getByRole('button').first().click();
+  const card = page.getByLabel('Sign-in details');
+  await expect(card.getByText('kofi_mensah@example.com')).toBeVisible();
+  await expect(card.getByText('Email and password')).toBeVisible();
+  await card.getByRole('button', { name: 'Get reset link' }).click();
+  const box = page.getByRole('region', { name: 'Reset link' });
+  await expect(box.getByText(/oobCode=/)).toBeVisible();
+  await expect(box.getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', /wa\.me/);
+  await page.screenshot({ path: '/tmp/claude-0/-home-user-Siwu-Connect/4b624bef-d325-5d04-baaa-9fb8525accaa/scratchpad/signin-help.png', fullPage: true });
+  await card.getByRole('button', { name: 'Send reset email' }).click();
+  await expect(page.getByText('Reset email sent to kofi_mensah@example.com', { exact: false })).toBeVisible();
+  // By email, and an unknown email.
+  await page.getByLabel('Name, @username or email').fill('ama_serwaa@example.com');
+  await page.getByRole('button', { name: 'Look up this email' }).click();
+  await expect(card.getByText('ama_serwaa@example.com')).toBeVisible();
+  await page.getByLabel('Name, @username or email').fill('nobody@example.com');
+  await page.getByRole('button', { name: 'Look up this email' }).click();
+  await expect(page.getByText('No account uses that email.')).toBeVisible();
+  // Members don't get the tab.
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome/);
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/admin/signin');
+  await expect(page.getByLabel('Name, @username or email')).toHaveCount(0);
+});

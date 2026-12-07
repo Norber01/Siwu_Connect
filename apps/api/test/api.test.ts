@@ -537,6 +537,54 @@ describe('group chats', () => {
   });
 });
 
+describe('sign-in help', () => {
+  const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
+  const signUp = async (email: string) => {
+    const r = await fetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+      body: JSON.stringify({ email, password: 'old-password-1' }),
+    });
+    return ((await r.json()) as { localId: string }).localId;
+  };
+
+  it('the Super Admin finds a member’s sign-in email and gets a reset link or sends a reset email', async () => {
+    const email = `forgot${Date.now()}@example.com`;
+    const uid = await signUp(email);
+    await seedUser(uid, 'todzi');
+    // Only the Super Admin.
+    for (const who of ['mod', 'townadmin', 'alice']) {
+      expect((await call('GET', `/admin/signin/${uid}`, who)).status).toBe(403);
+      expect((await call('POST', `/admin/signin/${uid}/reset`, who, { mode: 'link' })).status).toBe(403);
+    }
+    const res = await call('GET', `/admin/signin/${uid}`, 'boss');
+    expect(res.status).toBe(200);
+    const { member } = (await res.json()) as { member: { email: string; providers: string[]; profile: { hometownId: string } } };
+    expect(member).toMatchObject({ email, profile: { hometownId: 'todzi' } });
+    expect(member.providers).toContain('password');
+    // By email (members who forgot which account they made).
+    const byEmail = (await (await call('GET', `/admin/signin?email=${encodeURIComponent(email.toUpperCase())}`, 'boss')).json()) as { found: boolean; member: { uid: string } };
+    expect(byEmail).toMatchObject({ found: true, member: { uid } });
+    expect(await (await call('GET', '/admin/signin?email=nobody%40example.com', 'boss')).json()).toEqual({ found: false });
+    expect((await call('GET', '/admin/signin?email=not-an-email', 'boss')).status).toBe(400);
+    // A one-time link for WhatsApp, or the reset email.
+    const link = (await (await call('POST', `/admin/signin/${uid}/reset`, 'boss', { mode: 'link' })).json()) as { link: string };
+    expect(link.link).toMatch(/^https?:\/\/.*oobCode=/);
+    expect((await call('POST', `/admin/signin/${uid}/reset`, 'boss', { mode: 'email' })).status).toBe(200);
+    expect((await call('POST', `/admin/signin/${uid}/reset`, 'boss', { mode: 'other' })).status).toBe(400);
+    expect(await auditActions()).toEqual(expect.arrayContaining(['member.signin.lookup', 'member.signin.resetLink', 'member.signin.resetEmail']));
+  });
+
+  it('admin accounts and members without an account are not reset this way', async () => {
+    const email = `modx${Date.now()}@example.com`;
+    const uid = await signUp(email);
+    await seedUser(uid, 'odomi');
+    await seedRole(uid, 'moderator');
+    expect((await call('POST', `/admin/signin/${uid}/reset`, 'boss', { mode: 'link' })).status).toBe(403);
+    expect((await call('GET', '/admin/signin/no-such-member', 'boss')).status).toBe(404);
+  });
+});
+
 describe('super admin powers', () => {
   it('the Super Admin edits a group they are in (name, photo, About), not one they are not in', async () => {
     await fs().commit([

@@ -80,7 +80,7 @@ export function AdminPage() {
     { to: 'approvals', label: 'Approvals' },
     { to: 'words', label: 'Siwu words' },
     ...(showCategories ? [{ to: 'categories', label: 'Categories' }] : []),
-    ...(showUsers ? [{ to: 'users', label: 'Users' }, { to: 'testers', label: 'Pilot testers' }] : []),
+    ...(showUsers ? [{ to: 'users', label: 'Users' }, { to: 'signin', label: 'Sign-in help' }, { to: 'testers', label: 'Pilot testers' }] : []),
     ...(showAnnouncements ? [{ to: 'announcements', label: 'Announcements' }] : []),
     ...(superAdmin
       ? [
@@ -123,6 +123,7 @@ export function AdminPage() {
         <Route path="words" element={<WordsTab />} />
         {showCategories && <Route path="categories" element={<CategoriesTab />} />}
         {showUsers && <Route path="users" element={<UsersTab />} />}
+        {showUsers && <Route path="signin" element={<SignInHelpTab />} />}
         {showUsers && <Route path="testers" element={<TestersTab />} />}
         {showAnnouncements && <Route path="announcements" element={<AnnouncementsTab />} />}
         {superAdmin && <Route path="feedback" element={<FeedbackTab />} />}
@@ -1228,5 +1229,214 @@ function FeedbackTab() {
         </li>
       ))}
     </ul>
+  );
+}
+
+// ---------------- Sign-in help (Super Admin) ----------------
+
+interface SignInMember {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  providers: string[];
+  createdAt: number | null;
+  lastSignInAt: number | null;
+  disabled: boolean;
+  profile: { displayName: string; username: string; hometownId: string; status: string } | null;
+}
+
+/**
+ * For members who forgot their password or which email they used: find them by name, @username or email, see the
+ * email they sign in with and how, then send a reset email or get a one-time reset link to send on WhatsApp.
+ * The member chooses the new password; the admin never sees it. Every use is in the audit log.
+ */
+function SignInHelpTab() {
+  const toast = useToast();
+  const [search, setSearch] = useState('');
+  const [member, setMember] = useState<SignInMember | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const term = search.trim();
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(term);
+  const found = useQuery({
+    queryKey: ['admin', 'signinSearch', term],
+    queryFn: () => searchPeople(term, { includeSuspended: true }),
+    enabled: !isEmail && term.length >= 2,
+  });
+
+  const open = async (path: string, key: string) => {
+    setBusy(key);
+    setLink(null);
+    setNotFound(false);
+    try {
+      const r = await api<{ found: boolean; member?: SignInMember }>(path, { method: 'GET' });
+      setMember(r.member ?? null);
+      setNotFound(!r.found);
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const reset = async (mode: 'email' | 'link') => {
+    if (!member) return;
+    setBusy(mode);
+    try {
+      const r = await api<{ link?: string }>(`/admin/signin/${member.uid}/reset`, { json: { mode } });
+      if (mode === 'link') setLink(r.link ?? null);
+      else toast(`Reset email sent to ${member.email}. Ask them to check their inbox and spam folder.`);
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const first = member?.profile?.displayName.split(' ')[0] || 'there';
+  const message = link && member ? `Hello ${first}, here is your Siwu Connect password reset link. Open it, choose a new password, then sign in with ${member.email}:\n${link}` : '';
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(done);
+    } catch {
+      toast('Could not copy. Press and hold to select it instead.', 'error');
+    }
+  };
+  const when = (ms: number | null) => (ms ? `${fullDate(new Date(ms))} (${timeAgo(new Date(ms))})` : '—');
+  const password = member?.providers.includes('password');
+  const google = member?.providers.includes('google.com');
+
+  return (
+    <div className="space-y-3">
+      <Card className="space-y-3 p-4">
+        <h2 className="font-bold text-gray-900">Help a member sign in</h2>
+        <p className="text-sm text-gray-700">
+          For members who forgot their password or which email they used. <strong>First make sure it is really them</strong> (call them, or ask
+          something only they would know). You never see their password; they choose a new one.
+        </p>
+        <TextField
+          label="Name, @username or email"
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setNotFound(false);
+          }}
+          autoCapitalize="none"
+          placeholder="e.g. Kofi, @kofi_mensah or kofi@gmail.com"
+        />
+        {isEmail ? (
+          <Button small busy={busy === 'email-lookup'} onClick={() => void open(`/admin/signin?email=${encodeURIComponent(term)}`, 'email-lookup')}>
+            Look up this email
+          </Button>
+        ) : (
+          term.length >= 2 && (
+            <ul className="divide-y divide-sand-200" aria-label="Members found">
+              {(found.data ?? []).map((p) => (
+                <li key={p.uid}>
+                  <button
+                    type="button"
+                    onClick={() => void open(`/admin/signin/${p.uid}`, p.uid)}
+                    disabled={!!busy}
+                    className="flex w-full items-center gap-3 py-2 text-left hover:bg-sand-50"
+                  >
+                    <Avatar url={p.photoUrl} name={p.displayName} size={36} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{p.displayName}</span>
+                      <span className="block truncate text-xs text-gray-600">
+                        @{p.username} · {townName(p.hometownId)}
+                      </span>
+                    </span>
+                    <span className="text-xs font-bold text-brand-700">{busy === p.uid ? 'Opening…' : 'Open'}</span>
+                  </button>
+                </li>
+              ))}
+              {found.data?.length === 0 && <li className="py-2 text-sm text-gray-600">No member with that name. Try their email instead.</li>}
+            </ul>
+          )
+        )}
+        {notFound && (
+          <Alert>No account uses that email. They may have signed up with another email, or with Google; try their name instead.</Alert>
+        )}
+      </Card>
+
+      {member && (
+        <section aria-label="Sign-in details">
+        <Card className="space-y-3 p-4">
+          <div>
+            <h2 className="font-bold text-gray-900">{member.profile ? member.profile.displayName : 'Account without a profile'}</h2>
+            {member.profile ? (
+              <p className="text-sm text-gray-600">
+                @{member.profile.username} · {townName(member.profile.hometownId)}
+                {member.profile.status === 'suspended' && <span className="ml-1 font-bold text-red-700">· Suspended</span>}
+              </p>
+            ) : (
+              <p className="text-sm text-gray-600">They made an account but never finished setting up their profile.</p>
+            )}
+          </div>
+          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5 text-sm">
+            <dt className="text-gray-600">Email</dt>
+            <dd className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-semibold">{member.email ?? '—'}</span>
+              {member.email && (
+                <button type="button" className="shrink-0 text-xs font-bold text-brand-700" onClick={() => void copy(member.email!, 'Email copied.')}>
+                  Copy
+                </button>
+              )}
+            </dd>
+            <dt className="text-gray-600">Signs in with</dt>
+            <dd className="font-semibold">{[password && 'Email and password', google && 'Google'].filter(Boolean).join(' · ') || '—'}</dd>
+            <dt className="text-gray-600">Email confirmed</dt>
+            <dd>{member.emailVerified ? 'Yes' : 'No'}</dd>
+            <dt className="text-gray-600">Joined</dt>
+            <dd>{when(member.createdAt)}</dd>
+            <dt className="text-gray-600">Last signed in</dt>
+            <dd>{when(member.lastSignInAt)}</dd>
+          </dl>
+          {member.disabled && <Alert>This sign-in account is switched off in Firebase.</Alert>}
+          {google && !password && (
+            <Alert>
+              They sign in with <strong>Google</strong>, so there is no password to reset. Tell them to tap <strong>Continue with Google</strong> and pick
+              the Google account <strong>{member.email}</strong>.
+            </Alert>
+          )}
+          {password && (
+            <div className="flex flex-wrap gap-2">
+              <Button small variant="secondary" icon="message" busy={busy === 'email'} disabled={!!busy} onClick={() => void reset('email')}>
+                Send reset email
+              </Button>
+              <Button small icon="copy" busy={busy === 'link'} disabled={!!busy} onClick={() => void reset('link')}>
+                Get reset link
+              </Button>
+            </div>
+          )}
+          {link && (
+            <div className="space-y-2 rounded-xl bg-gold-100 p-3" role="region" aria-label="Reset link">
+              <p className="text-sm text-gray-900">
+                Send this to <strong>{first}</strong> privately. It works <strong>once</strong> and stops working after about an hour. Anyone with
+                it can change the password, so never post it in a group.
+              </p>
+              <p className="break-all rounded-lg bg-white p-2 font-mono text-xs text-gray-800">{link}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button small variant="secondary" onClick={() => void copy(message, 'Message with the link copied.')}>
+                  Copy message
+                </Button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center rounded-full bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700"
+                >
+                  Send on WhatsApp
+                </a>
+              </div>
+            </div>
+          )}
+        </Card>
+        </section>
+      )}
+    </div>
   );
 }
