@@ -341,13 +341,16 @@ test('full-screen videos: swipe up for the next one', async ({ page }, info) => 
   await page.getByRole('link', { name: '▶ Videos' }).click();
   const viewer = page.getByRole('region', { name: 'Videos' });
   await expect(viewer).toBeVisible();
-  await expect(viewer.getByText('Video one')).toBeInViewport();
-  await page.screenshot({ path: '/tmp/claude-0/videos.png' });
+  // Videos come in a shuffled order (a new one each visit): read the order on screen.
+  const captions = viewer.getByText(/^Video (one|two|todzi)$/);
+  await expect(captions).toHaveCount(3);
+  const order = await captions.allTextContents();
+  await expect(viewer.getByText(order[0]!, { exact: true })).toBeInViewport();
   // Swipe up → the next video fills the screen.
   await page.mouse.move(200, 400);
   await page.mouse.wheel(0, 900);
-  await expect(viewer.getByText('Video two')).toBeInViewport();
-  await expect(viewer.getByText('Video one')).not.toBeInViewport();
+  await expect(viewer.getByText(order[1]!, { exact: true })).toBeInViewport();
+  await expect(viewer.getByText(order[0]!, { exact: true })).not.toBeInViewport();
   // Kofi's town's own videos are included; other towns' town-only videos are not.
   await expect(viewer.getByText('Video todzi')).toHaveCount(1);
   await expect(viewer.getByText('Video sokpo')).toHaveCount(0);

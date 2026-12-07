@@ -795,6 +795,17 @@ export async function sendMessage(
   if (!chatId.startsWith('room_') || /(^|\s)@[A-Za-z0-9_]{3}/.test(text)) ping('message', `chats/${chatId}/messages/${ref.id}`);
 }
 
+/** How long after sending a message its text can still be edited (also in the database rules). */
+export const EDIT_WINDOW_MS = 15 * 60_000;
+
+/** Edits the text of my own message (within 15 minutes); the chat preview follows when it is the last message. */
+export async function editMessage(db: Firestore, chatId: string, messageId: string, text: string, isLast: boolean): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'chats', chatId, 'messages', messageId), { text, editedAt: serverTimestamp() });
+  if (isLast) batch.update(doc(db, 'chats', chatId), new FieldPath('lastMessage', 'text'), text.slice(0, 120));
+  await batch.commit();
+}
+
 export async function deleteMessage(db: Firestore, chatId: string, messageId: string, hadAudio = false, hadVideo = false): Promise<void> {
   await updateDoc(doc(db, 'chats', chatId, 'messages', messageId), {
     status: 'deleted',

@@ -316,3 +316,46 @@ test('sign-in help: the Super Admin finds a member’s email and gets a reset li
   await page.goto('/admin/signin');
   await expect(page.getByLabel('Name, @username or email')).toHaveCount(0);
 });
+
+test('editing my own chat message: Edit, change the text, Send; it shows "edited"', async ({ page }) => {
+  for (const url of ['http://127.0.0.1:8080', 'http://127.0.0.1:9099']) {
+    await expect.poll(() => fetch(url).then(() => true, () => false), { timeout: 60_000 }).toBe(true);
+  }
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const tag = Date.now().toString(36);
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/chat/grp_demofamily');
+  await page.getByPlaceholder('Message', { exact: true }).fill(`Meet at 5 ${tag}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const bubble = page.locator('[data-message]').filter({ hasText: `Meet at 5 ${tag}` }).first();
+  await expect(bubble).toBeVisible();
+  await bubble.click({ button: 'right' });
+  await page.getByRole('menu', { name: 'Message options' }).getByRole('menuitem', { name: 'Edit' }).click();
+  await expect(page.getByRole('status', { name: 'Editing message' })).toBeVisible();
+  await expect(page.getByPlaceholder('Message', { exact: true })).toHaveValue(`Meet at 5 ${tag}`);
+  await page.getByPlaceholder('Message', { exact: true }).fill(`Meet at 6 ${tag}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const edited = page.locator('[data-message]').filter({ hasText: `Meet at 6 ${tag}` }).first();
+  await expect(edited).toBeVisible();
+  await expect(page.getByText(/^edited ·/).last()).toBeVisible();
+  await expect(page.getByText(`Meet at 5 ${tag}`)).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'Editing message' })).toHaveCount(0);
+  await expect(page.getByPlaceholder('Message', { exact: true })).toHaveValue('');
+  // The chat list shows the new text.
+  await page.goto('/chat');
+  await expect(page.getByText(`Meet at 6 ${tag}`).first()).toBeVisible();
+  // Other people's messages have no Edit.
+  await signInAs(page, 'ama_serwaa');
+  await page.goto('/chat/grp_demofamily');
+  await page.locator('[data-message]').filter({ hasText: `Meet at 6 ${tag}` }).first().click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Message options' });
+  await expect(menu.getByRole('menuitem', { name: 'Reply' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
+});
+
+async function signInAs(page: Page, username: string) {
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome/);
+  await signIn(page, username);
+}

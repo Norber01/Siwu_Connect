@@ -21,7 +21,7 @@ import { api } from '../lib/api';
 import { useTownInfo } from '../lib/towns';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
-import { MESSAGE_REACTIONS, answerMessageRequest, clearChat, deleteMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
+import { EDIT_WINDOW_MS, MESSAGE_REACTIONS, answerMessageRequest, clearChat, deleteMessage, editMessage, markChatRead, openDm, reactToMessage, sendMessage, setTyping } from '../lib/ops';
 import { activeLabel, isOnline } from '../lib/activity';
 import { useFriendships } from '../lib/friends';
 import { VoicePlayer, VoiceRecorder, canRecordVoice } from '../components/voice';
@@ -70,6 +70,8 @@ interface Message {
   videoPosterUrl?: string | null;
   /** Forwarded from another chat. */
   forwarded?: boolean;
+  /** Set when the sender edited the text (shown as "edited"). */
+  editedAt?: unknown;
   reactions?: Record<string, string>;
   status: 'sent' | 'deleted' | 'removed';
   createdAt: Date | null;
@@ -970,6 +972,8 @@ export function ChatRoomPage() {
   const friends = useFriendships();
   const bottom = useRef<HTMLDivElement>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  // Editing one of my own messages: its text is in the box and Send saves the change.
+  const [editing, setEditing] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
   const download = useDownload();
   const [attaching, setAttaching] = useState(false);
@@ -1211,6 +1215,24 @@ export function ChatRoomPage() {
             ...(m.stickerUrl && m.status === 'sent'
               ? [{ label: 'Save to my stickers', icon: 'star' as const, onSelect: () => void saveStickerRef.current(m.stickerUrl!) }]
               : []),
+            ...(m.senderId === user.uid && m.status === 'sent' && canEdit(m)
+              ? [
+                  {
+                    label: 'Edit',
+                    icon: 'edit' as const,
+                    onSelect: () => {
+                      setReplyTo(null);
+                      setEditing(m);
+                      setText(m.text);
+                      requestAnimationFrame(() => {
+                        const el = document.getElementById('chat-input') as HTMLTextAreaElement | null;
+                        el?.focus();
+                        el?.setSelectionRange(m.text.length, m.text.length);
+                      });
+                    },
+                  },
+                ]
+              : []),
             ...(m.senderId === user.uid && m.status === 'sent'
               ? [
                   {
@@ -1255,7 +1277,37 @@ export function ChatRoomPage() {
       toast(/permission/i.test(String(e)) ? 'Slow down a little — one message per second.' : friendlyError(e), 'error');
     }
   };
+  const saveEdit = async (m: Message) => {
+    const body = text.trim();
+    if (!body) {
+      toast('A message cannot be empty. To remove it, hold it and tap Delete message.', 'error');
+      return;
+    }
+    if (body === m.text) {
+      cancelEdit();
+      return;
+    }
+    if (!canEdit(m)) {
+      toast('Messages can only be edited within 15 minutes of sending.', 'error');
+      cancelEdit();
+      return;
+    }
+    setSending(true);
+    try {
+      await editMessage(db, chatId, m.id, body, chat.lastMessage?.id === m.id);
+      cancelEdit();
+    } catch (e) {
+      toast(/permission/i.test(String(e)) ? 'Could not edit: messages can only be edited within 15 minutes of sending.' : friendlyError(e), 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+  const cancelEdit = () => {
+    setEditing(null);
+    setText('');
+  };
   const send = async (imageUrl: string | null = null, video: { url: string; posterUrl: string | null } | null = null) => {
+    if (editing && !imageUrl && !video) return saveEdit(editing);
     const body = text.trim();
     const media = !!imageUrl || !!video;
     if (!body && !media) return;
@@ -1460,7 +1512,8 @@ export function ChatRoomPage() {
       </div>
 
       <div className="sticky bottom-0 -mx-4 border-t border-sand-200 bg-white px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
-        {replyTo && canSend && <ReplyPreview m={replyTo} me={user.uid} onCancel={() => setReplyTo(null)} />}
+        {replyTo && canSend && !editing && <ReplyPreview m={replyTo} me={user.uid} onCancel={() => setReplyTo(null)} />}
+        {editing && canSend && <EditPreview m={editing} onCancel={cancelEdit} />}
         {videoProgress !== null && (
           <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-sand-100" role="progressbar" aria-label="Sending video" aria-valuenow={Math.round(videoProgress * 100)}>
             <div className="h-full bg-brand-600 transition-[width]" style={{ width: `${Math.round(videoProgress * 100)}%` }} />
@@ -1751,6 +1804,25 @@ function TypingBubble({ uids, group, indent }: { uids: string[]; group: boolean;
 /** A short description of a message without text (for reply quotes). */
 function describe(m: Message): string {
   return m.videoUrl ? '🎥 Video' : m.audioUrl ? '🎤 Voice note' : m.sticker || m.stickerUrl ? '😀 Sticker' : m.post ? '📝 Shared a post' : '📷 Photo';
+}
+
+/** Whether my message's text can still be edited: a text message, not forwarded or a sticker, within 15 minutes. */
+function canEdit(m: Message): boolean {
+  return !!m.text && !m.sticker && !m.stickerUrl && !m.forwarded && !!m.createdAt && Date.now() - m.createdAt.getTime() < EDIT_WINDOW_MS;
+}
+
+function EditPreview({ m, onCancel }: { m: Message; onCancel: () => void }) {
+  return (
+    <div className="mb-2 flex items-start gap-2 rounded-xl border-l-4 border-gold-600 bg-gold-100 px-3 py-2" role="status" aria-label="Editing message">
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-bold text-gold-800">✏️ Editing message</span>
+        <span className="block truncate text-sm text-gray-700">{m.text}</span>
+      </span>
+      <button type="button" onClick={onCancel} className="rounded-full px-2 text-lg leading-none text-gray-600" aria-label="Cancel editing">
+        ×
+      </button>
+    </div>
+  );
 }
 
 function ReplyPreview({ m, me, onCancel }: { m: Message; me: string; onCancel: () => void }) {
@@ -2121,6 +2193,7 @@ function Bubble({
           </div>
         )}
         <span className="mx-1 mt-0.5 text-[11px] text-gray-500">
+          {m.status === 'sent' && !!m.editedAt && <span className="italic">edited · </span>}
           {m.createdAt ? m.createdAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'sending…'}
           {seen && <span className={seen === 'Seen' ? ' font-semibold text-brand-600' : ''}> · {seen === 'Seen' ? '✓✓ Seen' : '✓ Sent'}</span>}
         </span>

@@ -849,6 +849,14 @@ service cloud.firestore {
           && d().request.keys().hasOnly(['from', 'status'])
           && d().request.from == resource.data.request.from
           && d().request.status in ['accepted', 'declined'])
+      // The chat preview follows an edit of the last message (only its text, together with the edit itself).
+        || (isActive() && canUseChat(resource.data)
+        && resource.data.get('lastMessage', null) != null
+        && resource.data.lastMessage.senderId == me()
+        && changed().hasOnly(['lastMessage'])
+        && d().lastMessage.diff(resource.data.lastMessage).affectedKeys().hasOnly(['text'])
+        && str(d().lastMessage.text, 0, 120)
+        && getAfter(msgPath(chatId, resource.data.lastMessage.id)).data.get('editedAt', null) == request.time)
       // The chat preview moves together with a new message the caller just sent.
         || (isActive() && canUseChat(resource.data)
         && changed().hasOnly(['lastMessage', 'updatedAt'])
@@ -904,6 +912,16 @@ service cloud.firestore {
           && changed().hasOnly(['status', 'text', 'imageUrl', 'audioUrl', 'videoUrl', 'videoPosterUrl'])
           && d().status == 'deleted' && d().text == '' && d().imageUrl == null && d().get('audioUrl', null) == null
           && d().get('videoUrl', null) == null && d().get('videoPosterUrl', null) == null)
+          // The sender edits the text of their own message within 15 minutes of sending it (shown as "edited").
+          || (isActive() && resource.data.senderId == me() && resource.data.status == 'sent'
+            && canUseChat(get(chatPath(chatId)).data)
+            && changed().hasOnly(['text', 'editedAt'])
+            && d().editedAt == request.time
+            && request.time < resource.data.createdAt + duration.value(15, 'm')
+            && resource.data.text.size() > 0
+            && resource.data.get('sticker', null) == null && resource.data.get('stickerUrl', null) == null
+            && resource.data.get('forwarded', false) != true
+            && str(d().text, 1, 10000))
           // Anyone in the chat can react with one emoji (or take it back); only their own reaction changes.
           || (isActive() && canUseChat(get(chatPath(chatId)).data) && resource.data.status == 'sent'
             && changed().hasOnly(['reactions'])

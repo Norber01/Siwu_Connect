@@ -855,6 +855,30 @@ describe('chat', () => {
     await assertFails(getDocs(collection(db('mod2'), 'chats', 'room_odomi', 'messages')));
   });
 
+  it('editing my own message within 15 minutes; the chat preview follows; nobody else and nothing else', async () => {
+    await assertSucceeds(ops.sendMessage(db('alice'), 'alice', 'room_odomi', 'See you at 5', null));
+    const mine = (await getDocs(query(collection(db('alice'), 'chats', 'room_odomi', 'messages'), where('senderId', '==', 'alice')))).docs[0]!;
+    await assertSucceeds(ops.editMessage(db('alice'), 'room_odomi', mine.id, 'See you at 6', true));
+    const after = (await getDoc(doc(db('alice'), 'chats', 'room_odomi', 'messages', mine.id))).data()!;
+    expect(after.text).toBe('See you at 6');
+    expect(after.editedAt).toBeTruthy();
+    expect((await getDoc(doc(db('alice'), 'chats', 'room_odomi'))).data()!.lastMessage.text).toBe('See you at 6');
+    // Not someone else's message; not empty; not other fields; the preview alone can't be changed.
+    await seedUser('odo2', 'odomi');
+    await assertFails(ops.editMessage(db('odo2'), 'room_odomi', mine.id, 'Hacked', false));
+    await assertFails(ops.editMessage(db('alice'), 'room_odomi', mine.id, '', false));
+    await assertFails(updateDoc(doc(db('alice'), 'chats', 'room_odomi', 'messages', mine.id), { text: 'x', imageUrl: 'https://evil.example/x.png', editedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db('alice'), 'chats', 'room_odomi'), { 'lastMessage.text': 'Fake preview' }));
+    // Not after 15 minutes, not stickers or forwarded messages.
+    const old = Timestamp.fromMillis(Date.now() - 16 * 60_000);
+    await seed((a) => setDoc(doc(a, 'chats', 'room_odomi', 'messages', 'old1'), { senderId: 'alice', text: 'Old', imageUrl: null, status: 'sent', createdAt: old }));
+    await seed((a) => setDoc(doc(a, 'chats', 'room_odomi', 'messages', 'fw1'), { senderId: 'alice', text: 'Fwd', imageUrl: null, status: 'sent', forwarded: true, createdAt: Timestamp.now() }));
+    await seed((a) => setDoc(doc(a, 'chats', 'room_odomi', 'messages', 'st1'), { senderId: 'alice', text: '', sticker: 'akwaaba', imageUrl: null, status: 'sent', createdAt: Timestamp.now() }));
+    await assertFails(ops.editMessage(db('alice'), 'room_odomi', 'old1', 'Changed', false));
+    await assertFails(ops.editMessage(db('alice'), 'room_odomi', 'fw1', 'Changed', false));
+    await assertFails(ops.editMessage(db('alice'), 'room_odomi', 'st1', 'Changed', false));
+  });
+
   it('the Super Admin messages anyone without a friend request; others cannot open such a chat', async () => {
     await seedUser('chief', 'sokpo');
     await seedRole('chief', 'super_admin');
