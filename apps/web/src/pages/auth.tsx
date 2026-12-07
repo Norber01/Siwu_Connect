@@ -182,6 +182,7 @@ export function LoginPage() {
 export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -190,6 +191,10 @@ export function RegisterPage() {
     e.preventDefault();
     if (password.length < 8) {
       setError('Choose a password with at least 8 characters.');
+      return;
+    }
+    if (confirm !== password) {
+      setError('The two passwords are not the same. Type them again.');
       return;
     }
     setBusy(true);
@@ -224,6 +229,15 @@ export function RegisterPage() {
           hint="At least 8 characters."
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+        />
+        <TextField
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          required
+          hint={confirm && confirm !== password ? 'Not the same as the password above yet.' : 'Type the same password again.'}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
         />
         {error && <Alert>{error}</Alert>}
         <Button type="submit" className="w-full" busy={busy}>
