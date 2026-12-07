@@ -31,7 +31,20 @@ async function readPage(constraints: QueryConstraint[], cursor: Cursor): Promise
   return { posts: snap.docs.map(toPost), next: snap.docs.length === 40 ? snap.docs[snap.docs.length - 1]! : 'end' };
 }
 
-/** Videos for all of Akpafu plus my town's own videos, newest first (posts without a video are skipped). */
+/** A new random order every time (Fisher–Yates). */
+function shuffle<T>(list: T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/**
+ * Videos for all of Akpafu plus my town's own videos (posts without a video are skipped), shuffled: each time the
+ * videos load (opening, refreshing) they come in a new order, not newest first.
+ */
 async function fetchVideoPage(townId: string, c: VideoCursor): Promise<{ items: Post[]; cursor: VideoCursor | null }> {
   const [all, town] = await Promise.all([
     readPage([where('visibility', '==', 'akpafu'), where('status', '==', 'published')], c.all),
@@ -39,10 +52,9 @@ async function fetchVideoPage(townId: string, c: VideoCursor): Promise<{ items: 
   ]);
   const seen = new Set<string>();
   const items = [...all.posts, ...town.posts]
-    .filter((p) => p.media.some((m) => m.type === 'video') && !seen.has(p.id) && seen.add(p.id))
-    .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+    .filter((p) => p.media.some((m) => m.type === 'video') && !seen.has(p.id) && seen.add(p.id));
   const cursor = all.next === 'end' && town.next === 'end' ? null : { all: all.next, town: town.next };
-  return { items, cursor };
+  return { items: shuffle(items), cursor };
 }
 
 /**
@@ -60,13 +72,17 @@ export function VideosPage() {
     queryFn: ({ pageParam }) => fetchVideoPage(profile.hometownId, pageParam),
     initialPageParam: { all: null, town: null } as VideoCursor,
     getNextPageParam: (last) => last.cursor,
+    // A fresh shuffle each visit, and never a reshuffle while watching (the order must not jump mid-video).
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
   });
   const fromFeed = (pages.data?.pages ?? []).flatMap((p) => p.items);
   const first = start.data && start.data.media.some((m) => m.type === 'video') ? [start.data] : [];
   const posts = [...first, ...fromFeed.filter((p) => p.id !== first[0]?.id)];
 
   const likes = useQuery({
-    queryKey: ['videoLikes', posts.map((p) => p.id).join(',')],
+    queryKey: ['videoLikes', posts.map((p) => p.id).sort().join(',')],
     queryFn: () => fetchMyLikes(user.uid, posts.map((p) => p.id)),
     enabled: posts.length > 0,
   });
