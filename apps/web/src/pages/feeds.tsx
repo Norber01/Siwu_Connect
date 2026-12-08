@@ -2,6 +2,7 @@ import { PushPrompt } from '../components/PushSettings';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { TOWNS, isTownId, townName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
+import { useCanSeePost } from '../lib/visibility';
 import { Announcements, CreatePostPrompt, Feed, QuickActions, UpcomingEvents } from '../components/Feed';
 import { TownChips } from '../components/TownChips';
 import { TownBanner, TownPicture } from '../components/TownBanner';
@@ -18,6 +19,7 @@ import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
 import { friendlyError } from '../lib/util';
 
 export function HomePage() {
+  const { profile } = useMe();
   const [params, setParams] = useSearchParams();
   const requested = params.get('town');
   // Opens on the All Akpafu feed; the town tabs switch to one town.
@@ -46,7 +48,7 @@ export function HomePage() {
       {selected === 'all' ? (
         <Feed
           key="all"
-          feed={{ kind: 'akpafu' }}
+          feed={{ kind: 'akpafu', townId: profile.hometownId }}
           emptyTitle="No posts yet"
           emptyText="Public posts from all five towns will appear here."
         />
@@ -129,6 +131,7 @@ export function TownPage() {
 export function TagPage() {
   const { tag = '' } = useParams();
   const { user, blocked } = useMe();
+  const canSee = useCanSeePost();
   const q = useQuery({
     queryKey: ['tag', tag],
     queryFn: async () => {
@@ -150,7 +153,7 @@ export function TagPage() {
       ) : (
         <div className="-mx-4 border-t border-sand-200 px-4">
           {q.data.items
-            .filter((p) => !blocked.has(p.authorId))
+            .filter((p) => !blocked.has(p.authorId) && canSee(p))
             .map((p) => (
               <PostCard key={p.id} post={p} liked={q.data.liked.get(p.id) ?? null} />
             ))}

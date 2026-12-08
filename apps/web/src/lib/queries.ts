@@ -11,7 +11,12 @@ import {
   getDocs,
   getDocsFromCache,
   limit,
+  and,
+  or,
   orderBy,
+  type QueryCompositeFilterConstraint,
+  type QueryFieldFilterConstraint,
+  type QueryNonFilterConstraint,
   query,
   startAfter,
   where,
@@ -42,17 +47,28 @@ import {
   type RoleAssignment,
 } from './types';
 
-export type Feed = { kind: 'town'; townId: string } | { kind: 'akpafu' } | { kind: 'author'; uid: string };
+/** `akpafu.townId`: the member's hometown, whose "This town only" posts are included in their All Akpafu feed. */
+export type Feed = { kind: 'town'; townId: string } | { kind: 'akpafu'; townId?: string } | { kind: 'author'; uid: string };
 
 export interface Page<T> {
   items: T[];
   cursor: DocumentSnapshot | null;
 }
 
-function feedConstraints(feed: Feed): QueryConstraint[] {
-  if (feed.kind === 'town') return [where('townId', '==', feed.townId)];
-  if (feed.kind === 'akpafu') return [where('visibility', '==', 'akpafu')];
-  return [where('authorId', '==', feed.uid)];
+/**
+ * Which posts a feed reads, plus `more` conditions. All Akpafu: every public post, and (with `townId`) the member's own
+ * town's "This town only" posts too. Other towns' town-only posts are left out of a member's view (lib/visibility.ts).
+ */
+function feedFilter(feed: Feed, ...more: QueryFieldFilterConstraint[]): QueryCompositeFilterConstraint {
+  const base =
+    feed.kind === 'town'
+      ? where('townId', '==', feed.townId)
+      : feed.kind === 'akpafu'
+        ? feed.townId
+          ? or(where('visibility', '==', 'akpafu'), where('townId', '==', feed.townId))
+          : where('visibility', '==', 'akpafu')
+        : where('authorId', '==', feed.uid);
+  return and(base, ...more);
 }
 
 /** Town and All-Akpafu feeds read this many recent posts at a time and order them (see mix.ts). */
@@ -70,9 +86,9 @@ export async function fetchFeedPage(
 ): Promise<Page<Post>> {
   const mixed = feed.kind !== 'author' && order === 'top'; // a member's profile stays newest first
   const size = feed.kind !== 'author' ? MIX_PAGE : LIMITS.feedPageSize;
-  const constraints = [...feedConstraints(feed), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(size)];
-  if (cursor) constraints.push(startAfter(cursor));
-  const q = query(collection(db, 'posts'), ...constraints);
+  const rest: QueryNonFilterConstraint[] = [orderBy('createdAt', 'desc'), limit(size)];
+  if (cursor) rest.push(startAfter(cursor));
+  const q = query(collection(db, 'posts'), feedFilter(feed, where('status', '==', 'published')), ...rest);
   const snap = fromCache ? await getDocsFromCache(q) : await getDocs(q);
   const items = snap.docs.map(toPost);
   // The next page continues after the oldest post read, whatever order they are shown in.
@@ -87,7 +103,7 @@ export async function fetchFeedPage(
  */
 export async function fetchPinned(feed: Feed): Promise<Post[]> {
   if (feed.kind === 'author') return [];
-  const inFeed = (p: Post) => (feed.kind === 'akpafu' ? p.visibility === 'akpafu' : p.visibility === 'akpafu' || p.townId === feed.townId);
+  const inFeed = (p: Post) => p.visibility === 'akpafu' || p.townId === feed.townId;
   const officialQ = getDocs(
     query(collection(db, 'posts'), where('official', '==', true), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(12)),
   ).then(
@@ -97,9 +113,7 @@ export async function fetchPinned(feed: Feed): Promise<Post[]> {
   const snap = await getDocs(
     query(
       collection(db, 'posts'),
-      ...feedConstraints(feed),
-      where('status', '==', 'published'),
-      where('pinned', '==', true),
+      feedFilter(feed, where('status', '==', 'published'), where('pinned', '==', true)),
       orderBy('createdAt', 'desc'),
       limit(3),
     ),

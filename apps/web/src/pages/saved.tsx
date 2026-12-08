@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMe } from '../auth/AuthProvider';
+import { useCanSeePost } from '../lib/visibility';
 import { useBookmarks } from '../lib/bookmarks';
 import { fetchMyLikes, fetchSavedPosts } from '../lib/queries';
 import { friendlyError } from '../lib/util';
@@ -9,6 +10,7 @@ import { EmptyState, ErrorState, PageHeader, PageSpinner } from '../components/u
 /** Posts you saved with "Save post" (only you can see this list). */
 export function SavedPage() {
   const { user, blocked } = useMe();
+  const canSee = useCanSeePost();
   const marks = useBookmarks();
   const q = useQuery({
     queryKey: ['saved', user.uid, marks.size],
@@ -32,7 +34,7 @@ export function SavedPage() {
       ) : (
         <div className="-mx-4 border-t border-sand-200 px-4">
           {q.data.items
-            .filter((p) => !blocked.has(p.authorId))
+            .filter((p) => !blocked.has(p.authorId) && canSee(p))
             .map((p) => (
               <PostCard key={p.id} post={p} liked={q.data.liked.get(p.id) ?? null} />
             ))}

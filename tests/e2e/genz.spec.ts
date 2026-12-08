@@ -359,3 +359,67 @@ async function signInAs(page: Page, username: string) {
   await expect(page).toHaveURL(/\/welcome/);
   await signIn(page, username);
 }
+
+test('town-only posts: in my own town’s and the All Akpafu feed for me; other towns’ stay hidden', async ({ page }) => {
+  for (const url of ['http://127.0.0.1:8080', 'http://127.0.0.1:9099']) {
+    await expect.poll(() => fetch(url).then(() => true, () => false), { timeout: 60_000 }).toBe(true);
+  }
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const tag = Date.now().toString(36);
+  const now = Date.now();
+  const posts = [
+    ['pub', 'akpafu', 'mempeasem', `Public from Mempeasem ${tag}`],
+    ['memonly', 'town', 'mempeasem', `Mempeasem only ${tag}`],
+    ['todonly', 'town', 'todzi', `Todzi only ${tag}`],
+  ];
+  const writes = posts.map(([id, visibility, townId, text], i) => ({
+    update: {
+      name: `projects/demo-siwu/databases/(default)/documents/posts/vis_${id}_${tag}`,
+      fields: {
+        authorId: { stringValue: 'someone_else' },
+        townId: { stringValue: townId! },
+        text: { stringValue: text! },
+        visibility: { stringValue: visibility! },
+        status: { stringValue: 'published' },
+        pinned: { booleanValue: false },
+        reactionCount: { integerValue: '0' },
+        commentCount: { integerValue: '0' },
+        reactions: { mapValue: { fields: {} } },
+        media: { arrayValue: { values: [] } },
+        createdAt: { timestampValue: new Date(now - i * 1000).toISOString() },
+      },
+    },
+  }));
+  const r = await fetch('http://127.0.0.1:8080/v1/projects/demo-siwu/databases/(default)/documents:commit', {
+    method: 'POST',
+    headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
+    body: JSON.stringify({ writes }),
+  });
+  expect(r.ok).toBe(true);
+
+  // Kofi is from Todzi.
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/');
+  await expect(page.getByText(`Public from Mempeasem ${tag}`)).toBeVisible();
+  await expect(page.getByText(`Todzi only ${tag}`)).toBeVisible(); // his own town's town-only post, in All Akpafu
+  await expect(page.getByText(`Mempeasem only ${tag}`)).toHaveCount(0);
+  // Another town's tab: only its public posts.
+  await page.goto('/?town=mempeasem');
+  await expect(page.getByText(`Public from Mempeasem ${tag}`)).toBeVisible();
+  await expect(page.getByText(`Mempeasem only ${tag}`)).toHaveCount(0);
+  // Opening a link to it: not shown.
+  await page.goto(`/p/vis_memonly_${tag}`);
+  await expect(page.getByText('Only for Akpafu Mempeasem')).toBeVisible();
+  await expect(page.getByText(`Mempeasem only ${tag}`)).toHaveCount(0);
+
+  // Ama is from Mempeasem: she sees it in All Akpafu, but not Todzi's.
+  await signInAs(page, 'ama_serwaa');
+  await page.goto('/');
+  await expect(page.getByText(`Mempeasem only ${tag}`)).toBeVisible();
+  await expect(page.getByText(`Todzi only ${tag}`)).toHaveCount(0);
+
+  // The Super Admin looks after every town: sees it on the town's tab.
+  await signInAs(page, 'demo_admin');
+  await page.goto('/?town=todzi');
+  await expect(page.getByText(`Todzi only ${tag}`)).toBeVisible();
+});

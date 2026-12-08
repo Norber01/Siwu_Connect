@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query';
 import { LIMITS, type PostVisibility, TOWNS, type TownId, canModerate, isTownId, myTowns, postSchema, postTextSchema, townName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
+import { useCanSeePost } from '../lib/visibility';
 import { db } from '../lib/firebase';
 import { useInvalidatePosts } from '../lib/hooks';
 import { type MediaItem, createPost, editPost, extractMentions } from '../lib/ops';
@@ -281,6 +282,7 @@ export function EditPostPage() {
 export function PostDetailPage() {
   const { postId = '' } = useParams();
   const { user, profile, role } = useMe();
+  const canSee = useCanSeePost();
   const q = useQuery({
     queryKey: ['post', postId],
     queryFn: async () => {
@@ -293,6 +295,16 @@ export function PostDetailPage() {
   if (q.isPending) return <PageSpinner />;
   if (q.isError) return <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />;
   const post = q.data.post;
+  if (post && post.status !== 'deleted' && !canSee(post)) {
+    return (
+      <div>
+        <PageHeader title="Post" back />
+        <EmptyState title={`Only for ${townName(post.townId)}`} icon="towns">
+          This post was shared only with members from {townName(post.townId)}.
+        </EmptyState>
+      </div>
+    );
+  }
   if (!post || post.status === 'deleted') {
     return (
       <div>

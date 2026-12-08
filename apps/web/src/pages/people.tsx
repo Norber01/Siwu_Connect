@@ -9,6 +9,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useQuery } from '@tanstack/react-query';
 import { COUNTRIES, RESIDENCE_OPTIONS, ROLE_LABELS, TOWNS, canSuspend, hasAdminAccess, isSuperAdmin, profileSchema, townName, townShortName } from '@siwu/shared';
 import { useAuth, useMe } from '../auth/AuthProvider';
+import { useCanSeePost } from '../lib/visibility';
 import { api } from '../lib/api';
 import { db } from '../lib/firebase';
 import { blockUser, setBirthday, setHomeVisit, unblockUser, updateBio, updateProfile } from '../lib/ops';
@@ -293,6 +294,7 @@ export function ProfilePage() {
 
 export function SearchPage() {
   const { user, blocked } = useMe();
+  const canSee = useCanSeePost();
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
   const term = params.get('q') ?? '';
@@ -380,10 +382,10 @@ export function SearchPage() {
       ) : active.isError ? (
         <ErrorState message={friendlyError(active.error)} onRetry={() => active.refetch()} />
       ) : tab === 'posts' ? (
-        posts.data!.items.filter((p) => !blocked.has(p.authorId)).length ? (
+        posts.data!.items.filter((p) => !blocked.has(p.authorId) && canSee(p)).length ? (
           <div className="-mx-4 border-t border-sand-200 px-4">
             {posts.data!.items
-              .filter((p) => !blocked.has(p.authorId))
+              .filter((p) => !blocked.has(p.authorId) && canSee(p))
               .map((p) => (
                 <PostCard key={p.id} post={p} liked={posts.data!.liked.get(p.id) ?? null} />
               ))}
@@ -1063,10 +1065,11 @@ function ProfileTabs({ uid, isMe }: { uid: string; isMe: boolean }) {
 
 function MediaGrid({ uid }: { uid: string }) {
   const { blocked } = useMe();
+  const canSee = useCanSeePost();
   const posts = useFeed({ kind: 'author', uid });
   if (posts.isPending) return <PageSpinner />;
   if (!posts.data) return <ErrorState message={friendlyError(posts.error)} onRetry={() => posts.refetch()} />;
-  const items = posts.data.pages.flatMap((pg) => pg.items).filter((x) => x.media.length && !blocked.has(x.authorId));
+  const items = posts.data.pages.flatMap((pg) => pg.items).filter((x) => x.media.length && !blocked.has(x.authorId) && canSee(x));
   if (!items.length) return <EmptyState title="No photos or videos yet" icon="camera" />;
   return (
     <>

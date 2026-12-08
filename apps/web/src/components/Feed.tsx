@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { townName, townShortName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
+import { useCanSeePost } from '../lib/visibility';
 import { setFeedOrder, useFeed, useFeedOrder } from '../lib/hooks';
 import { type Feed as FeedSpec, fetchAnnouncements, fetchMyLikes, fetchPinned, fetchUpcomingEvents } from '../lib/queries';
 import type { Announcement } from '../lib/types';
@@ -46,6 +47,7 @@ function AnnouncementCard({ a }: { a: Announcement }) {
 
 export function Feed({ feed, emptyTitle, emptyText }: { feed: FeedSpec; emptyTitle: string; emptyText?: React.ReactNode }) {
   const { user, blocked } = useMe();
+  const canSee = useCanSeePost(); // other towns' "This town only" posts are not shown
   const posts = useFeed(feed);
   const order = useFeedOrder();
   const pinned = useQuery({
@@ -74,10 +76,10 @@ export function Feed({ feed, emptyTitle, emptyText }: { feed: FeedSpec; emptyTit
       </>
     );
 
-  const pinnedItems = (pinned.data?.items ?? []).filter((p) => !blocked.has(p.authorId));
+  const pinnedItems = (pinned.data?.items ?? []).filter((p) => !blocked.has(p.authorId) && canSee(p));
   const pinnedIds = new Set(pinnedItems.map((p) => p.id));
   const rows = posts.data.pages.flatMap((page) =>
-    page.items.filter((p) => !pinnedIds.has(p.id) && !blocked.has(p.authorId)).map((p) => ({ post: p, liked: page.liked.get(p.id) ?? null })),
+    page.items.filter((p) => !pinnedIds.has(p.id) && !blocked.has(p.authorId) && canSee(p)).map((p) => ({ post: p, liked: page.liked.get(p.id) ?? null })),
   );
 
   if (!rows.length && !pinnedItems.length) {
