@@ -266,6 +266,11 @@ test('the Super Admin messages anyone straight away and edits town pages', async
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(about)).toBeVisible();
   await expect(page.getByRole('img', { name: 'Akpafu Odomi' }).first()).toBeVisible();
+  // Odomi members' profiles use the town picture as their cover; other towns keep the hills until they get one.
+  await page.goto('/u/akpafu_today');
+  await expect(page.getByTestId('profile-cover').getByRole('img', { name: 'Akpafu Odomi' })).toBeVisible();
+  await page.goto('/u/kofi_mensah');
+  await expect(page.getByTestId('profile-cover').locator('svg')).toBeVisible();
 
   // Ama sees the chat (with the admin label) and can reply.
   await page.goto('/settings/account');

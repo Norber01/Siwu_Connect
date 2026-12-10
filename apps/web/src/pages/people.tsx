@@ -23,7 +23,8 @@ import { formatPrice } from '../lib/util';
 import type { Profile } from '../lib/types';
 import { friendlyError } from '../lib/util';
 import { Feed } from '../components/Feed';
-import { Landscape } from '../components/Brand';
+import { TownPicture } from '../components/TownBanner';
+import { useTownInfo } from '../lib/towns';
 import { useFeed } from '../lib/hooks';
 import { fetchSavedPosts } from '../lib/queries';
 import type { Post } from '../lib/types';
@@ -73,6 +74,7 @@ export function ProfilePage() {
   const [reporting, setReporting] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [busy, setBusy] = useState(false);
+  const townInfo = useTownInfo();
 
   if (q.isPending) return <PageSpinner />;
   if (q.isError) return <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />;
@@ -150,10 +152,10 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4">
-      {/* Cover: the hills of home, then a card with the photo, name and details. */}
+      {/* Cover: their hometown's picture (the hills drawing until the Super Admin adds one), then a card with the photo, name and details. */}
       <div className="-mx-4 !-mt-3">
-        <div className="h-28 overflow-hidden">
-          <Landscape />
+        <div className={`${townInfo.data?.[p.hometownId]?.photoUrl ? 'h-40' : 'h-28'} overflow-hidden`} data-testid="profile-cover">
+          <TownPicture townId={p.hometownId} />
         </div>
       </div>
       <Card className="-mt-10 overflow-visible rounded-3xl shadow-md">
