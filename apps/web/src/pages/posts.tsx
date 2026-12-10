@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { LIMITS, type PostVisibility, TOWNS, type TownId, canModerate, isTownId, myTowns, postSchema, postTextSchema, townName } from '@siwu/shared';
+import { LIMITS, type PostVisibility, TOWNS, type TownId, canModerate, isSuperAdmin, isTownId, myTowns, postSchema, postTextSchema, townName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
 import { useCanSeePost } from '../lib/visibility';
 import { db } from '../lib/firebase';
@@ -110,6 +110,7 @@ export function NewPostPage() {
         poll: options,
         mentions,
         quoteOf: q ? { id: q.id, authorId: q.authorId } : null,
+        announce: isSuperAdmin(role),
       });
       invalidate();
       toast('Your post is live.');

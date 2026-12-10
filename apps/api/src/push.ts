@@ -558,21 +558,28 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
     }
 
     case 'officialpost': {
-      // An official's post reaches everyone (members who keep "Announcements" on), once.
+      // An official's or the Super Admin's post reaches everyone who can see it (members who keep "Announcements" on), once.
       if (parts.length !== 2 || parts[0] !== 'posts') return 0;
-      const [post, author] = await Promise.all([
-        fs.get<{ authorId: string; status: string; official?: boolean; text?: string; createdAt?: Date }>(input.path),
+      const [post, author, role] = await Promise.all([
+        fs.get<{ authorId: string; townId?: string; visibility?: string; status: string; official?: boolean; text?: string; quoteOf?: string; createdAt?: Date }>(input.path),
         fs.get<{ displayName?: string; official?: boolean; officialTitle?: string | null }>(`users/${uid}`),
+        fs.get<{ role?: string }>(`admin_roles/${uid}`),
       ]);
-      if (!post || post.data.authorId !== uid || post.data.status !== 'published' || !post.data.official || !author?.data.official) return 0;
+      if (!post || post.data.authorId !== uid || post.data.status !== 'published') return 0;
+      const isOfficial = !!post.data.official && !!author?.data.official;
+      const isSuper = role?.data.role === 'super_admin';
+      if (!isOfficial && !isSuper) return 0;
+      if (post.data.quoteOf && !post.data.text?.trim()) return 0; // a plain repost doesn't alert everyone
       if (!recent(post.data.createdAt)) return 0;
       if (!(await once(fs, input.path))) return 0;
-      const who = [author.data.displayName, author.data.officialTitle].filter(Boolean).join(' · ');
+      const who = [author?.data.displayName, isOfficial ? author?.data.officialTitle : null].filter(Boolean).join(' · ');
+      // A town-only post goes to that town only: other towns can't open it.
+      const townOnly = post.data.visibility && post.data.visibility !== 'akpafu' && post.data.townId;
       return deliver(
         env,
         fs,
-        { topics: townTopics('ann', 'all') },
-        { title: `🟡 ${who || 'An official'} posted`, body: clip(post.data.text) || 'Tap to see the post.', url: `/p/${parts[1]}`, ttl: 2 * 86400 },
+        { topics: townTopics('ann', townOnly ? post.data.townId! : 'all') },
+        { title: `🟡 ${who || 'Siwu Connect'} posted`, body: clip(post.data.text) || 'Tap to see the post.', url: `/p/${parts[1]}`, ttl: 2 * 86400 },
         { exclude: uid },
       );
     }

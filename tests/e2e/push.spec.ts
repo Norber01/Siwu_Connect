@@ -342,8 +342,8 @@ test('full-screen videos: swipe up for the next one', async ({ page }, info) => 
   const viewer = page.getByRole('region', { name: 'Videos' });
   await expect(viewer).toBeVisible();
   // Videos come in a shuffled order (a new one each visit): read the order on screen.
-  const captions = viewer.getByText(/^Video (one|two|todzi)$/);
-  await expect(captions).toHaveCount(3);
+  const captions = viewer.getByText(/^Video (one|two|three|todzi)$/);
+  await expect(captions).toHaveCount(4);
   const order = await captions.allTextContents();
   await expect(viewer.getByText(order[0]!, { exact: true })).toBeInViewport();
   // Swipe up → the next video fills the screen.

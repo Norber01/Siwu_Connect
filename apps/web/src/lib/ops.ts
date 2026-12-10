@@ -110,6 +110,8 @@ export interface PostExtras {
   mentions?: string[];
   /** Repost or quote of another post. */
   quoteOf?: { id: string; authorId: string } | null;
+  /** The Super Admin's post: alert everyone who can see it (the server checks the role). */
+  announce?: boolean;
 }
 
 /** #hashtags in a text, lowercase, without "#". */
@@ -182,7 +184,7 @@ export async function createPost(
   }
   await batch.commit();
   if (quoteOf && quoteOf.authorId !== uid) ping('notification', `users/${quoteOf.authorId}/notifications/repost_${ref.id}`);
-  if (official) ping('officialpost', `posts/${ref.id}`);
+  if (official || extras.announce) ping('officialpost', `posts/${ref.id}`);
   for (const m of mentions) ping('notification', `users/${m}/notifications/mention_${ref.id}`);
   return ref.id;
 }

@@ -429,3 +429,10 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - A member's profile cover now shows their hometown's picture (set by the Super Admin on the town page). Towns without a picture keep the hills drawing. Cover is taller when it is a photo.
 - No extra reads in practice: reuses the cached towns query (5 documents, kept 10 minutes).
 - e2e: genz.spec Super Admin test checks an Odomi profile shows the town picture and a Todzi profile keeps the drawing.
+
+## Super Admin posts notify everyone (2026-12-10)
+- Officials' posts already sent a phone notification to everyone with "Announcements" on. Now the Super Admin's posts do too, even without the official badge (server checks admin_roles).
+- A town-only post (official or Super Admin) now notifies only that town; before, an official's town-only post alerted all towns, who couldn't open it.
+- Plain reposts (no text) don't alert everyone.
+- Phone notifications only (no bell entries for everyone: that would be one write per member per post).
+- Tests: push.test (Super Admin, town-only, repost). Fixed a flaky videos e2e (it ignored "Video three" when reading the shuffled order).

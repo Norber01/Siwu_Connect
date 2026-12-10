@@ -285,6 +285,25 @@ describe('what notifies whom', () => {
     expect(await inbox('carolphone')).toEqual([]);
   });
 
+  it('the Super Admin’s posts notify everyone; town-only ones only that town; plain reposts nobody', async () => {
+    await seedUser('boss', 'odomi');
+    await set('admin_roles/boss', { role: 'super_admin', townIds: [] });
+    await device('bob', 'bobphone'); // Odomi
+    await device('carol', 'carolphone'); // Todzi
+    await set('posts/sa1', { authorId: 'boss', townId: 'odomi', visibility: 'akpafu', status: 'published', text: 'Welcome to Siwu Connect', createdAt: new Date() });
+    await notify('boss', 'officialpost', 'posts/sa1');
+    const msg = { title: '🟡 BOSS posted', body: 'Welcome to Siwu Connect', url: '/p/sa1', tag: null };
+    expect(await inbox('bobphone')).toEqual([msg]);
+    expect(await inbox('carolphone')).toEqual([msg]);
+    await set('posts/sa2', { authorId: 'boss', townId: 'odomi', visibility: 'town', status: 'published', text: 'Odomi meeting', createdAt: new Date() });
+    await notify('boss', 'officialpost', 'posts/sa2');
+    expect(await inbox('bobphone')).toEqual([expect.objectContaining({ body: 'Odomi meeting' })]);
+    expect(await inbox('carolphone')).toEqual([]);
+    await set('posts/sa3', { authorId: 'boss', townId: 'odomi', visibility: 'akpafu', status: 'published', text: '', quoteOf: 'sa1', createdAt: new Date() });
+    await notify('boss', 'officialpost', 'posts/sa3');
+    expect(await inbox('bobphone')).toEqual([]);
+  });
+
   it('every hour: reminders for events people are going to, and friends’ birthdays at 7am', async () => {
     await device('bob', 'bobphone');
     const now = new Date();
