@@ -96,7 +96,7 @@ export function Feed({ feed, emptyTitle, emptyText }: { feed: FeedSpec; emptyTit
   return (
     <>
       {sw}
-      <div className="-mx-4 border-t border-sand-200 px-4 v2:border-t-0 v2:px-3 v2:pt-3">
+      <div className="-mx-4 border-t border-sand-200 px-4">
         {/* One list (pinned first) with stable keys: when the pinned posts arrive a moment later, a post moving up
             keeps its state, so a menu or window just opened on it stays open. */}
         {[...pinnedItems.map((p) => ({ post: p, liked: pinned.data?.liked.get(p.id) ?? null })), ...rows].map(({ post, liked }) => (

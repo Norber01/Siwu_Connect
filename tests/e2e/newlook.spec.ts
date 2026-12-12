@@ -54,6 +54,23 @@ async function seedPosts() {
     body: JSON.stringify({
       writes: [
         post('look1', 'Evening view over the hills from Odomi. Home is always beautiful 🌄', { type: { stringValue: 'image' }, url: { stringValue: HILLS }, width: { integerValue: '400' }, height: { integerValue: '300' } }, 1),
+        ...[
+          ['st1', author],
+        ].map(([id, who]) => ({
+          update: {
+            name: `projects/demo-siwu/databases/(default)/documents/stories/${id}`,
+            fields: {
+              authorId: { stringValue: who! },
+              type: { stringValue: 'text' },
+              text: { stringValue: 'Good morning Akpafu ☀️' },
+              bg: { integerValue: '0' },
+              audience: { arrayValue: { values: [{ stringValue: 'public:all' }] } },
+              status: { stringValue: 'active' },
+              createdAt: { timestampValue: new Date(now - 60_000).toISOString() },
+              expiresAt: { timestampValue: new Date(now + 86_400_000).toISOString() },
+            },
+          },
+        })),
         post('look2', 'Drummers leading the procession this morning 🥁', { type: { stringValue: 'video' }, url: { stringValue: 'http://localhost:8787/videos/x/none.webm' }, posterUrl: { stringValue: HILLS } }, 2),
       ],
     }),
@@ -85,15 +102,14 @@ test('new look: only the Super Admin can switch it on; members keep the current 
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-look', 'v2');
 
-  // Home: rounded photo cards with the buttons on frosted glass over the photo.
+  // Home: the feed keeps the current look; stories are round.
   await page.goto('/');
   const photoPost = page.getByRole('article', { name: 'Post' }).filter({ hasText: 'Evening view over the hills' });
-  await expect(photoPost.locator('.v2-glass')).toBeVisible();
   await expect(photoPost.getByRole('button', { name: 'Like' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add to your story' }).locator('.rounded-full').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View story' })).toHaveCount(1);
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('home');
-  await photoPost.scrollIntoViewIfNeeded();
-  await shot('home-post');
 
   // Videos.
   await page.goto('/videos?start=look2');
@@ -115,6 +131,19 @@ test('new look: only the Super Admin can switch it on; members keep the current 
   await expect(page.getByText('Meeting moved to Saturday').last()).toBeVisible();
   await expect(page.getByText(/^sending/)).toHaveCount(0);
   await shot('conversation');
+
+  // Dark mode: the chat screens use the dark card colour.
+  await page.evaluate(() => localStorage.setItem('siwu.theme', 'dark'));
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible();
+  await shot('chats-dark');
+  await page.getByText('Odomi town chat').first().click();
+  await expect(page.getByText('Meeting moved to Saturday').last()).toBeVisible();
+  await shot('conversation-dark');
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Add to your story' })).toBeVisible();
+  await shot('home-dark');
+  await page.evaluate(() => localStorage.setItem('siwu.theme', 'light'));
 
   // Off again: back to the current look.
   await page.goto('/settings/appearance');

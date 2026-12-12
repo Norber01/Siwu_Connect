@@ -444,3 +444,9 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Chats list: dark rounded header with "Chats", search bar, segmented tabs, list in one white rounded card. Conversation: dark rounded header, rounder bubbles, floating message bar with a gold send/mic button.
 - No extra Firebase reads. To remove: delete lib/look.ts uses and the `v2` styles.
 - e2e: tests/e2e/newlook.spec.ts (member has no switch; Super Admin on/off; saves screenshots).
+
+## New look preview, round 2 (2026-12-12)
+- Founder: chats OK but not blending with dark mode; prefers the old feed; stories round. Still Super Admin only.
+- Feed post cards back to the current look (PostCard.tsx/Feed.tsx restored; frosted-glass CSS removed).
+- Stories: in the preview, round circles with the person's photo in a ring (gold/teal when new, grey when seen, gold for announcements); "Your story" is your photo with a gold +.
+- Dark mode: the chats header, list card and conversation header use dark surface colours (#16213a / #121a2a) instead of white and teal; the selected tab is teal with white text. Fixes names being white on white.

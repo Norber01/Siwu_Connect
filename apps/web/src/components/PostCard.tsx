@@ -25,7 +25,6 @@ import { CommentsSheet } from './Comments';
 import { SendToChatDialog } from '../pages/chat';
 import { AddFriendPill } from './FriendButton';
 import { townShortName } from '@siwu/shared';
-import { useNewLook } from '../lib/look';
 
 /** Plain text with safe links, #hashtags (→ tag page) and @mentions (→ profile). Never renders HTML. */
 export function RichText({ text, me, light = false }: { text: string; /** Your @username, highlighted. */ me?: string; /** On a dark bubble. */ light?: boolean }) {
@@ -303,7 +302,7 @@ async function sharePost(post: Post, toast: (m: string, k?: 'success' | 'error')
 
 /** One button in a post's action bar: icon above a short word (React, Comment, Repost, Share, Save). */
 const ACTION =
-  'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold text-brand-700 hover:bg-white disabled:opacity-50 v2:min-h-[44px] v2:hover:bg-transparent';
+  'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold text-brand-700 hover:bg-white disabled:opacity-50';
 
 /** Share: send to friends in chat, or out to WhatsApp and other apps. */
 function ShareButton({ post }: { post: Post }) {
@@ -321,8 +320,8 @@ function ShareButton({ post }: { post: Post }) {
         aria-label="Share"
         className={ACTION}
       >
-        <Icon name="share" className="h-[18px] w-[18px] v2:h-[22px] v2:w-[22px]" />
-        <span className="v2:sr-only">Share</span>
+        <Icon name="share" className="h-[18px] w-[18px]" />
+        <span>Share</span>
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 w-52 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
@@ -399,8 +398,8 @@ function RepostButton({ post, disabled }: { post: Post; disabled: boolean }) {
         aria-label="Repost"
         className={ACTION}
       >
-        <Icon name="repeat" className="h-[18px] w-[18px] v2:h-[22px] v2:w-[22px]" />
-        <span className="v2:sr-only">Repost</span>
+        <Icon name="repeat" className="h-[18px] w-[18px]" />
+        <span>Repost</span>
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
@@ -476,9 +475,6 @@ export function PostCard({
   const isAuthor = post.authorId === user.uid;
   const { data: author } = useProfileById(post.authorId);
   const active = profile.status === 'active';
-  const nl = useNewLook();
-  // New look: over photos (not videos, whose controls sit at the bottom) the buttons float on the picture.
-  const overlay = nl && post.media.length > 0 && post.media.every((m) => m.type === 'image');
 
   const react = async (next: Reaction | null) => {
     if (liking || next === reaction) return;
@@ -548,12 +544,76 @@ export function PostCard({
   if (!isAuthor && canModerate(role, post.townId))
     items.push({ label: 'Remove post (moderator)', icon: 'shield', danger: true, onSelect: () => setConfirm('remove') });
 
-  const bar = (
-      <div
-        className={`relative flex items-center justify-between px-1 text-[12px] font-bold text-brand-700 ${
-          overlay ? 'v2-glass rounded-2xl' : nl ? 'mx-3 mb-1 mt-2 rounded-2xl bg-sky-50' : 'mx-3 mb-2 mt-2 rounded-2xl bg-sky-50'
-        }`}
-      >
+  return (
+    <article ref={viewRef} className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3" aria-label="Post">
+      {post.quoteOf && !post.text && !post.media.length && (
+        <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
+          <span className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
+            <Icon name="repeat" className="h-3 w-3" /> reposted
+          </span>
+        </div>
+      )}
+      {post.pinned && (
+        <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
+          <Icon name="pin" className="h-3.5 w-3.5" /> Pinned
+        </div>
+      )}
+      {/* Who posted: rounded-square photo, name, town tag, time (and a gold OFFICIAL label for officials). */}
+      <div className="flex items-center gap-3 px-4">
+        <PostAvatar uid={post.authorId} />
+        <div className="min-w-0 flex-1">
+          <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
+        </div>
+        <AddFriendPill uid={post.authorId} />
+        {author?.official && (
+          <span className="shrink-0 rounded-lg bg-gradient-to-r from-gold-100 to-gold-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-gold-800">OFFICIAL</span>
+        )}
+        <div className="-mr-2 shrink-0">
+          <Menu items={items} label="Post actions" />
+        </div>
+      </div>
+      {post.text && (
+        <div className="mt-2 px-4">
+          {linkToDetail ? (
+            <Link to={`/p/${post.id}`} className="block">
+              <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} />
+            </Link>
+          ) : (
+            <RichText text={post.text} />
+          )}
+        </div>
+      )}
+      {/* Photos and videos fill the screen from edge to edge. */}
+      <MediaGallery media={post.media} postId={post.id} bleed />
+      {(post.quoteOf || post.poll || post.visibility === 'town') && (
+        <div className="px-4">
+          {post.quoteOf && <QuotedPost id={post.quoteOf} />}
+          {post.poll && <PollView post={post} />}
+          {post.visibility === 'town' && <p className="mt-2 text-xs text-gray-600">Shared in this town's feed only</p>}
+        </div>
+      )}
+
+      {(likes > 0 || post.commentCount > 0) && (
+        <div className="mt-2.5 flex items-center justify-between px-4 text-[12.5px] text-gray-600">
+          <span className="flex items-center gap-1.5">
+            {likes > 0 && (
+              <>
+                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[12px] ring-1 ring-sand-200">
+                  {current?.emoji ?? '❤️'}
+                </span>
+                <span className="font-bold tabular-nums text-gray-900">{likes}</span>
+              </>
+            )}
+          </span>
+          {post.commentCount > 0 && (
+            <span className="tabular-nums">
+              {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="relative mx-3 mb-2 mt-2 flex items-center justify-between rounded-2xl bg-sky-50 px-1 text-[12px] font-bold text-brand-700">
         {picker && (
           <div ref={pickerRef} className="absolute -top-14 left-0 z-10 flex gap-1 rounded-full bg-white px-2 py-1.5 shadow-xl ring-1 ring-sand-200" role="menu" aria-label="Reactions">
             {REACTIONS.map((r) => (
@@ -604,10 +664,10 @@ export function PostCard({
           ) : (
             // The heart pops when you like (the key restarts the little animation).
             <span key={liked ? 'on' : 'off'} className={liked ? 'animate-pop' : ''}>
-              <Icon name="heart" filled={liked} className="h-[18px] w-[18px] v2:h-[22px] v2:w-[22px]" />
+              <Icon name="heart" filled={liked} className="h-[18px] w-[18px]" />
             </span>
           )}
-          <span className="v2:sr-only">React</span>
+          <span>React</span>
         </button>
         {/* For keyboards and screen readers (on phones: hold React). */}
         <button
@@ -631,8 +691,8 @@ export function PostCard({
           className={ACTION}
           aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}
         >
-          <Icon name="comment" className="h-[18px] w-[18px] v2:h-[22px] v2:w-[22px]" />
-          <span className="v2:sr-only">Comment</span>
+          <Icon name="comment" className="h-[18px] w-[18px]" />
+          <span>Comment</span>
         </Link>
         <RepostButton post={post} disabled={!active} />
         <ShareButton post={post} />
@@ -646,94 +706,10 @@ export function PostCard({
           aria-label={saved ? 'Remove from saved' : 'Save post'}
           className={`${ACTION} ${saved ? 'text-gold-600' : ''}`}
         >
-          <Icon name="bookmark" filled={saved} className="h-[18px] w-[18px] v2:h-[22px] v2:w-[22px]" />
-          <span className="v2:sr-only">{saved ? 'Saved' : 'Save'}</span>
+          <Icon name="bookmark" filled={saved} className="h-[18px] w-[18px]" />
+          <span>{saved ? 'Saved' : 'Save'}</span>
         </button>
       </div>
-  );
-
-  return (
-    <article
-      ref={viewRef}
-      className={nl ? 'mb-4 overflow-hidden rounded-[28px] bg-white pb-1.5 pt-3.5 shadow-[0_8px_28px_rgba(15,47,65,0.12)]' : '-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3'}
-      aria-label="Post"
-    >
-      {post.quoteOf && !post.text && !post.media.length && (
-        <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
-          <span className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
-            <Icon name="repeat" className="h-3 w-3" /> reposted
-          </span>
-        </div>
-      )}
-      {post.pinned && (
-        <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
-          <Icon name="pin" className="h-3.5 w-3.5" /> Pinned
-        </div>
-      )}
-      {/* Who posted: rounded-square photo, name, town tag, time (and a gold OFFICIAL label for officials). */}
-      <div className="flex items-center gap-3 px-4">
-        <PostAvatar uid={post.authorId} />
-        <div className="min-w-0 flex-1">
-          <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
-        </div>
-        <AddFriendPill uid={post.authorId} />
-        {author?.official && (
-          <span className="shrink-0 rounded-lg bg-gradient-to-r from-gold-100 to-gold-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-gold-800">OFFICIAL</span>
-        )}
-        <div className="-mr-2 shrink-0">
-          <Menu items={items} label="Post actions" />
-        </div>
-      </div>
-      {post.text && (
-        <div className="mt-2 px-4">
-          {linkToDetail ? (
-            <Link to={`/p/${post.id}`} className="block">
-              <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} />
-            </Link>
-          ) : (
-            <RichText text={post.text} />
-          )}
-        </div>
-      )}
-      {/* Photos and videos fill the screen from edge to edge. */}
-      {nl && post.media.length ? (
-        // New look: the photos sit in a rounded frame inside the card; over photos, the buttons float on frosted glass.
-        <div className="relative mx-3 mt-2.5 overflow-hidden rounded-[22px] [&>div]:!mt-0">
-          <MediaGallery media={post.media} postId={post.id} bleed />
-          {overlay && <div className="absolute inset-x-3 bottom-3">{bar}</div>}
-        </div>
-      ) : (
-        <MediaGallery media={post.media} postId={post.id} bleed />
-      )}
-      {(post.quoteOf || post.poll || post.visibility === 'town') && (
-        <div className="px-4">
-          {post.quoteOf && <QuotedPost id={post.quoteOf} />}
-          {post.poll && <PollView post={post} />}
-          {post.visibility === 'town' && <p className="mt-2 text-xs text-gray-600">Shared in this town's feed only</p>}
-        </div>
-      )}
-
-      {(likes > 0 || post.commentCount > 0) && (
-        <div className="mt-2.5 flex items-center justify-between px-4 text-[12.5px] text-gray-600">
-          <span className="flex items-center gap-1.5">
-            {likes > 0 && (
-              <>
-                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[12px] ring-1 ring-sand-200">
-                  {current?.emoji ?? '❤️'}
-                </span>
-                <span className="font-bold tabular-nums text-gray-900">{likes}</span>
-              </>
-            )}
-          </span>
-          {post.commentCount > 0 && (
-            <span className="tabular-nums">
-              {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
-            </span>
-          )}
-        </div>
-      )}
-
-      {!overlay && bar}
 
       {commenting && <CommentsSheet post={post} onClose={closeComments} />}
       <ReportDialog

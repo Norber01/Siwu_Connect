@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Timestamp, collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { EXTRA_LIMITS, TOWNS, canModerate, isSuperAdmin, townShortName } from '@siwu/shared';
+import { useNewLook } from '../lib/look';
 import { useMe } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
 import { useProfileById } from '../lib/hooks';
@@ -156,6 +157,29 @@ function StoryCard({ uid, items, unseen, label, official }: { uid: string; items
   );
 }
 
+/** New look (preview): a round story, like the mockup: the person's photo in a ring (gold for officials). */
+function StoryCircle({ uid, unseen, label, official }: { uid: string; unseen: boolean; label?: string; official?: boolean }) {
+  const { data: p } = useProfileById(uid);
+  const ring = !unseen ? 'bg-sand-200' : official ? 'bg-gold-400' : 'bg-[conic-gradient(#d6b04a,#2c7699,#d6b04a)]';
+  return (
+    <span className="flex w-[72px] flex-col items-center gap-1">
+      <span className={`relative block rounded-full p-[3px] ${ring}`}>
+        <span className="block rounded-full bg-white p-[2px]">
+          <Avatar url={p?.photoUrl} name={p?.displayName ?? '?'} size={58} />
+        </span>
+        {official && (
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-gold-400 text-[10px]" aria-label="Announcement">
+            📢
+          </span>
+        )}
+      </span>
+      <span className={`w-full truncate text-center text-[11.5px] ${unseen ? 'font-bold text-gray-900' : 'font-medium text-gray-600'}`}>
+        {label ?? p?.displayName.split(' ')[0] ?? '…'}
+      </span>
+    </span>
+  );
+}
+
 /** The row of story cards at the top of the home feed. */
 export function StoriesBar() {
   const { user, profile, blocked } = useMe();
@@ -164,6 +188,7 @@ export function StoriesBar() {
   const [open, setOpen] = useState<number | null>(null);
   const groups = groupStories(q.data ?? [], user.uid, seen, blocked);
   const mineIndex = groups.findIndex((g) => g.authorId === user.uid);
+  const nl = useNewLook();
 
   const markSeen = useCallback((id: string) => {
     setSeen((s) => {
@@ -179,6 +204,19 @@ export function StoriesBar() {
       <ul className="flex items-center gap-2.5 py-1">
         {profile.status === 'active' && (
           <li className="shrink-0">
+            {nl ? (
+              <Link to="/stories/new" className="flex w-[72px] flex-col items-center gap-1" aria-label="Add to your story">
+                <span className="relative block rounded-full bg-sand-200 p-[3px]">
+                  <span className="block rounded-full bg-white p-[2px]">
+                    <Avatar url={profile.photoUrl} name={profile.displayName} size={58} />
+                  </span>
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gold-400 text-white">
+                    <Icon name="plus" className="h-3.5 w-3.5" />
+                  </span>
+                </span>
+                <span className="text-[11.5px] font-medium text-gray-600">Your story</span>
+              </Link>
+            ) : (
             <Link
               to="/stories/new"
               className="flex h-[112px] w-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-brand-300 bg-white text-[11.5px] font-bold text-brand-700"
@@ -189,12 +227,17 @@ export function StoriesBar() {
               </span>
               Your story
             </Link>
+            )}
           </li>
         )}
         {groups.map((g, i) => (
           <li key={g.authorId} className="shrink-0">
             <button onClick={() => setOpen(i)} className="block p-0.5" aria-label="View story">
-              <StoryCard uid={g.authorId} items={g.items} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
+              {nl ? (
+                <StoryCircle uid={g.authorId} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
+              ) : (
+                <StoryCard uid={g.authorId} items={g.items} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
+              )}
             </button>
           </li>
         ))}

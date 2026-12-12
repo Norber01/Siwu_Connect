@@ -427,7 +427,7 @@ export function ChatListPage() {
   return (
     <div className="-mx-4 pb-16">
       {/* New look: title, search and tabs on a dark rounded header. */}
-      <div className="v2:-mt-3 v2:mb-1 v2:rounded-b-[30px] v2:bg-brand-900 v2:pb-4 v2:pt-3">
+      <div className="v2-chat-top v2:-mt-3 v2:mb-1 v2:rounded-b-[30px] v2:pb-4 v2:pt-3">
       <div className="flex items-center justify-between px-4 pb-2 pt-1">
         <h1 className="text-[30px] font-black tracking-tight text-gray-900 v2:!text-white">{nl ? 'Chats' : 'Chat'}</h1>
         <span className="flex items-center gap-1">
@@ -512,7 +512,7 @@ export function ChatListPage() {
               </EmptyState>
             </div>
           ) : (
-            <ul className="v2:mx-3 v2:mt-3 v2:overflow-hidden v2:rounded-[26px] v2:bg-white v2:pb-1 v2:shadow-[0_6px_20px_rgba(15,47,65,0.08)]">
+            <ul className="v2-list v2:mx-3 v2:mt-3 v2:overflow-hidden v2:rounded-[26px] v2:pb-1">
               {list.map((c) => (
                 <li key={c.id}>
                   {c.type === 'room' ? (
