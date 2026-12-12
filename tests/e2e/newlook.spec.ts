@@ -1,5 +1,5 @@
 /**
- * New look (preview): only the Super Admin can switch it on, from Settings → Appearance; members never see it.
+ * New look (on for everyone since 2026-12-12): round stories, new videos screen, new chats screens.
  * Also saves screenshots of the new screens for the founder (test-results/newlook-*.png).
  */
 import { execFileSync } from 'node:child_process';
@@ -83,14 +83,17 @@ async function seedPosts() {
   expect(r.ok).toBe(true);
 }
 
-test('new look: only the Super Admin can switch it on; members keep the current look', async ({ page }, info) => {
+test('new look for everyone: round stories, new videos and chat screens', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile');
   execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
   await seedPosts();
   const shot = (name: string) => page.screenshot({ path: `test-results/newlook-${name}.png` });
 
-  // A member has no switch.
+  // Members have the new look; there is no switch any more.
   await signIn(page, 'kofi_mensah');
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'v2');
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible();
   await page.goto('/settings/appearance');
   await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'New look (preview)' })).toHaveCount(0);
@@ -98,14 +101,7 @@ test('new look: only the Super Admin can switch it on; members keep the current 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/welcome/);
 
-  // The Super Admin switches it on.
   await signIn(page, 'demo_admin');
-  await page.goto('/settings/appearance');
-  const toggle = page.getByRole('switch', { name: 'New look (preview)' });
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('html')).toHaveAttribute('data-look', 'v2');
 
   // Home: the feed keeps the current look; stories are round.
   await page.goto('/');
@@ -153,11 +149,4 @@ test('new look: only the Super Admin can switch it on; members keep the current 
   await expect(page.getByRole('link', { name: 'Add to your story' })).toBeVisible();
   await shot('home-dark');
   await page.evaluate(() => localStorage.setItem('siwu.theme', 'light'));
-
-  // Off again: back to the current look.
-  await page.goto('/settings/appearance');
-  await page.getByRole('switch', { name: 'New look (preview)' }).click();
-  await expect(page.locator('html')).not.toHaveAttribute('data-look', 'v2');
-  await page.goto('/chat');
-  await expect(page.getByRole('heading', { name: 'Chat', exact: true })).toBeVisible();
 });
