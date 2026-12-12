@@ -29,6 +29,7 @@ async function seedPosts() {
     return row!.document!.name.split('/').pop()!;
   };
   const author = await uid('akpafu_today');
+  const me = await uid('demo_admin');
   const now = Date.now();
   const post = (id: string, text: string, media: Record<string, unknown>, minsAgo: number) => ({
     update: {
@@ -54,16 +55,20 @@ async function seedPosts() {
     body: JSON.stringify({
       writes: [
         post('look1', 'Evening view over the hills from Odomi. Home is always beautiful 🌄', { type: { stringValue: 'image' }, url: { stringValue: HILLS }, width: { integerValue: '400' }, height: { integerValue: '300' } }, 1),
-        ...[
-          ['st1', author],
-        ].map(([id, who]) => ({
+        ...(
+          [
+            ['st1', author, 'image'],
+            ['st2', me, 'text'],
+          ] as const
+        ).map(([id, who, type]) => ({
           update: {
             name: `projects/demo-siwu/databases/(default)/documents/stories/${id}`,
             fields: {
-              authorId: { stringValue: who! },
-              type: { stringValue: 'text' },
-              text: { stringValue: 'Good morning Akpafu ☀️' },
-              bg: { integerValue: '0' },
+              authorId: { stringValue: who },
+              type: { stringValue: type },
+              ...(type === 'image' ? { url: { stringValue: HILLS } } : {}),
+              text: { stringValue: type === 'text' ? 'Good morning Akpafu ☀️' : '' },
+              bg: { stringValue: 'gold' },
               audience: { arrayValue: { values: [{ stringValue: 'public:all' }] } },
               status: { stringValue: 'active' },
               createdAt: { timestampValue: new Date(now - 60_000).toISOString() },
@@ -106,8 +111,12 @@ test('new look: only the Super Admin can switch it on; members keep the current 
   await page.goto('/');
   const photoPost = page.getByRole('article', { name: 'Post' }).filter({ hasText: 'Evening view over the hills' });
   await expect(photoPost.getByRole('button', { name: 'Like' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Add to your story' }).locator('.rounded-full').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'View story' })).toHaveCount(1);
+  // Round stories show the latest story (a photo here), and mine comes first with a + to add another.
+  const stories = page.getByRole('region', { name: 'Stories' });
+  await expect(stories.getByRole('button', { name: 'View story' })).toHaveCount(2);
+  await expect(stories.getByRole('button', { name: 'View story' }).first()).toContainText('Your story');
+  await expect(stories.getByRole('link', { name: 'Add to your story' })).toBeVisible();
+  await expect(stories.locator(`img[src^="data:image/svg"]`)).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('home');
 

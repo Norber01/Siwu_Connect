@@ -450,3 +450,4 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Feed post cards back to the current look (PostCard.tsx/Feed.tsx restored; frosted-glass CSS removed).
 - Stories: in the preview, round circles with the person's photo in a ring (gold/teal when new, grey when seen, gold for announcements); "Your story" is your photo with a gold +.
 - Dark mode: the chats header, list card and conversation header use dark surface colours (#16213a / #121a2a) instead of white and teal; the selected tab is teal with white text. Fixes names being white on white.
+- Round stories now show the latest story itself (photo, video still with ▶, or the coloured text), like WhatsApp; the ring has one segment per story (gold for announcements, grey once seen). Your own story is first, labelled "Your story", with a gold + to add another (no separate "Your story" circle when you have one).

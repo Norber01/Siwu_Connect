@@ -157,15 +157,38 @@ function StoryCard({ uid, items, unseen, label, official }: { uid: string; items
   );
 }
 
-/** New look (preview): a round story, like the mockup: the person's photo in a ring (gold for officials). */
-function StoryCircle({ uid, unseen, label, official }: { uid: string; unseen: boolean; label?: string; official?: boolean }) {
+/** The ring around a round story: one segment per story, like WhatsApp (gold for announcements, grey once seen). */
+function ringStyle(count: number, unseen: boolean, official: boolean): React.CSSProperties {
+  const color = !unseen ? '#8a97a8' : official ? '#d6b04a' : null;
+  if (count <= 1) return { background: color ?? 'conic-gradient(#d6b04a, #2c7699, #d6b04a)' };
+  const seg = 360 / count;
+  const gap = Math.min(6, seg / 4);
+  const stops = Array.from({ length: count }, (_, i) => {
+    const c = color ?? (i % 2 ? '#2c7699' : '#d6b04a');
+    return `${c} ${i * seg + gap / 2}deg ${(i + 1) * seg - gap / 2}deg, transparent ${(i + 1) * seg - gap / 2}deg ${(i + 1) * seg + gap / 2}deg`;
+  });
+  return { background: `conic-gradient(transparent 0deg ${gap / 2}deg, ${stops.join(', ')})` };
+}
+
+/** New look (preview): a round story showing the latest one (photo, video still or the coloured text), like WhatsApp. */
+function StoryCircle({ uid, items, unseen, label, official }: { uid: string; items: Story[]; unseen: boolean; label?: string; official?: boolean }) {
   const { data: p } = useProfileById(uid);
-  const ring = !unseen ? 'bg-sand-200' : official ? 'bg-gold-400' : 'bg-[conic-gradient(#d6b04a,#2c7699,#d6b04a)]';
+  const last = items[items.length - 1]!;
+  const pic = last.type === 'image' ? last.url : last.type === 'video' ? last.posterUrl : null;
   return (
     <span className="flex w-[72px] flex-col items-center gap-1">
-      <span className={`relative block rounded-full p-[3px] ${ring}`}>
+      <span className="relative block rounded-full p-[3px]" style={ringStyle(items.length, unseen, !!official)}>
         <span className="block rounded-full bg-white p-[2px]">
-          <Avatar url={p?.photoUrl} name={p?.displayName ?? '?'} size={58} />
+          <span className={`relative flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full ${pic ? 'bg-brand-900' : STORY_BGS[last.bg]}`}>
+            {pic ? (
+              <img src={pic} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : last.text ? (
+              <span className="line-clamp-3 px-1.5 text-center text-[8.5px] font-bold leading-tight text-white">{last.text}</span>
+            ) : (
+              <Avatar url={p?.photoUrl} name={p?.displayName ?? '?'} size={58} />
+            )}
+            {last.type === 'video' && <span className="absolute bottom-1 right-2 text-[10px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">▶</span>}
+          </span>
         </span>
         {official && (
           <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-gold-400 text-[10px]" aria-label="Announcement">
@@ -202,7 +225,7 @@ export function StoriesBar() {
   return (
     <section aria-label="Stories" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
       <ul className="flex items-center gap-2.5 py-1">
-        {profile.status === 'active' && (
+        {profile.status === 'active' && !(nl && mineIndex >= 0) && (
           <li className="shrink-0">
             {nl ? (
               <Link to="/stories/new" className="flex w-[72px] flex-col items-center gap-1" aria-label="Add to your story">
@@ -231,14 +254,24 @@ export function StoriesBar() {
           </li>
         )}
         {groups.map((g, i) => (
-          <li key={g.authorId} className="shrink-0">
+          <li key={g.authorId} className="relative shrink-0">
             <button onClick={() => setOpen(i)} className="block p-0.5" aria-label="View story">
               {nl ? (
-                <StoryCircle uid={g.authorId} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
+                <StoryCircle uid={g.authorId} items={g.items} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'Your story' : undefined} />
               ) : (
                 <StoryCard uid={g.authorId} items={g.items} unseen={g.unseen} official={g.official} label={i === mineIndex ? 'You' : undefined} />
               )}
             </button>
+            {nl && i === mineIndex && profile.status === 'active' && (
+              // Add another story without opening yours (like WhatsApp's + on "My status").
+              <Link
+                to="/stories/new"
+                aria-label="Add to your story"
+                className="absolute right-1.5 top-[50px] flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-gold-400 text-white"
+              >
+                <Icon name="plus" className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </li>
         ))}
       </ul>
