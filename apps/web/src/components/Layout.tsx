@@ -21,6 +21,7 @@ import { PeopleSuggest } from './PeopleSuggest';
 import { CreateSheet, FeedbackDialog, InviteButton } from './extras';
 import { Icon, type IconName } from './Icon';
 import { ThemePicker } from './theme';
+import { useLookAttribute } from '../lib/look';
 import { Avatar } from './ui';
 
 /** Bottom bar on phones (icons, like X). Events, market and more live in the side menu. */
@@ -67,6 +68,7 @@ export function AppLayout() {
   useTesterDays(profile?.uid, profile?.status === 'active' && !!profile?.tester);
   usePushNavigation();
   useTrackPages(location.pathname);
+  useLookAttribute();
   // Like X: the top and bottom bars slide away while scrolling down the feed, and come back when scrolling up.
   // (Not in a chat, where the message box sits just above the bottom bar.)
   const scrollShow = useShowOnScrollUp();

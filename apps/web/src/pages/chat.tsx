@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { type Timestamp, collection, doc, getCountFromServer, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { EXTRA_LIMITS, canModerate, myTowns, townShortName } from '@siwu/shared';
+import { useNewLook } from '../lib/look';
 import { useMe } from '../auth/AuthProvider';
 import { api } from '../lib/api';
 import { useTownInfo } from '../lib/towns';
@@ -399,6 +400,7 @@ export function ChatListPage() {
   const f = useFriendships();
   const [picking, setPicking] = useState(false);
   const [filter, setFilter] = useState<ChatFilter>('all');
+  const nl = useNewLook();
   if (error) return <ErrorState message={friendlyError(error)} />;
   if (!rooms || !dms) return <PageSpinner />;
   const sortedRooms = [...rooms].sort((a, b) => ROOM_ORDER.indexOf(a.townId ?? '') - ROOM_ORDER.indexOf(b.townId ?? ''));
@@ -424,18 +426,30 @@ export function ChatListPage() {
 
   return (
     <div className="-mx-4 pb-16">
+      {/* New look: title, search and tabs on a dark rounded header. */}
+      <div className="v2:-mt-3 v2:mb-1 v2:rounded-b-[30px] v2:bg-brand-900 v2:pb-4 v2:pt-3">
       <div className="flex items-center justify-between px-4 pb-2 pt-1">
-        <h1 className="text-[30px] font-black tracking-tight text-gray-900">Chat</h1>
+        <h1 className="text-[30px] font-black tracking-tight text-gray-900 v2:!text-white">{nl ? 'Chats' : 'Chat'}</h1>
         <span className="flex items-center gap-1">
-          <button onClick={() => navigate('/search?tab=people')} className="rounded-full p-2 text-gray-800 hover:bg-sand-100" aria-label="Search people">
+          <button onClick={() => navigate('/search?tab=people')} className="rounded-full p-2 text-gray-800 hover:bg-sand-100 v2:hidden" aria-label="Search people">
             <Icon name="search" className="h-6 w-6" />
           </button>
-          <button onClick={() => setPicking(true)} className="rounded-full p-2 text-gray-800 hover:bg-sand-100" aria-label="Write a new message">
+          <button onClick={() => setPicking(true)} className="rounded-full p-2 text-gray-800 hover:bg-sand-100 v2:bg-gold-400 v2:!text-brand-900 v2:p-2.5" aria-label="Write a new message">
             <Icon name="edit" className="h-6 w-6" />
           </button>
         </span>
       </div>
-      <div role="tablist" aria-label="Show chats" className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+      {nl && (
+        <button
+          type="button"
+          onClick={() => navigate('/search?tab=people')}
+          className="mx-4 mb-3 flex h-12 w-[calc(100%-2rem)] items-center gap-2.5 rounded-2xl bg-white/10 px-4 text-left text-sm text-brand-200"
+          aria-label="Search people"
+        >
+          <Icon name="search" className="h-5 w-5" /> Search people
+        </button>
+      )}
+      <div role="tablist" aria-label="Show chats" className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] v2:mx-4 v2:gap-0 v2:rounded-2xl v2:bg-white/10 v2:p-1">
         {chips.map((c) => (
           <button
             key={c.id}
@@ -443,13 +457,14 @@ export function ChatListPage() {
             aria-selected={filter === c.id}
             onClick={() => setFilter(c.id)}
             className={`flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-sm font-semibold ${
-              filter === c.id ? 'bg-brand-600 text-white shadow-sm' : 'bg-sand-100 text-gray-800 hover:bg-sand-200'
+              filter === c.id ? 'bg-brand-600 text-white shadow-sm v2-tab-on' : 'bg-sand-100 text-gray-800 hover:bg-sand-200 v2-tab'
             }`}
           >
             {c.label}
             {!!c.count && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{c.count}</span>}
           </button>
         ))}
+      </div>
       </div>
 
       {filter === 'requests' ? (
@@ -497,7 +512,7 @@ export function ChatListPage() {
               </EmptyState>
             </div>
           ) : (
-            <ul>
+            <ul className="v2:mx-3 v2:mt-3 v2:overflow-hidden v2:rounded-[26px] v2:bg-white v2:pb-1 v2:shadow-[0_6px_20px_rgba(15,47,65,0.08)]">
               {list.map((c) => (
                 <li key={c.id}>
                   {c.type === 'room' ? (
@@ -1404,7 +1419,7 @@ export function ChatRoomPage() {
     <div className="relative flex min-h-[100dvh] flex-col sm:min-h-[calc(100vh-11rem)]">
       <ChatWallpaperLayer chatId={chatId} />
       {/* Like WhatsApp: the top of the screen shows who you're talking to (no app banner in a conversation). */}
-      <div ref={headerRef} className="sticky top-0 z-20 -mx-4 border-b border-sand-200 bg-white px-4 pt-[calc(8px+env(safe-area-inset-top))] sm:pt-2">
+      <div ref={headerRef} className="chat-head sticky top-0 z-20 -mx-4 border-b border-sand-200 bg-white px-4 pt-[calc(8px+env(safe-area-inset-top))] sm:pt-2">
       <PageHeader
         title={
           chat.type === 'dm' && other ? (
@@ -1511,7 +1526,7 @@ export function ChatRoomPage() {
         <div ref={bottom} />
       </div>
 
-      <div className="sticky bottom-0 -mx-4 border-t border-sand-200 bg-white px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
+      <div className="chat-compose sticky bottom-0 -mx-4 border-t border-sand-200 bg-white px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
         {replyTo && canSend && !editing && <ReplyPreview m={replyTo} me={user.uid} onCancel={() => setReplyTo(null)} />}
         {editing && canSend && <EditPreview m={editing} onCancel={cancelEdit} />}
         {videoProgress !== null && (
@@ -2130,8 +2145,8 @@ function Bubble({
             className={`transition-[filter,box-shadow] [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${menu ? 'brightness-95' : ''} ${
               !gone && (m.sticker || m.stickerUrl) && !m.replyTo
                 ? 'py-1'
-                : `rounded-2xl px-3 py-2 text-[15px] shadow-sm ${
-                    gone ? 'bg-sand-100 italic text-gray-500' : mine ? 'rounded-br-md bg-brand-600 text-white' : 'rounded-bl-md bg-white text-gray-900 ring-1 ring-sand-200'
+                : `rounded-2xl px-3 py-2 text-[15px] shadow-sm v2:rounded-[20px] v2:px-3.5 v2:py-2.5 ${
+                    gone ? 'bg-sand-100 italic text-gray-500' : mine ? 'rounded-br-md bg-brand-600 text-white v2:rounded-br-md v2:bg-brand-700' : 'rounded-bl-md bg-white text-gray-900 ring-1 ring-sand-200 v2:rounded-bl-md v2:ring-0'
                   }`
             } ${menu ? 'ring-2 ring-brand-300' : ''}`}
           >

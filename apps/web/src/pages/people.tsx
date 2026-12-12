@@ -24,6 +24,7 @@ import type { Profile } from '../lib/types';
 import { friendlyError } from '../lib/util';
 import { Feed } from '../components/Feed';
 import { TownPicture } from '../components/TownBanner';
+import { setNewLook, useLookSwitch } from '../lib/look';
 import { useTownInfo } from '../lib/towns';
 import { useFeed } from '../lib/hooks';
 import { fetchSavedPosts } from '../lib/queries';
@@ -422,7 +423,7 @@ export function SearchPage() {
 
 export function SettingsPage() {
   const { section: sectionId } = useParams();
-  const { user, profile, blocked } = useMe();
+  const { user, profile, blocked, role } = useMe();
   const { signOut, setBlocked } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -584,6 +585,7 @@ export function SettingsPage() {
           <ThemePicker />
         </Card>
       )}
+      {section.id === 'appearance' && isSuperAdmin(role) && <NewLookCard />}
       {section.id === 'help' && (
         <Card className="space-y-3 p-5">
           <p className="text-sm text-gray-600">You're one of the first members. Tell us what to improve, and invite family and friends.</p>
@@ -1107,5 +1109,30 @@ function SavedGrid({ uid }: { uid: string }) {
         <PostTile key={x.id} post={x} />
       ))}
     </div>
+  );
+}
+
+/** Super Admin only: try the new look on this phone before anyone else sees it. */
+function NewLookCard() {
+  const on = useLookSwitch();
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-gray-900">New look (preview)</h2>
+          <p className="mt-1 text-sm text-gray-600">Rounded photo cards, new videos and chat screens. Only you see it, on this phone. Turn it off any time.</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="New look (preview)"
+          onClick={() => setNewLook(!on)}
+          className={`relative mt-1 h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-brand-600' : 'bg-sand-200'}`}
+        >
+          <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+      </div>
+    </Card>
   );
 }

@@ -436,3 +436,11 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Plain reposts (no text) don't alert everyone.
 - Phone notifications only (no bell entries for everyone: that would be one write per member per post).
 - Tests: push.test (Super Admin, town-only, repost). Fixed a flaky videos e2e (it ignored "Video three" when reading the shuffled order).
+
+## New look preview, Super Admin only (2026-12-12)
+- Settings → Appearance → "New look (preview)" switch, shown only to the Super Admin; saved on that phone only (localStorage `siwu.look`). Sets `<html data-look="v2">`; Tailwind `v2:` variant and a few CSS rules in index.css style the preview. Everyone else keeps the current look.
+- Feed: posts are rounded cards; photos sit in a rounded frame; over photo posts the buttons float on frosted glass (icons only). Video posts keep the bar below (their controls are at the bottom).
+- Videos: glass top buttons, action pill on the right, town under the name, progress line, "Add a comment…" bar.
+- Chats list: dark rounded header with "Chats", search bar, segmented tabs, list in one white rounded card. Conversation: dark rounded header, rounder bubbles, floating message bar with a gold send/mic button.
+- No extra Firebase reads. To remove: delete lib/look.ts uses and the `v2` styles.
+- e2e: tests/e2e/newlook.spec.ts (member has no switch; Super Admin on/off; saves screenshots).

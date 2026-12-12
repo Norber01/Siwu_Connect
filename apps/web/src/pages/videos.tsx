@@ -17,6 +17,8 @@ import { createPost, setBookmark, setLike } from '../lib/ops';
 import { fetchMyLikes, fetchPost } from '../lib/queries';
 import { type Post, toPost } from '../lib/types';
 import { friendlyError } from '../lib/util';
+import { useNewLook } from '../lib/look';
+import { townShortName } from '@siwu/shared';
 
 type Cursor = DocumentSnapshot | null | 'end';
 interface VideoCursor {
@@ -110,11 +112,11 @@ export function VideosPage() {
   return (
     <div className="fixed inset-0 z-50 bg-black text-white" role="region" aria-label="Videos">
       <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-3 pb-6 pt-[calc(10px+env(safe-area-inset-top))]">
-        <button type="button" onClick={() => goBack(navigate)} className="rounded-full p-2 hover:bg-white/10" aria-label="Close videos">
+        <button type="button" onClick={() => goBack(navigate)} className="rounded-full p-2 hover:bg-white/10 v2:rounded-2xl v2:bg-white/20 v2:p-2.5 v2:backdrop-blur-md" aria-label="Close videos">
           <Icon name="back" className="h-6 w-6" />
         </button>
         <p className="text-lg font-black">Videos</p>
-        <button type="button" onClick={() => setMuted((m) => !m)} className="rounded-full p-2 text-xl hover:bg-white/10" aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
+        <button type="button" onClick={() => setMuted((m) => !m)} className="rounded-full p-2 text-xl hover:bg-white/10 v2:rounded-2xl v2:bg-white/20 v2:px-2.5 v2:py-1.5 v2:backdrop-blur-md" aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
           {muted ? '🔇' : '🔊'}
         </button>
       </div>
@@ -178,6 +180,8 @@ function VideoSlide({
   const saved = useBookmarks().has(post.id);
   const { data: author } = useProfileById(post.authorId);
   const m = post.media.find((x) => x.type === 'video')!;
+  const nl = useNewLook();
+  const [progress, setProgress] = useState(0);
   useEffect(() => setLiked(!!initialLiked), [initialLiked]);
 
   // Which slide is on screen.
@@ -264,6 +268,7 @@ function VideoSlide({
         playsInline
         preload={near ? 'auto' : 'none'}
         onClick={togglePlay}
+        onTimeUpdate={nl ? (e) => setProgress(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0) : undefined}
         className="h-full w-full bg-black object-contain"
       />
       {paused && (
@@ -273,40 +278,84 @@ function VideoSlide({
       )}
 
       {/* Actions, on the right like Reels */}
-      <div className="absolute bottom-[calc(96px+env(safe-area-inset-bottom))] right-3 z-10 flex flex-col items-center gap-5">
+      <div
+        className={`absolute right-3 z-10 flex flex-col items-center gap-5 ${
+          nl ? 'bottom-[calc(190px+env(safe-area-inset-bottom))] rounded-full bg-white/15 px-2 py-4 backdrop-blur-md' : 'bottom-[calc(96px+env(safe-area-inset-bottom))]'
+        }`}
+      >
         <button type="button" onClick={() => void like()} className={action} aria-pressed={liked} aria-label={liked ? 'Unlike' : 'Like'}>
-          <Icon name="heart" filled={liked} className={`h-8 w-8 ${liked ? 'text-pink-500' : ''}`} />
+          <Icon name="heart" filled={liked} className={`h-8 w-8 v2:h-7 v2:w-7 ${liked ? 'text-pink-500' : ''}`} />
           {likes > 0 && likes}
         </button>
         <button type="button" onClick={onComments} className={action} aria-label="Comments">
-          <Icon name="comment" className="h-8 w-8" />
+          <Icon name="comment" className="h-8 w-8 v2:h-7 v2:w-7" />
           {post.commentCount > 0 && post.commentCount}
         </button>
         <button type="button" onClick={() => void repost()} className={action} aria-label="Repost">
-          <Icon name="repeat" className="h-8 w-8" />
+          <Icon name="repeat" className="h-8 w-8 v2:h-7 v2:w-7" />
         </button>
         <button type="button" onClick={() => void share()} className={action} aria-label="Share">
-          <Icon name="share" className="h-8 w-8" />
+          <Icon name="share" className="h-8 w-8 v2:h-7 v2:w-7" />
         </button>
         <button type="button" onClick={save} className={action} aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save'}>
-          <Icon name="bookmark" filled={saved} className="h-8 w-8" />
+          <Icon name="bookmark" filled={saved} className="h-8 w-8 v2:h-7 v2:w-7" />
         </button>
       </div>
 
       {/* Who posted it, and the text */}
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/70 to-transparent px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pr-20 pt-12">
-        {author && (
-          <Link to={`/u/${author.username}`} className="flex items-center gap-2 font-bold">
-            <Avatar url={author.photoUrl} name={author.displayName} size={36} />
-            <span className="truncate">{author.displayName}</span>
-            {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-4 w-4" />}
+      {nl ? (
+        <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-4 pb-[calc(18px+env(safe-area-inset-bottom))] pt-16">
+          <div className="pr-16">
+            {author && (
+              <Link to={`/u/${author.username}`} className="flex items-center gap-2.5">
+                <span className="rounded-full ring-2 ring-gold-400">
+                  <Avatar url={author.photoUrl} name={author.displayName} size={40} />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 font-bold">
+                    <span className="truncate">{author.displayName}</span>
+                    {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-4 w-4" />}
+                  </span>
+                  <span className="block text-xs text-white/80">From {townShortName(author.hometownId)}</span>
+                </span>
+              </Link>
+            )}
+            {post.text && (
+              <Link to={`/p/${post.id}`} className="mt-2 line-clamp-2 block text-sm text-white/95">
+                {post.text}
+              </Link>
+            )}
+          </div>
+          <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-white/30" aria-hidden="true">
+            <div className="h-full rounded-full bg-white transition-[width] duration-300 ease-linear" style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+          <button
+            type="button"
+            onClick={onComments}
+            className="mt-3 flex h-12 w-full items-center gap-2.5 rounded-full bg-white pl-4 pr-1.5 text-left text-sm text-gray-500"
+          >
+            <Icon name="comment" className="h-5 w-5" />
+            <span className="flex-1">Add a comment…</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-800 text-white">
+              <Icon name="forward" className="h-4 w-4" />
+            </span>
+          </button>
+        </div>
+      ) : (
+        <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/70 to-transparent px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pr-20 pt-12">
+          {author && (
+            <Link to={`/u/${author.username}`} className="flex items-center gap-2 font-bold">
+              <Avatar url={author.photoUrl} name={author.displayName} size={36} />
+              <span className="truncate">{author.displayName}</span>
+              {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-4 w-4" />}
+            </Link>
+          )}
+          {post.text && <p className="mt-2 line-clamp-3 text-sm text-white/95">{post.text}</p>}
+          <Link to={`/p/${post.id}`} className="mt-1 inline-block text-xs font-semibold text-white/75 underline">
+            Open post
           </Link>
-        )}
-        {post.text && <p className="mt-2 line-clamp-3 text-sm text-white/95">{post.text}</p>}
-        <Link to={`/p/${post.id}`} className="mt-1 inline-block text-xs font-semibold text-white/75 underline">
-          Open post
-        </Link>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

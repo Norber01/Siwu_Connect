@@ -222,3 +222,20 @@ dialog[open]::backdrop {
     transform: none;
   }
 }
+
+/* New look (preview, Super Admin only): frosted glass over photos. */
+.v2-glass { background-color: rgb(255 255 255 / 0.86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 4px 16px rgb(15 47 65 / 0.18); }
+html.dark .v2-glass { background-color: rgb(18 26 42 / 0.82); }
+html.dark[data-look="v2"] article.rounded-\[28px\] { box-shadow: 0 8px 28px rgb(0 0 0 / 0.45); }
+html[data-look="v2"] .v2-tab { flex: 1 1 0; justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; background-color: transparent !important; color: #b0d0e2 !important; border-radius: 0.85rem; }
+html[data-look="v2"] .v2-tab-on { flex: 1 1 0; justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; background-color: #fff !important; color: #0f2f41 !important; border-radius: 0.85rem; }
+/* New look: conversation header on dark teal with rounded bottom; floating message bar with a gold send button. */
+html[data-look="v2"] .chat-head { background-color: #0f2f41 !important; border-bottom: 0 !important; border-radius: 0 0 28px 28px; padding-bottom: 6px; color: #fff; }
+html[data-look="v2"] .chat-head :is(h1, .text-gray-900, .text-gray-800, .text-gray-700) { color: #fff !important; }
+html[data-look="v2"] .chat-head :is(.text-gray-600, .text-gray-500) { color: #9fc3d6 !important; }
+html[data-look="v2"] .chat-head :is(button, a):hover { background-color: rgb(255 255 255 / 0.08) !important; }
+html[data-look="v2"] .chat-compose { background-color: transparent !important; border-top: 0 !important; }
+html[data-look="v2"] .chat-compose form { background-color: #fff; border-radius: 28px; padding: 4px; box-shadow: 0 6px 20px rgb(15 47 65 / 0.14); }
+html.dark[data-look="v2"] .chat-compose form { background-color: #121a2a; box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); }
+html[data-look="v2"] .chat-compose textarea { background-color: transparent !important; }
+html[data-look="v2"] .chat-compose form > button.bg-brand-600, html[data-look="v2"] .chat-compose form button[aria-label="Record a voice note"], html[data-look="v2"] .chat-compose form button[aria-label="Send voice note"] { background-image: linear-gradient(145deg, #d6b04a, #b8922b); color: #fff; box-shadow: 0 4px 12px rgb(184 146 43 / 0.4); }

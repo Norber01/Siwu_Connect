@@ -19,5 +19,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `v2:` styles apply only with the new-look preview on (see src/lib/look.ts).
+    ({ addVariant }) => addVariant('v2', 'html[data-look="v2"] &'),
+  ],
 };
