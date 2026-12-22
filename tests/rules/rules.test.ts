@@ -216,6 +216,22 @@ describe('pilot tester days', () => {
     await assertSucceeds(getDoc(doc(db('alice'), 'users', 'alice', 'days', today)));
     await assertFails(getDoc(doc(db('bob'), 'users', 'alice', 'days', today)));
   });
+
+  it('a browser day becomes an app day when the tester opens the Android app later (and nothing else changes)', async () => {
+    await seedUser('alice');
+    await seed((a) => setDoc(doc(a, 'users', 'alice'), { tester: true }, { merge: true }));
+    const today = ops.utcDay();
+    const ref = (who: string) => doc(db(who), 'users', 'alice', 'days', today);
+    await assertFails(setDoc(ref('alice'), { at: serverTimestamp(), via: 'phone' })); // only app or web
+    await assertSucceeds(ops.recordTesterDay(db('alice'), 'alice', today, 'web'));
+    await assertFails(ops.recordTesterDay(db('alice'), 'alice', today, 'web')); // already noted
+    await assertFails(updateDoc(ref('alice'), { via: 'web' }));
+    await assertFails(updateDoc(ref('alice'), { at: serverTimestamp() }));
+    await assertSucceeds(ops.recordTesterDay(db('alice'), 'alice', today, 'app')); // upgraded
+    expect((await getDoc(ref('alice'))).data()?.via).toBe('app');
+    await assertFails(ops.recordTesterDay(db('alice'), 'alice', today, 'app')); // already an app day
+    await assertFails(updateDoc(ref('alice'), { via: 'web' }));
+  });
 });
 
 describe('officials', () => {

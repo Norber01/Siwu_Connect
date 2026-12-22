@@ -211,8 +211,8 @@ function TestersTab() {
       <Card className="p-4">
         <h2 className="mb-2 font-bold text-gray-900">Pilot testers ({testers.length})</h2>
         <p className="mb-2 text-xs text-gray-600">
-          ✅ = opened the app on {GOOGLE_TEST_DAYS} different days or more (Google Play's 14-day test). Otherwise you see how many days so far, and
-          when they last opened it.
+          📱 = days they opened the <strong>Android app from Google Play</strong>, the only days Google counts. ✅ at {GOOGLE_TEST_DAYS} days.
+          Days in a browser (siwuconnect.com) are shown but not counted: ask those testers to install the test app from Google Play.
         </p>
         {q.isPending ? (
           <PageSpinner />
@@ -244,27 +244,36 @@ function TestersTab() {
 
 const GOOGLE_TEST_DAYS = 14;
 
-/** Days a tester opened the app: a ✅ once it reaches 14. */
+/**
+ * Days a tester opened the Android app (installed from Google Play: the only days Google counts), a ✅ at 14, and
+ * days in a browser underneath.
+ */
 function TesterDays({ uid }: { uid: string }) {
   const q = useQuery({ queryKey: ['admin', 'testerDays', uid], queryFn: () => fetchTesterDays(uid), staleTime: 60_000 });
   if (!q.data) return <span className="text-xs text-gray-400">…</span>;
-  const n = q.data.length;
-  const last = q.data[0];
+  const appDays = q.data.filter((d) => d.app);
+  const n = appDays.length;
+  const web = q.data.length - n;
+  const last = appDays[0]?.day;
   const today = new Date().toISOString().slice(0, 10);
   const ago = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : null;
   const lastLabel = ago === null ? 'not yet' : ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`;
   return (
-    <span className="shrink-0 text-right" title={`Opened the app on ${n} day${n === 1 ? '' : 's'}; last ${lastLabel}`}>
+    <span
+      className="shrink-0 text-right"
+      title={`Opened the Android app on ${n} day${n === 1 ? '' : 's'} (last ${lastLabel}); a browser on ${web} other day${web === 1 ? '' : 's'}`}
+    >
       {n >= GOOGLE_TEST_DAYS ? (
-        <span className="block text-sm font-bold text-brand-700" aria-label={`Done: ${n} days`}>
-          ✅ {n} days
+        <span className="block text-sm font-bold text-brand-700" aria-label={`Done: ${n} days in the app`}>
+          ✅ {n} days 📱
         </span>
       ) : (
-        <span className="block text-sm font-bold text-gray-800" aria-label={`${n} of ${GOOGLE_TEST_DAYS} days`}>
-          {n}/{GOOGLE_TEST_DAYS} days
+        <span className="block text-sm font-bold text-gray-800" aria-label={`${n} of ${GOOGLE_TEST_DAYS} days in the app`}>
+          📱 {n}/{GOOGLE_TEST_DAYS} days
         </span>
       )}
-      <span className={`block text-[11px] ${ago !== null && ago >= 3 ? 'font-bold text-red-700' : 'text-gray-500'}`}>Last: {lastLabel}</span>
+      <span className={`block text-[11px] ${ago === null || ago >= 3 ? 'font-bold text-red-700' : 'text-gray-500'}`}>App last: {lastLabel}</span>
+      {web > 0 && <span className="block text-[11px] text-gray-500">+{web} in browser (not counted)</span>}
     </span>
   );
 }

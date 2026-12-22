@@ -2,6 +2,7 @@
  * All client-side writes. Every function here is exercised by the security-rules
  * tests in tests/rules, so what the app does is exactly what the rules allow.
  */
+import { isPermissionDenied } from './util';
 import {
   type Firestore,
   arrayRemove,
@@ -846,8 +847,18 @@ export async function setTyping(db: Firestore, uid: string, chatId: string, typi
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
 /** Pilot testers: records that the app was opened today (once a day; a second phone the same day is a no-op). */
-export async function recordTesterDay(db: Firestore, uid: string, day = utcDay()): Promise<void> {
-  await setDoc(doc(db, 'users', uid, 'days', day), { at: serverTimestamp() });
+/**
+ * Notes today for a pilot tester, and whether it was in the Android app or a browser (Google Play only counts the app).
+ * If today is already noted from a browser, opening the app later the same day upgrades it to "app".
+ */
+export async function recordTesterDay(db: Firestore, uid: string, day = utcDay(), via: 'app' | 'web' = 'web'): Promise<void> {
+  const ref = doc(db, 'users', uid, 'days', day);
+  try {
+    await setDoc(ref, { at: serverTimestamp(), via });
+  } catch (e) {
+    if (via !== 'app' || !isPermissionDenied(e)) throw e;
+    await updateDoc(ref, { via: 'app' });
+  }
 }
 
 /** Refreshes "Active now" (or clears it when the member hides their activity). */

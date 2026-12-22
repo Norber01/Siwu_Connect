@@ -70,6 +70,22 @@ export function activeLabel(at: Date | null | undefined, now = Date.now()): stri
 export const isOnline = (at: Date | null | undefined) => activeLabel(at) === 'Active now';
 
 const DAY_KEY = 'siwu.testerDay';
+const VIA_KEY = 'siwu.inApp';
+
+/**
+ * True when this visit was opened by the Siwu Connect Android app (it opens the site with an android-app:// referrer).
+ * Remembered for the rest of the visit, since the referrer is only there on the first page.
+ */
+export function inAndroidApp(): boolean {
+  try {
+    if (document.referrer.startsWith('android-app://com.siwuconnect.app')) sessionStorage.setItem(VIA_KEY, '1');
+    return sessionStorage.getItem(VIA_KEY) === '1';
+  } catch {
+    return document.referrer.startsWith('android-app://com.siwuconnect.app');
+  }
+}
+// Check once when the app loads (before any in-app navigation replaces the referrer).
+if (typeof document !== 'undefined') inAndroidApp();
 
 /** Pilot testers: notes each day the app is open (once a day per phone), for the admins' 14-day check. */
 export function useTesterDays(uid: string | null | undefined, tester: boolean) {
@@ -78,22 +94,24 @@ export function useTesterDays(uid: string | null | undefined, tester: boolean) {
     const note = () => {
       if (document.visibilityState !== 'visible') return;
       const day = utcDay();
+      const via = inAndroidApp() ? 'app' : 'web';
       let last: string | null = null;
       try {
         last = localStorage.getItem(DAY_KEY);
       } catch {
         /* storage unavailable */
       }
-      if (last === `${uid}:${day}`) return;
+      // Noted already today (an app day can't be improved on; a browser day can still become an app day).
+      if (last === `${uid}:${day}:app` || last === `${uid}:${day}:${via}`) return;
       const done = () => {
         try {
-          localStorage.setItem(DAY_KEY, `${uid}:${day}`);
+          localStorage.setItem(DAY_KEY, `${uid}:${day}:${via}`);
         } catch {
           /* storage unavailable */
         }
       };
       // "Permission denied" means today is already noted (e.g. from another phone); other errors try again later.
-      void recordTesterDay(db, uid, day).then(done, (e) => isPermissionDenied(e) && done());
+      void recordTesterDay(db, uid, day, via).then(done, (e) => isPermissionDenied(e) && done());
     };
     note();
     const t = setInterval(note, 10 * 60_000); // past midnight with the app still open

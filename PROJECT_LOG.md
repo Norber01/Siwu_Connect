@@ -455,3 +455,10 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 ## New look on for everyone (2026-12-12)
 - Founder approved: round stories, new videos screen, new chats list and conversation are now the standard look for all members. Preview switch removed.
 - `NEW_LOOK` in apps/web/src/lib/look.ts: set to false to go back to the previous look (old screens still in the code).
+
+## Google Play closed test, round 2: count app days only (2026-12-22)
+- Google refused production access ("more testing required… 14 days with real testers"). Likely cause: testers used the website/APK, which Google can't see.
+- Tester days now record `via: 'app' | 'web'`. The Android app (TWA) opens the site with an `android-app://com.siwuconnect.app` referrer, remembered for the visit in sessionStorage (`siwu.inApp`). A browser day becomes an app day if the app is opened later that day (rules allow only that one change).
+- Admin → Pilot testers counts only 📱 app days toward 14, shows "App last: …", and "+N in browser (not counted)". Days recorded before this change have no `via` and count as browser days.
+- The tester checklist shows "Important: use the Google Play test app" with a "Join the test on Google Play" link (play.google.com/apps/testing/com.siwuconnect.app) when not in the app, and "✅ You're using the Google Play test app" inside it.
+- Needs Admin → Setup (security rules) after deploy.

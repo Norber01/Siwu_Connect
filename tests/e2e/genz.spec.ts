@@ -185,17 +185,33 @@ async function signOutAndCheckMention(page: Page) {
   await page.getByLabel('Search members').fill('kofi');
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   await expect(page.getByText('@kofi_mensah is now a pilot tester 🧪')).toBeVisible();
-  await expect(page.getByLabel('0 of 14 days')).toBeVisible();
+  await expect(page.getByLabel('0 of 14 days in the app')).toBeVisible();
   await signOut();
+  // In a browser: the checklist asks them to use the Google Play test app; the day is noted but not counted.
   await signIn(page, 'kofi_mensah');
-  await expect(page.getByRole('region', { name: 'Pilot tester checklist' })).toBeVisible();
+  const checklist = page.getByRole('region', { name: 'Pilot tester checklist' });
+  await expect(checklist).toBeVisible();
   await expect(page.getByText('the days you open it are shared with the Siwu team')).toBeVisible();
+  await expect(checklist.getByRole('link', { name: 'Join the test on Google Play' })).toHaveAttribute('href', 'https://play.google.com/apps/testing/com.siwuconnect.app');
   await page.waitForTimeout(1500); // today's entry is saved
   await signOut();
   await signIn(page, 'demo_admin');
   await page.goto('/admin/testers');
-  await expect(page.getByLabel('1 of 14 days')).toBeVisible();
-  await expect(page.getByText('Last: today')).toBeVisible();
+  await expect(page.getByLabel('0 of 14 days in the app')).toBeVisible();
+  await expect(page.getByText('+1 in browser (not counted)')).toBeVisible();
+  await signOut();
+  // Later the same day in the Android app (it opens the site with an android-app:// referrer): now it counts.
+  await page.evaluate(() => sessionStorage.setItem('siwu.inApp', '1'));
+  await signIn(page, 'kofi_mensah');
+  await expect(checklist.getByText("You're using the Google Play test app")).toBeVisible();
+  await page.waitForTimeout(1500);
+  await signOut();
+  await page.evaluate(() => sessionStorage.removeItem('siwu.inApp'));
+  await signIn(page, 'demo_admin');
+  await page.goto('/admin/testers');
+  await expect(page.getByLabel('1 of 14 days in the app')).toBeVisible();
+  await expect(page.getByText('App last: today')).toBeVisible();
+  await expect(page.getByText('+1 in browser (not counted)')).toHaveCount(0);
 }
 
 test('pull down to refresh: new posts load in without reloading the page (no blank screen)', async ({ page, context }, info) => {

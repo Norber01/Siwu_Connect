@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMe } from '../auth/AuthProvider';
 import { FeedbackDialog } from './extras';
+import { inAndroidApp } from '../lib/activity';
+
+/** Google Play's page for joining the closed test (testers must use the Gmail address on the testers list). */
+export const PLAY_TEST_URL = 'https://play.google.com/apps/testing/com.siwuconnect.app';
 
 const ITEMS: { id: string; text: string; to: string }[] = [
   { id: 'post', text: 'Write a post (try a photo or a poll)', to: '/new' },
@@ -50,6 +54,25 @@ export function TesterChecklist() {
       <p className="mb-2 text-xs text-gray-600">
         Please open the app every day for at least 14 days. As a tester, the days you open it are shared with the Siwu team (only the dates).
       </p>
+      {inAndroidApp() ? (
+        <p className="mb-2 rounded-xl bg-white/70 px-3 py-2 text-sm font-semibold text-brand-800">✅ You're using the Google Play test app. Thank you!</p>
+      ) : (
+        <div className="mb-3 rounded-xl border border-brand-300 bg-white/80 p-3 text-sm">
+          <p className="font-bold text-gray-900">📱 Important: use the Google Play test app</p>
+          <p className="mt-1 text-gray-700">
+            Google only counts testing in the app installed from Google Play, not this website. On your Android phone: join the test, install
+            Siwu Connect from Google Play, then always open that app.
+          </p>
+          <a
+            href={PLAY_TEST_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white"
+          >
+            Join the test on Google Play
+          </a>
+        </div>
+      )}
       <ul className="space-y-1.5">
         {ITEMS.map((i) => (
           <li key={i.id} className="flex items-center gap-2 text-sm">
