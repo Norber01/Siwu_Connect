@@ -23,10 +23,11 @@ jobs:
         run: npm run gen:assets && git diff --exit-code apps/api/src/generated
       - run: npm run lint
       - run: npm run typecheck
+      - name: Build (the site tests need the generated site files)
+        run: npm run build && node scripts/gen-site.mjs
       - run: npm run test:unit
       - name: Security rules + API tests (Firebase emulators)
         run: npm run test:emulator
-      - run: npm run build
       - name: End-to-end tests (mobile + desktop)
         run: |
           npx playwright install --with-deps chromium
