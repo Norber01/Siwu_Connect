@@ -969,6 +969,8 @@ export function ChatRoomPage() {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [max, setMax] = useState(60);
   const [text, setText] = useState('');
+  const textRef = useRef(text);
+  textRef.current = text;
   const [tagQuery, setTagQuery] = useState<string | null>(null);
   const crop = useCrop();
   const { wallpaper } = useWallpaper(chatId);
@@ -1308,10 +1310,17 @@ export function ChatRoomPage() {
       return;
     }
     setSending(true);
+    // The new text shows in the bubble at once, so close the edit bar at once too, like sending does
+    // (on a slow or offline connection the server may answer much later); it comes back if the edit fails.
+    cancelEdit();
     try {
       await editMessage(db, chatId, m.id, body, chat.lastMessage?.id === m.id);
-      cancelEdit();
     } catch (e) {
+      // Back to editing, unless a new message is already being typed.
+      if (!textRef.current) {
+        setEditing(m);
+        setText(body);
+      }
       toast(/permission/i.test(String(e)) ? 'Could not edit: messages can only be edited within 15 minutes of sending.' : friendlyError(e), 'error');
     } finally {
       setSending(false);

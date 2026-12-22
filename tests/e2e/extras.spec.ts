@@ -13,13 +13,40 @@ async function signIn(page: Page, username: string) {
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
 
-/** A one-finger sideways swipe across the middle of the screen. */
+/**
+ * A quick one-finger sideways swipe across the page (120 ms from touch to lift).
+ * It starts where a person would swipe: on the page itself, not on something the app rightly leaves alone
+ * (a strip or tab row that scrolls sideways, a text box, a video). Pages load and move under a fixed spot,
+ * so the first such height from the middle of the screen is used.
+ * Each touch carries the time the finger moved, like on a real phone, so a busy page that handles the
+ * events late (a slow CI machine) still sees a quick swipe, not a 700 ms+ drag that the app ignores.
+ */
 async function swipe(page: Page, from: number, to: number) {
+  const y = await page.evaluate(
+    ({ xs }) => {
+      const free = (x: number, y: number) => {
+        let el = document.elementFromPoint(x, y);
+        if (!el) return false;
+        for (; el && el !== document.body; el = el.parentElement) {
+          if (el.matches('input, textarea, select, video, [contenteditable], [data-no-swipe], [role=dialog], nav')) return false;
+          const h = el as HTMLElement;
+          if (h.scrollWidth > h.clientWidth + 4 && ['auto', 'scroll'].includes(getComputedStyle(h).overflowX)) return false;
+        }
+        return true;
+      };
+      const ys = [290, 330, 370, 410, 450, 490, 530, 250, 210];
+      return ys.find((y) => xs.every((x) => free(x, y))) ?? null;
+    },
+    { xs: [from, (from + to) / 2] },
+  );
+  expect(y, 'a spot on the page to swipe on').not.toBeNull();
   const cdp = await page.context().newCDPSession(page);
-  const y = 290; // the stories row (the suggestions strip scrolls sideways itself, so swipes there are ignored)
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
-  for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 5, y }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const t0 = Date.now() / 1000;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: y! }], timestamp: t0 });
+  for (let i = 1; i <= 5; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 5, y: y! }], timestamp: t0 + i * 0.02 });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: t0 + 0.12 });
 }
 
 test('suggestions, swiping between tabs and drawing on a chat photo', async ({ page }, info) => {
@@ -41,6 +68,7 @@ test('suggestions, swiping between tabs and drawing on a chat photo', async ({ p
   await expect(page.getByRole('heading', { name: 'Sports Centre' })).toBeVisible();
   await swipe(page, 330, 60);
   await expect(page).toHaveURL(/\/chat$/);
+  await expect(page.getByRole('tablist', { name: 'Show chats' })).toBeVisible();
   await swipe(page, 60, 330);
   await expect(page).toHaveURL(/\/sports$/);
 
