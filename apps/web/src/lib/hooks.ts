@@ -99,6 +99,7 @@ export function useInvalidatePosts() {
     void qc.invalidateQueries({ queryKey: ['feed'] });
     void qc.invalidateQueries({ queryKey: ['pinned'] });
     void qc.invalidateQueries({ queryKey: ['post'] });
+    void qc.invalidateQueries({ queryKey: ['postPage'] });
     void qc.invalidateQueries({ queryKey: ['search'] });
   }, [qc]);
 }

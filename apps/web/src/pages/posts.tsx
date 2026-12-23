@@ -284,8 +284,9 @@ export function PostDetailPage() {
   const { postId = '' } = useParams();
   const { user, profile, role } = useMe();
   const canSee = useCanSeePost();
+  // Its own key: ['post', id] holds the plain post (quoted posts, the composer, videos), this holds { post, liked }.
   const q = useQuery({
-    queryKey: ['post', postId],
+    queryKey: ['postPage', postId],
     queryFn: async () => {
       const post = await fetchPost(postId);
       const liked = post ? ((await fetchMyLikes(user.uid, [post.id])).get(post.id) ?? null) : null;

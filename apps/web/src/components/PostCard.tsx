@@ -251,6 +251,12 @@ export function QuotedPost({ id }: { id: string }) {
   const p = q.data;
   const { data: author } = useProfileById(p?.authorId);
   if (q.isPending) return <div className="mt-2 h-20 animate-pulse rounded-2xl border border-sand-200 bg-sand-100" />;
+  if (q.isError)
+    return (
+      <button onClick={() => void q.refetch()} className="mt-2 block w-full rounded-2xl border border-sand-200 px-3 py-3 text-left text-sm text-gray-600">
+        Couldn't load the original post. Tap to try again.
+      </button>
+    );
   if (!p || p.status !== 'published')
     return <div className="mt-2 rounded-2xl border border-sand-200 px-3 py-3 text-sm text-gray-600">This post is no longer available.</div>;
   const thumb = p.media[0];

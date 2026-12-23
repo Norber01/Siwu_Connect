@@ -55,6 +55,7 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['comments', post.id] });
     void qc.invalidateQueries({ queryKey: ['post', post.id] });
+    void qc.invalidateQueries({ queryKey: ['postPage', post.id] });
     void qc.invalidateQueries({ queryKey: ['feed'] });
   };
 

@@ -109,10 +109,20 @@ test('Gen Z features', async ({ page }) => {
 
   // Repost (posting has a short cool-down after the poll above).
   await page.waitForTimeout(Math.max(0, 21_000 - (Date.now() - postedAt)));
+  // Open the post first (as testers do), repost it from its page, then go Home without reloading: the repost
+  // shows the original post, not "This post is no longer available".
   await page.goto('/?town=all');
+  const firstPost = page.getByRole('article', { name: 'Post' }).first();
+  const firstLink = firstPost.locator('a[href^="/p/"]').first();
+  const firstText = ((await firstLink.innerText()).split('\n')[0] ?? '').slice(0, 30);
+  await firstLink.click();
+  await expect(page).toHaveURL(/\/p\//);
   await page.getByRole('button', { name: 'Repost' }).first().click();
   await page.getByRole('menuitem', { name: 'Repost' }).click();
   await expect(page.getByText('Reposted 🔁')).toBeVisible();
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await expect(page.getByText(firstText).nth(1)).toBeVisible();
+  await expect(page.getByText('This post is no longer available.')).toHaveCount(0);
 
   // Comments slide up over the feed (TikTok-style).
   await page.getByRole('link', { name: /^Comment/ }).first().click();
