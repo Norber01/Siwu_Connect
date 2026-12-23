@@ -213,6 +213,7 @@ function TestersTab() {
         <p className="mb-2 text-xs text-gray-600">
           📱 = days they opened the <strong>Android app from Google Play</strong>, the only days Google counts. ✅ at {GOOGLE_TEST_DAYS} days.
           Days in a browser (siwuconnect.com) are shown but not counted: ask those testers to install the test app from Google Play.
+          Days from the first test (before 22 Dec) are shown in grey and don't count either: Google started the 14 days again.
         </p>
         {q.isPending ? (
           <PageSpinner />
@@ -251,9 +252,10 @@ const GOOGLE_TEST_DAYS = 14;
 function TesterDays({ uid }: { uid: string }) {
   const q = useQuery({ queryKey: ['admin', 'testerDays', uid], queryFn: () => fetchTesterDays(uid), staleTime: 60_000 });
   if (!q.data) return <span className="text-xs text-gray-400">…</span>;
-  const appDays = q.data.filter((d) => d.app);
+  const appDays = q.data.filter((d) => d.via === 'app');
   const n = appDays.length;
-  const web = q.data.length - n;
+  const web = q.data.filter((d) => d.via === 'web').length;
+  const earlier = q.data.filter((d) => d.via === null).length;
   const last = appDays[0]?.day;
   const today = new Date().toISOString().slice(0, 10);
   const ago = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : null;
@@ -261,7 +263,7 @@ function TesterDays({ uid }: { uid: string }) {
   return (
     <span
       className="shrink-0 text-right"
-      title={`Opened the Android app on ${n} day${n === 1 ? '' : 's'} (last ${lastLabel}); a browser on ${web} other day${web === 1 ? '' : 's'}`}
+      title={`Opened the Android app on ${n} day${n === 1 ? '' : 's'} (last ${lastLabel}); a browser on ${web} other day${web === 1 ? '' : 's'}; ${earlier} day${earlier === 1 ? '' : 's'} in the first test`}
     >
       {n >= GOOGLE_TEST_DAYS ? (
         <span className="block text-sm font-bold text-brand-700" aria-label={`Done: ${n} days in the app`}>
@@ -273,7 +275,8 @@ function TesterDays({ uid }: { uid: string }) {
         </span>
       )}
       <span className={`block text-[11px] ${ago === null || ago >= 3 ? 'font-bold text-red-700' : 'text-gray-500'}`}>App last: {lastLabel}</span>
-      {web > 0 && <span className="block text-[11px] text-gray-500">+{web} in browser (not counted)</span>}
+      {web > 0 && <span className="block text-[11px] font-semibold text-amber-700">+{web} in browser (not counted)</span>}
+      {earlier > 0 && <span className="block text-[11px] text-gray-400">{earlier} in the first test (not counted)</span>}
     </span>
   );
 }

@@ -571,10 +571,18 @@ export async function fetchBirthdaysToday(): Promise<Profile[]> {
   return snap.docs.map(toProfile).filter((p) => p.status === 'active');
 }
 
-/** The days (UTC "YYYY-MM-DD") a pilot tester opened the app, newest first, and whether in the Android app. */
-export async function fetchTesterDays(uid: string): Promise<{ day: string; app: boolean }[]> {
+/**
+ * The days (UTC "YYYY-MM-DD") a pilot tester opened the app, newest first: in the Android app, in a browser, or
+ * `null` for days noted before the app could tell the two apart (the first test, before 2026-12-22).
+ */
+export async function fetchTesterDays(uid: string): Promise<{ day: string; via: 'app' | 'web' | null }[]> {
   const snap = await getDocs(query(collection(db, 'users', uid, 'days'), limit(120)));
-  return snap.docs.map((d) => ({ day: d.id, app: d.data().via === 'app' })).sort((a, b) => (a.day < b.day ? 1 : -1));
+  return snap.docs
+    .map((d) => {
+      const via = d.data().via;
+      return { day: d.id, via: via === 'app' || via === 'web' ? via : null };
+    })
+    .sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
 export async function fetchTesters(): Promise<Profile[]> {
