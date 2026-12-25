@@ -22,6 +22,7 @@ import { CreateSheet, FeedbackDialog, InviteButton } from './extras';
 import { Icon, type IconName } from './Icon';
 import { ThemePicker } from './theme';
 import { useLookAttribute } from '../lib/look';
+import { ChristmasLights, ChristmasStars, SantaHat, isChristmasSeason } from './Christmas';
 import { Avatar } from './ui';
 
 /** Bottom bar on phones (icons, like X). Events, market and more live in the side menu. */
@@ -69,6 +70,7 @@ export function AppLayout() {
   usePushNavigation();
   useTrackPages(location.pathname);
   useLookAttribute();
+  const xmas = isChristmasSeason();
   // Like X: the top and bottom bars slide away while scrolling down the feed, and come back when scrolling up.
   // (Not in a chat, where the message box sits just above the bottom bar.)
   const scrollShow = useShowOnScrollUp();
@@ -123,6 +125,7 @@ export function AppLayout() {
               bars ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
             }`}
           >
+            {xmas && <ChristmasLights />}
             <div className="flex h-16 items-center gap-2 px-4">
               <Link
                 to="/"
@@ -136,13 +139,14 @@ export function AppLayout() {
                 }}
                 className="flex min-w-0 flex-1 items-center gap-2"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
                   <LogoMark size={32} />
+                  {xmas && <SantaHat />}
                 </span>
                 <span className="min-w-0">
                   <span className="block whitespace-nowrap text-[17px] font-black uppercase leading-tight tracking-wide text-white">Siwu Connect</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[10.5px] font-semibold text-brand-100/90">Five towns · One community</span>
+                    <span className="truncate text-[10.5px] font-semibold text-brand-100/90">{xmas ? 'Merry Christmas' : 'Five towns · One community'}</span>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -180,6 +184,7 @@ export function AppLayout() {
           </header>
           )}
 
+          {profile && xmas && <ChristmasStars />}
           {profile && <SetupNeeded />}
           {profile && !inChat && <LiveBanner />}
 

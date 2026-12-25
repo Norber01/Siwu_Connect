@@ -55,7 +55,8 @@ export function NewPostPage() {
   const [townId, setTownId] = useState<TownId>(
     isTownId(initialTown) && towns.some((t) => t.id === initialTown) ? initialTown : (profile.hometownId as TownId),
   );
-  const [text, setText] = useState('');
+  // ?text= starts the post with some words (e.g. the Christmas card's "Share a Christmas photo").
+  const [text, setText] = useState(() => (params.get('text') ?? '').slice(0, 500));
   const [visibility, setVisibility] = useState<PostVisibility>('akpafu');
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [uploading, setUploading] = useState(false);

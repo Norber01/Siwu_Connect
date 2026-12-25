@@ -462,3 +462,7 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Admin → Pilot testers counts only 📱 app days toward 14, shows "App last: …", and "+N in browser (not counted)". Days recorded before this change have no `via` and count as browser days.
 - The tester checklist shows "Important: use the Google Play test app" with a "Join the test on Google Play" link (play.google.com/apps/testing/com.siwuconnect.app) when not in the app, and "✅ You're using the Google Play test app" inside it.
 - Needs Admin → Setup (security rules) after deploy.
+
+## Reposts fix + Christmas decorations (2026-12-23 / 25)
+- Tester feedback: reposts often showed "This post is no longer available". Cause: the post page cached `{ post, liked }` under the same query key (`['post', id]`) that quoted posts read as a plain post. The post page now uses `['postPage', id]`; a quoted post that fails to load offers "Tap to try again". e2e: open a post, repost it, go Home.
+- Christmas (components/Christmas.tsx), 15 Dec – 1 Jan only, switching off by itself: lights under the top bar, Santa hat on the logo, "Merry Christmas" under the name, a closable greeting card on Home ("Share a Christmas photo" opens /new?text=… with #AkpafuChristmas), gold stars falling for ~3 s once per app open (not with reduced motion). No database reads. e2e: tests/e2e/christmas.spec.ts (clock set to 24 Dec, then 5 Jan).

@@ -243,3 +243,15 @@ html.dark[data-look="v2"] .v2-list { background-color: #121a2a; box-shadow: none
 html.dark[data-look="v2"] .v2-tab-on { background-color: #1d6283 !important; color: #fff !important; }
 html.dark[data-look="v2"] .v2-tab { color: #9aa8c2 !important; }
 html.dark[data-look="v2"] .chat-head { background-color: #16213a !important; }
+
+/* Christmas (components/Christmas.tsx) */
+@keyframes xmas-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { transform: translateY(105vh) rotate(160deg); opacity: 0; }
+}
+@keyframes xmas-glow {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.45; }
+}

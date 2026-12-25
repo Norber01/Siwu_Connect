@@ -1,3 +1,4 @@
+import { ChristmasCard } from '../components/Christmas';
 import { PushPrompt } from '../components/PushSettings';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { TOWNS, isTownId, townName } from '@siwu/shared';
@@ -38,6 +39,7 @@ export function HomePage() {
         <h2 className="mb-1.5 text-[13px] font-extrabold text-brand-900">Stories</h2>
         <StoriesBar />
       </div>
+      <ChristmasCard />
       <QuickActions townId={selected === 'all' ? undefined : selected} />
       <PushPrompt />
       <TesterChecklist />
