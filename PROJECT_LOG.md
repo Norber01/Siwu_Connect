@@ -466,3 +466,8 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 ## Reposts fix + Christmas decorations (2026-12-23 / 25)
 - Tester feedback: reposts often showed "This post is no longer available". Cause: the post page cached `{ post, liked }` under the same query key (`['post', id]`) that quoted posts read as a plain post. The post page now uses `['postPage', id]`; a quoted post that fails to load offers "Tap to try again". e2e: open a post, repost it, go Home.
 - Christmas (components/Christmas.tsx), 15 Dec – 1 Jan only, switching off by itself: lights under the top bar, Santa hat on the logo, "Merry Christmas" under the name, a closable greeting card on Home ("Share a Christmas photo" opens /new?text=… with #AkpafuChristmas), gold stars falling for ~3 s once per app open (not with reduced motion). No database reads. e2e: tests/e2e/christmas.spec.ts (clock set to 24 Dec, then 5 Jan).
+
+## Chats open at the first unread; who reacted; Christmas emoji (2026-12-25)
+- Chat room: `readSince` = my lastReadAt from the server (not the phone's cached copy; 3 s fallback offline) when the chat opens; the first message from others after it gets a gold "N new messages" line and the chat opens there (stays put until the reader reaches the bottom). Never-opened private/group chats count everything from others as new; town chats open at the newest. Round ↓ button above the message box goes to the latest. The 0.4 s re-settle on the line is skipped once the reader has moved.
+- Posts: the reaction count is a button ("See who reacted") opening a list of reactors with their emoji, filterable by emoji (reads posts/{id}/reactions only when opened). Count shows the top 3 emoji.
+- Emoji picker: a "🎄 Christmas" row during the season (15 Dec – 1 Jan).
