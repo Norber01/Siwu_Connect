@@ -1,3 +1,4 @@
+import { isChristmasSeason } from './Christmas';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
@@ -68,6 +69,8 @@ export function useSaveSticker() {
   };
 }
 
+/** Shown first over Christmas and the New Year (15 Dec – 1 Jan). */
+const CHRISTMAS_EMOJI = '🎄 🎅🏾 🤶🏾 🎁 ⭐ 🌟 ✨ 🔔 🕯️ ⛪ 👼🏾 🦌 ☃️ ❄️ 🍪 🥛 🍗 🍷 🥂 🍾 🎊 🎉 🧑🏾‍🎄 🙏🏾'.split(' ');
 const EMOJI = '😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😇 🤗 🤔 😴 😢 😭 😡 😱 🙄 😅 🙏🏾 👏🏾 👍🏾 👌🏾 💪🏾 🙌🏾 👋🏾 ✌🏾 ❤️ 💚 💛 💙 🔥 🎉 🎂 ⚽ 🏆 🇬🇭 🌍 🏡 ☀️ 🌙 🍲 🥥 🎶 📸 ✈️ 🚗'.split(' ');
 
 /** The panel under the 😊 button: built-in stickers, my stickers (with "add from gallery"), and emoji. */
@@ -188,6 +191,18 @@ export function StickerPicker({
         )}
         {tab === 'mine' && !mine.isPending && (mine.data?.length ?? 0) === 0 && (
           <p className="mt-2 text-xs text-gray-500">Make stickers from your photos: tap ＋, choose a picture and crop it.</p>
+        )}
+        {tab === 'emoji' && isChristmasSeason() && (
+          <>
+            <p className="mb-1 text-xs font-bold text-gray-600">🎄 Christmas</p>
+            <div className="mb-2 grid grid-cols-8 gap-1" aria-label="Christmas emoji">
+              {CHRISTMAS_EMOJI.map((e) => (
+                <button key={e} type="button" onClick={() => onEmoji(e)} className="rounded-lg p-1 text-2xl hover:bg-sand-100" aria-label={`Add ${e}`}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          </>
         )}
         {tab === 'emoji' && (
           <div className="grid grid-cols-8 gap-1">

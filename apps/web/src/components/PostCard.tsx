@@ -9,7 +9,7 @@ import { db } from '../lib/firebase';
 import { useInvalidatePosts, useProfileById } from '../lib/hooks';
 import { REACTIONS, type Reaction, createPost, deletePost, setBookmark, setReaction, votePoll } from '../lib/ops';
 import { useBookmarks } from '../lib/bookmarks';
-import { fetchLastPostAt, fetchMyPollVote, fetchPost } from '../lib/queries';
+import { fetchLastPostAt, fetchMyPollVote, fetchPost, fetchPostReactions } from '../lib/queries';
 import { useQuery } from '@tanstack/react-query';
 import type { Post } from '../lib/types';
 import { friendlyError, fullDate, linkify, timeAgo } from '../lib/util';
@@ -445,6 +445,7 @@ export function PostCard({
   const invalidate = useInvalidatePosts();
   const [reaction, setReactionState] = useState<Reaction | null>(initialReaction as Reaction | null);
   const [likes, setLikes] = useState(post.reactionCount);
+  const [who, setWho] = useState(false);
   const [liking, setLiking] = useState(false);
   const [picker, setPicker] = useState(false);
   const pressTimer = useRef<number | undefined>(undefined);
@@ -603,12 +604,21 @@ export function PostCard({
         <div className="mt-2.5 flex items-center justify-between px-4 text-[12.5px] text-gray-600">
           <span className="flex items-center gap-1.5">
             {likes > 0 && (
-              <>
-                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[12px] ring-1 ring-sand-200">
-                  {current?.emoji ?? '❤️'}
+              <button
+                type="button"
+                onClick={() => setWho(true)}
+                aria-label={`See who reacted (${likes})`}
+                className="-my-1 flex items-center gap-1.5 rounded-full py-1 pr-2 hover:bg-sand-100"
+              >
+                <span className="flex -space-x-1">
+                  {topEmojis(post.reactions, current?.emoji).map((e) => (
+                    <span key={e} className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[12px] ring-1 ring-sand-200">
+                      {e}
+                    </span>
+                  ))}
                 </span>
                 <span className="font-bold tabular-nums text-gray-900">{likes}</span>
-              </>
+              </button>
             )}
           </span>
           {post.commentCount > 0 && (
@@ -619,6 +629,7 @@ export function PostCard({
         </div>
       )}
 
+      <ReactionsDialog postId={post.id} open={who} onClose={() => setWho(false)} />
       <div className="relative mx-3 mb-2 mt-2 flex items-center justify-between rounded-2xl bg-sky-50 px-1 text-[12px] font-bold text-brand-700">
         {picker && (
           <div ref={pickerRef} className="absolute -top-14 left-0 z-10 flex gap-1 rounded-full bg-white px-2 py-1.5 shadow-xl ring-1 ring-sand-200" role="menu" aria-label="Reactions">
@@ -743,5 +754,96 @@ export function PostCard({
         </div>
       </Modal>
     </article>
+  );
+}
+
+/** Up to three emoji, most used first (yours included), for the reaction count. */
+function topEmojis(counts: Record<string, number>, mine: string | undefined): string[] {
+  const byId = new Map<string, string>(REACTIONS.map((r) => [r.id, r.emoji]));
+  const top = Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => byId.get(id))
+    .filter((e): e is string => !!e);
+  const list = mine && !top.includes(mine) ? [mine, ...top] : top;
+  return (list.length ? list : ['❤️']).slice(0, 3);
+}
+
+/** The people who reacted to a post, with their emoji (read only when opened). */
+function ReactionsDialog({ postId, open, onClose }: { postId: string; open: boolean; onClose: () => void }) {
+  const q = useQuery({ queryKey: ['reactions', postId], queryFn: () => fetchPostReactions(postId), enabled: open, staleTime: 30_000 });
+  const [filter, setFilter] = useState<string | null>(null);
+  const emoji = (t: string) => REACTIONS.find((r) => r.id === t)?.emoji ?? '👍';
+  const all = q.data ?? [];
+  const types = [...new Set(all.map((r) => r.type))];
+  const shown = filter ? all.filter((r) => r.type === filter) : all;
+  return (
+    <Modal open={open} onClose={onClose} title="Reactions">
+      {q.isPending ? (
+        <p className="py-6 text-center text-sm text-gray-500">Loading…</p>
+      ) : q.isError ? (
+        <p className="py-6 text-center text-sm text-gray-600">Could not load the reactions. Please try again.</p>
+      ) : all.length === 0 ? (
+        <p className="py-6 text-center text-sm text-gray-600">No reactions yet.</p>
+      ) : (
+        <>
+          {types.length > 1 && (
+            <div role="tablist" aria-label="Filter reactions" className="mb-3 flex flex-wrap gap-1.5">
+              <button
+                role="tab"
+                aria-selected={!filter}
+                onClick={() => setFilter(null)}
+                className={`rounded-full px-3 py-1 text-sm font-bold ${!filter ? 'bg-brand-700 text-white' : 'bg-sand-100 text-gray-800'}`}
+              >
+                All {all.length}
+              </button>
+              {types.map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={filter === t}
+                  onClick={() => setFilter(t)}
+                  className={`rounded-full px-3 py-1 text-sm font-bold ${filter === t ? 'bg-brand-700 text-white' : 'bg-sand-100 text-gray-800'}`}
+                >
+                  {emoji(t)} {all.filter((r) => r.type === t).length}
+                </button>
+              ))}
+            </div>
+          )}
+          <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
+            {shown.map((r) => (
+              <ReactorRow key={r.uid} uid={r.uid} emoji={emoji(r.type)} onOpen={onClose} />
+            ))}
+          </ul>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function ReactorRow({ uid, emoji, onOpen }: { uid: string; emoji: string; onOpen: () => void }) {
+  const { data: p } = useProfileById(uid);
+  const inner = (
+    <>
+      <span className="relative">
+        <Avatar url={p?.photoUrl} name={p?.displayName ?? '…'} size={40} />
+        <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[12px] shadow ring-1 ring-sand-200">{emoji}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold text-gray-900">{p?.displayName ?? '…'}</span>
+        {p && <span className="block truncate text-xs text-gray-500">From {townShortName(p.hometownId)}</span>}
+      </span>
+    </>
+  );
+  return (
+    <li>
+      {p ? (
+        <Link to={`/u/${p.username}`} onClick={onOpen} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-sand-100">
+          {inner}
+        </Link>
+      ) : (
+        <div className="flex items-center gap-3 px-2 py-2">{inner}</div>
+      )}
+    </li>
   );
 }

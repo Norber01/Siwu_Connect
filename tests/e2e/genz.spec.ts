@@ -454,3 +454,55 @@ test('town-only posts: in my own town’s and the All Akpafu feed for me; other 
   await page.goto('/?town=todzi');
   await expect(page.getByText(`Todzi only ${tag}`)).toBeVisible();
 });
+
+test('a chat opens at the first unread message, under "New messages"; ↓ goes to the latest', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const tag = Date.now().toString(36);
+  // Kofi is in the family chat and has read it.
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/chat/grp_demofamily');
+  await page.getByPlaceholder('Message', { exact: true }).fill(`Merry Christmas everyone ${tag}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('sending…')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  // Ama sends several long messages while he is away.
+  await signInAs(page, 'ama_serwaa');
+  await page.goto('/chat/grp_demofamily');
+  const box = page.getByPlaceholder('Message', { exact: true });
+  for (let i = 1; i <= 6; i++) {
+    await box.fill(`Unread ${i} ${tag}\n${'Christmas plans for the family. '.repeat(6)}`);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.locator('[data-message]').filter({ hasText: `Unread ${i} ${tag}` })).toBeVisible();
+    await page.waitForTimeout(1100);
+  }
+  // Kofi opens the chat: it starts at the first of Ama's new messages, not at the bottom.
+  await signInAs(page, 'kofi_mensah');
+  await page.goto('/chat/grp_demofamily');
+  const line = page.getByRole('separator', { name: 'New messages' });
+  await expect(line).toBeVisible();
+  await expect(line).toContainText('6 new messages');
+  await expect(page.locator('[data-message]').filter({ hasText: `Unread 1 ${tag}` })).toBeInViewport();
+  await expect(page.locator('[data-message]').filter({ hasText: `Unread 6 ${tag}` })).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Go to the latest message' }).click();
+  await expect(page.locator('[data-message]').filter({ hasText: `Unread 6 ${tag}` })).toBeInViewport();
+  // Opened again (all read): no line, straight to the latest.
+  await page.goto('/chat');
+  await page.goto('/chat/grp_demofamily');
+  await expect(page.locator('[data-message]').filter({ hasText: `Unread 6 ${tag}` })).toBeInViewport();
+  await expect(page.getByRole('separator', { name: 'New messages' })).toHaveCount(0);
+});
+
+test('tapping the reaction count shows who reacted, with their emoji', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/?town=all');
+  const post = page.getByRole('article', { name: 'Post' }).first();
+  await post.getByRole('button', { name: 'Like' }).click();
+  await expect(post.getByRole('button', { name: 'Unlike' })).toBeVisible();
+  await post.getByRole('button', { name: /^See who reacted/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reactions' });
+  await expect(dialog.getByRole('link', { name: /Kofi Mensah/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/reactions.png' });
+});

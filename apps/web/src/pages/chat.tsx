@@ -3,7 +3,7 @@ import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
 import { ChatWallpaperLayer, WallpaperButton } from '../components/ChatWallpaper';
 import { useWallpaper } from '../lib/wallpaper';
 import { useCrop } from '../components/Cropper';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media';
 import { useDownload } from '../components/Download';
@@ -167,6 +167,11 @@ function chatTime(d: Date | null | undefined): string {
   if (diff === 1) return 'Yesterday';
   if (diff < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+/** Whether the chat is scrolled (nearly) to the newest message. */
+function nearBottom(): boolean {
+  return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
 }
 
 /** Number of new messages since you last opened the chat (shown in a blue bubble). */
@@ -967,6 +972,7 @@ export function ChatRoomPage() {
   const [chat, setChat] = useState<Chat | null | undefined>(undefined);
   const [groupInfo, setGroupInfo] = useState(false);
   const [messages, setMessages] = useState<Message[] | null>(null);
+  const [messagesFresh, setMessagesFresh] = useState(false);
   const [max, setMax] = useState(60);
   const [text, setText] = useState('');
   const textRef = useRef(text);
@@ -1005,15 +1011,38 @@ export function ChatRoomPage() {
 
   // "Delete chat": messages from before it stay hidden for me.
   const [clearedAt, setClearedAt] = useState<number>(0);
-  useEffect(
-    () =>
-      onSnapshot(
-        doc(db, 'users', user.uid, 'chatState', chatId),
-        (d) => setClearedAt(toDate(d.data()?.clearedAt)?.getTime() ?? 0),
-        () => setClearedAt(0),
-      ),
-    [chatId, user.uid],
-  );
+  // When I had last read this chat before opening it now (0 = never), kept from the first answer so that
+  // marking it read now doesn't move the "New messages" line. `undefined` until known.
+  const [readSince, setReadSince] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    setReadSince(undefined);
+    let known = false;
+    const settle = (t: number) => {
+      if (known) return;
+      known = true;
+      setReadSince(t);
+    };
+    // Offline with nothing saved on the phone: after a moment, open as usual (at the newest message).
+    const fallback = window.setTimeout(() => settle(0), 3000);
+    const stop = onSnapshot(
+      doc(db, 'users', user.uid, 'chatState', chatId),
+      { includeMetadataChanges: true },
+      (d) => {
+        setClearedAt(toDate(d.data()?.clearedAt)?.getTime() ?? 0);
+        // Wait for the server's answer: the copy saved on the phone can be older (offline: the fallback above).
+        if (d.metadata.fromCache) return;
+        settle(toDate(d.data()?.lastReadAt)?.getTime() ?? 0);
+      },
+      () => {
+        setClearedAt(0);
+        settle(0);
+      },
+    );
+    return () => {
+      window.clearTimeout(fallback);
+      stop();
+    };
+  }, [chatId, user.uid]);
 
   // Typing and "seen" of the other members (private and group chats).
   useEffect(() => {
@@ -1073,20 +1102,32 @@ export function ChatRoomPage() {
 
   useEffect(() => {
     const u1 = onSnapshot(doc(db, 'chats', chatId), (s) => setChat(s.exists() ? toChat(s.id, s.data()) : null), () => setChat(null));
+    let first = true;
+    // Offline: count the messages saved on the phone as up to date after a moment.
+    const fresh = window.setTimeout(() => setMessagesFresh(true), 3000);
     const u2 = onSnapshot(
       query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(max)),
+      { includeMetadataChanges: true },
       (s) => {
+        // The "New messages" line waits for the server's list, not only what was saved on the phone.
+        if (!s.metadata.fromCache) setMessagesFresh(true);
+        if (!first && s.docChanges().length === 0) return;
+        first = false;
         setMessages(
           s.docs
             .map((d) => ({ id: d.id, ...(d.data() as Omit<Message, 'id' | 'createdAt'>), createdAt: toDate(d.data().createdAt) }))
             .reverse(),
         );
       },
-      () => setMessages([]),
+      () => {
+        setMessages([]);
+        setMessagesFresh(true);
+      },
     );
     return () => {
       u1();
       u2();
+      window.clearTimeout(fresh);
     };
   }, [chatId, max]);
 
@@ -1112,25 +1153,69 @@ export function ChatRoomPage() {
   /** Scrolls so the newest message sits just above the message box (not hidden behind it). */
   /** When a quoted message was last jumped to: the chat doesn't pull back down to the newest right after. */
   const jumpedAt = useRef(0);
+  // Opened at the first unread message: stay there (don't pull down to the newest) until the reader gets to the bottom.
+  const stayPut = useRef(false);
   const toLatest = (smooth = false) => {
     if (Date.now() - jumpedAt.current < 2500) return;
+    if (stayPut.current && !nearBottom()) return;
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   };
   const firstLoad = useRef(true);
+  // The first message from someone else that arrived since I last read the chat (fixed when the chat opens).
+  const [unreadFrom, setUnreadFrom] = useState<string | null | undefined>(undefined);
+  const [unreadCount, setUnreadCount] = useState(0);
   useEffect(() => {
     firstLoad.current = true;
+    stayPut.current = false;
+    setUnreadFrom(undefined);
+    setMessagesFresh(false);
   }, [chatId]);
-  // Mark as read whenever new messages arrive while the chat is open.
+  useEffect(() => {
+    if (unreadFrom !== undefined || !messages || !messagesFresh || readSince === undefined) return;
+    // Never opened: in a private or group chat everything from the others is new; a town chat (long history) opens at the newest.
+    const since = Math.max(readSince, clearedAt);
+    const unread =
+      readSince || !isRoom
+        ? messages.filter((m) => m.senderId !== user.uid && m.status === 'sent' && m.createdAt && m.createdAt.getTime() > since)
+        : [];
+    setUnreadFrom(unread[0]?.id ?? null);
+    setUnreadCount(unread.length);
+  }, [messages, messagesFresh, readSince, unreadFrom, user.uid, isRoom, clearedAt]);
+  // Mark as read whenever new messages arrive while the chat is open (once the unread line is worked out).
   const lastId = messages?.[messages.length - 1]?.id;
   useEffect(() => {
+    if (unreadFrom === undefined) return;
     if (lastId) void markChatRead(db, user.uid, chatId).catch(() => {});
-    // Opening a chat jumps to the end; new messages glide into view.
+    if (firstLoad.current && lastId && unreadFrom) {
+      // Opening with unread messages: start at the first one, under the "New messages" line, and scroll down from there.
+      firstLoad.current = false;
+      stayPut.current = true;
+      document.getElementById('new-messages')?.scrollIntoView({ block: 'start' });
+      // Photos above may take a moment to size themselves: settle on the line again, unless the reader has moved on.
+      const settledAt = window.scrollY;
+      const t = setTimeout(() => {
+        if (stayPut.current && Math.abs(window.scrollY - settledAt) < 40) document.getElementById('new-messages')?.scrollIntoView({ block: 'start' });
+      }, 400);
+      return () => clearTimeout(t);
+    }
+    // Otherwise opening a chat jumps to the end; new messages glide into view.
     toLatest(!firstLoad.current);
     if (lastId) firstLoad.current = false;
     // Photos and voice notes can take a moment to size themselves: settle at the bottom again.
     const t = setTimeout(toLatest, 400);
     return () => clearTimeout(t);
-  }, [lastId, chatId, user.uid]);
+  }, [lastId, chatId, user.uid, unreadFrom]);
+  // "Latest" button while reading further up.
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const near = nearBottom();
+      if (near) stayPut.current = false;
+      setAwayFromBottom(!near);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   // When the keyboard opens (the screen gets shorter), keep the latest message just above the message box.
   useEffect(() => {
     const vv = window.visualViewport;
@@ -1205,8 +1290,17 @@ export function ChatRoomPage() {
     return messages
       .filter((m) => !blocked.has(m.senderId) && !(clearedAt && m.createdAt && m.createdAt.getTime() <= clearedAt))
       .map((m, i, arr) => (
+        <Fragment key={m.id}>
+          {m.id === unreadFrom && (
+            <div id="new-messages" role="separator" aria-label="New messages" className="flex scroll-mt-24 items-center gap-2 py-1">
+              <span className="h-px flex-1 bg-gold-400" />
+              <span className="rounded-full bg-gold-400 px-3 py-0.5 text-xs font-extrabold text-[#3a2a00]">
+                {unreadCount === 1 ? '1 new message' : `${unreadCount} new messages`}
+              </span>
+              <span className="h-px flex-1 bg-gold-400" />
+            </div>
+          )}
         <Bubble
-          key={m.id}
           m={m}
           mine={m.senderId === user.uid}
           me={user.uid}
@@ -1278,9 +1372,10 @@ export function ChatRoomPage() {
               : []),
           ]}
         />
+        </Fragment>
       ));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, chat, blocked, user.uid, chatId, canSend, lastMineId, isRoom, othersReadAt, role, clearedAt]);
+  }, [messages, chat, blocked, user.uid, chatId, canSend, lastMineId, isRoom, othersReadAt, role, clearedAt, unreadFrom, unreadCount]);
 
   if (chat === undefined || messages === null) return <PageSpinner />;
   if (chat === null) return <EmptyState title="Chat not found" icon="message" />;
@@ -1536,6 +1631,19 @@ export function ChatRoomPage() {
       </div>
 
       <div className="chat-compose sticky bottom-0 -mx-4 border-t border-sand-200 bg-white px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
+        {awayFromBottom && (
+          <button
+            type="button"
+            onClick={() => {
+              stayPut.current = false;
+              window.scrollTo({ top: document.documentElement.scrollHeight });
+            }}
+            aria-label="Go to the latest message"
+            className="absolute -top-14 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-bold text-brand-700 shadow-lg ring-1 ring-sand-200"
+          >
+            ↓
+          </button>
+        )}
         {replyTo && canSend && !editing && <ReplyPreview m={replyTo} me={user.uid} onCancel={() => setReplyTo(null)} />}
         {editing && canSend && <EditPreview m={editing} onCancel={cancelEdit} />}
         {videoProgress !== null && (

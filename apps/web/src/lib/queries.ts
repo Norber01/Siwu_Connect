@@ -164,6 +164,12 @@ export async function fetchPost(id: string): Promise<Post | null> {
   return snap.exists() ? toPost(snap) : null;
 }
 
+/** Who reacted to a post, newest first (opened from the reaction count; not read for the feed). */
+export async function fetchPostReactions(postId: string, max = 100): Promise<{ uid: string; type: string }[]> {
+  const snap = await getDocs(query(collection(db, 'posts', postId, 'reactions'), orderBy('createdAt', 'desc'), limit(max)));
+  return snap.docs.map((d) => ({ uid: d.id, type: String(d.data().type ?? 'like') }));
+}
+
 export async function fetchComments(postId: string, max: number) {
   const snap = await getDocs(
     query(collection(db, 'posts', postId, 'comments'), where('status', '==', 'published'), orderBy('createdAt', 'asc'), limit(max)),
