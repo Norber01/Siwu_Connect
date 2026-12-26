@@ -506,3 +506,24 @@ test('tapping the reaction count shows who reacted, with their emoji', async ({ 
   await expect(dialog.getByRole('link', { name: /Kofi Mensah/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/reactions.png' });
 });
+
+test('tapping a chat message’s reactions shows who reacted; your own can be removed there', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const tag = Date.now().toString(36);
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/chat/grp_demofamily');
+  await page.getByPlaceholder('Message', { exact: true }).fill(`Happy Boxing Day ${tag}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const bubble = page.locator('[data-message]').filter({ hasText: `Happy Boxing Day ${tag}` }).first();
+  await expect(page.getByText('sending…')).toHaveCount(0);
+  await bubble.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'React ❤️' }).click();
+  await page.getByRole('button', { name: 'See who reacted (1)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reactions' });
+  await expect(dialog.getByText('You', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Tap to remove')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove your reaction ❤️' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /^See who reacted/ })).toHaveCount(0);
+});

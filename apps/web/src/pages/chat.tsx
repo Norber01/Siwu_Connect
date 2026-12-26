@@ -2185,6 +2185,7 @@ function Bubble({
   const myReaction = m.reactions?.[me] ?? null;
   const react = (emoji: string | null) => void reactToMessage(db, me, chatId, m.id, emoji).catch((e) => toast(friendlyError(e), 'error'));
   const [menu, setMenu] = useState<DOMRect | null>(null);
+  const [whoReacted, setWhoReacted] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
   const box = useRef<HTMLDivElement>(null);
@@ -2310,20 +2311,28 @@ function Bubble({
           <MessageMenu anchor={menu} mine={mine} myReaction={myReaction} onReact={react} onReply={onReply} items={items} canReact={canReact} onClose={closeMenu} />
         )}
         {reactions.length > 0 && !gone && (
-          <div className={`-mt-1.5 flex gap-1 ${mine ? 'mr-2' : 'ml-2'}`}>
+          // Tap the reactions to see who reacted (and take back your own), like WhatsApp.
+          <button
+            type="button"
+            onClick={() => setWhoReacted(true)}
+            aria-label={`See who reacted (${reactions.length})`}
+            className={`-mt-1.5 flex gap-1 ${mine ? 'mr-2' : 'ml-2'}`}
+          >
             {Object.entries(counts).map(([e, n]) => (
-              <button
-                key={e}
-                onClick={() => canReact && react(myReaction === e ? null : e)}
-                className={`rounded-full bg-white px-1.5 text-sm shadow ring-1 ${myReaction === e ? 'ring-brand-400' : 'ring-sand-200'}`}
-                aria-label={`${e} ${n}${myReaction === e ? ', your reaction' : ''}`}
-              >
+              <span key={e} className={`rounded-full bg-white px-1.5 text-sm shadow ring-1 ${myReaction === e ? 'ring-brand-400' : 'ring-sand-200'}`}>
                 {e}
                 {n > 1 && <span className="ml-0.5 text-xs text-gray-600">{n}</span>}
-              </button>
+              </span>
             ))}
-          </div>
+          </button>
         )}
+        <MessageReactionsDialog
+          open={whoReacted}
+          onClose={() => setWhoReacted(false)}
+          reactions={reactions}
+          me={me}
+          onRemoveMine={canReact && myReaction ? () => react(null) : null}
+        />
         <span className="mx-1 mt-0.5 text-[11px] text-gray-500">
           {m.status === 'sent' && !!m.editedAt && <span className="italic">edited · </span>}
           {m.createdAt ? m.createdAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'sending…'}
@@ -2408,5 +2417,81 @@ function ChatPhoto({ url }: { url: string }) {
       </button>
       {open && createPortal(<Lightbox images={[url]} start={0} onClose={() => setOpen(false)} />, document.body)}
     </>
+  );
+}
+
+/** Who reacted to a chat message, with their emoji; your own row can be taken back. Profiles are usually cached already. */
+function MessageReactionsDialog({
+  open,
+  onClose,
+  reactions,
+  me,
+  onRemoveMine,
+}: {
+  open: boolean;
+  onClose: () => void;
+  reactions: [string, string][];
+  me: string;
+  onRemoveMine: (() => void) | null;
+}) {
+  const rows = [...reactions].sort(([a], [b]) => (a === me ? -1 : b === me ? 1 : 0));
+  return (
+    <Modal open={open} onClose={onClose} title="Reactions">
+      <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
+        {open &&
+          rows.map(([uid, emoji]) => (
+            <ReactedRow
+              key={uid}
+              uid={uid}
+              emoji={emoji}
+              mine={uid === me}
+              onRemove={
+                uid === me && onRemoveMine
+                  ? () => {
+                      onRemoveMine();
+                      onClose();
+                    }
+                  : null
+              }
+              onOpen={onClose}
+            />
+          ))}
+      </ul>
+    </Modal>
+  );
+}
+
+function ReactedRow({ uid, emoji, mine, onRemove, onOpen }: { uid: string; emoji: string; mine: boolean; onRemove: (() => void) | null; onOpen: () => void }) {
+  const { data: p } = useProfileById(uid);
+  const name = mine ? 'You' : (p?.displayName ?? '…');
+  const body = (
+    <>
+      <Avatar url={p?.photoUrl} name={p?.displayName ?? '…'} size={40} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold text-gray-900">{name}</span>
+        {onRemove ? (
+          <span className="block text-xs text-gray-500">Tap to remove</span>
+        ) : (
+          p && <span className="block truncate text-xs text-gray-500">From {townShortName(p.hometownId)}</span>
+        )}
+      </span>
+      <span className="text-2xl">{emoji}</span>
+    </>
+  );
+  const cls = 'flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-sand-100';
+  return (
+    <li>
+      {onRemove ? (
+        <button type="button" onClick={onRemove} className={cls} aria-label={`Remove your reaction ${emoji}`}>
+          {body}
+        </button>
+      ) : p && !mine ? (
+        <Link to={`/u/${p.username}`} onClick={onOpen} className={cls}>
+          {body}
+        </Link>
+      ) : (
+        <div className={cls}>{body}</div>
+      )}
+    </li>
   );
 }
