@@ -527,3 +527,20 @@ test('tapping a chat message’s reactions shows who reacted; your own can be re
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: /^See who reacted/ })).toHaveCount(0);
 });
+
+test('the keyboard stays open after sending a chat message', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const tag = Date.now().toString(36);
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/chat/grp_demofamily');
+  const box = page.getByPlaceholder('Message', { exact: true });
+  await box.tap();
+  await box.fill(`First ${tag}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).tap();
+  await expect(page.locator('[data-message]').filter({ hasText: `First ${tag}` })).toBeVisible();
+  await expect(box).toBeFocused();
+  // The next message can be typed straight away.
+  await page.keyboard.type(`Second ${tag}`);
+  await expect(box).toHaveValue(`Second ${tag}`);
+});

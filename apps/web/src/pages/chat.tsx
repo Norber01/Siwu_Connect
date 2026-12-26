@@ -1671,7 +1671,10 @@ export function ChatRoomPage() {
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
+              // If the message box was being typed in, keep it focused (and the keyboard up) for the next message.
+              const typing = document.activeElement?.id === 'chat-input';
               void send();
+              if (typing) requestAnimationFrame(() => document.getElementById('chat-input')?.focus({ preventScroll: true }));
             }}
           >
             <button
@@ -1729,6 +1732,9 @@ export function ChatRoomPage() {
               <button
                 type="submit"
                 disabled={sending || !text.trim()}
+                // Keep the keyboard open: tapping Send must not take the focus away from the message box.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-white disabled:opacity-40"
                 aria-label="Send"
               >
