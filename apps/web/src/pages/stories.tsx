@@ -358,6 +358,10 @@ function StoryViewer({
   };
   const [reply, setReply] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
+  const [replyFocused, setReplyFocused] = useState(false);
+  const replyBox = useRef<HTMLInputElement>(null);
+  // Hold the story still while a reply is being written or sent (tester feedback: it moved on mid-comment).
+  const holding = paused || replyFocused || !!reply.trim() || sendingReply;
   const sendReply = async () => {
     const text = reply.trim();
     if (!text) return;
@@ -368,6 +372,7 @@ function StoryViewer({
         story: { id: story.id, text: story.text, url: story.type === 'image' ? story.url : story.posterUrl },
       });
       setReply('');
+      replyBox.current?.blur();
       toast('Reply sent 💬');
     } catch (e) {
       toast(friendlyError(e), 'error');
@@ -386,10 +391,17 @@ function StoryViewer({
 
   // Photos and text show for 5 seconds; videos play to the end.
   useEffect(() => {
-    if (story.type === 'video' || paused) return;
+    if (story.type === 'video' || holding) return;
     const t = setInterval(() => setProgress((p) => (p >= 1 ? 1 : p + 0.02)), 100);
     return () => clearInterval(t);
-  }, [story.id, story.type, paused]);
+  }, [story.id, story.type, holding]);
+  // Videos pause too, so they don't end (and move on) under the reply.
+  useEffect(() => {
+    const v = video.current;
+    if (!v || story.type !== 'video') return;
+    if (holding) v.pause();
+    else void v.play().catch(() => {});
+  }, [holding, story.id, story.type]);
   useEffect(() => {
     if (progress >= 1) next();
   }, [progress, next]);
@@ -484,13 +496,20 @@ function StoryViewer({
               id="story-reply"
               value={reply}
               onChange={(e) => setReply(e.target.value)}
-              onFocus={() => setPaused(true)}
-              onBlur={() => setPaused(false)}
+              ref={replyBox}
+              onFocus={() => setReplyFocused(true)}
+              onBlur={() => setReplyFocused(false)}
               maxLength={500}
               placeholder={`Reply to ${author?.displayName.split(' ')[0] ?? ''}…`}
               className="min-h-[44px] flex-1 rounded-full border border-white/60 bg-black/30 px-4 text-white placeholder-white/70 outline-none backdrop-blur"
             />
-            <button type="submit" disabled={!reply.trim() || sendingReply} className="rounded-full bg-white px-4 text-sm font-bold text-gray-900 disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={!reply.trim() || sendingReply}
+              // Tapping Send must not unfocus the box first (that would let the story move before the reply goes).
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              className="rounded-full bg-white px-4 text-sm font-bold text-gray-900 disabled:opacity-50">
               Send
             </button>
           </form>

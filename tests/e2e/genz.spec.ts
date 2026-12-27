@@ -544,3 +544,52 @@ test('the keyboard stays open after sending a chat message', async ({ page }, in
   await page.keyboard.type(`Second ${tag}`);
   await expect(box).toHaveValue(`Second ${tag}`);
 });
+
+test('a friend can write a reply to a story without it moving on', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  test.setTimeout(120_000);
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  // Make Kofi and Ama friends (straight in the emulator).
+  const H = { authorization: 'Bearer owner', 'content-type': 'application/json' };
+  const base = 'http://127.0.0.1:8080/v1/projects/demo-siwu/databases/(default)/documents';
+  const uidOf = async (username: string) => {
+    const r = await fetch(`${base}:runQuery`, { method: 'POST', headers: H, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'username' }, op: 'EQUAL', value: { stringValue: username } } }, limit: 1 } }) });
+    return ((await r.json()) as { document: { name: string } }[])[0]!.document.name.split('/').pop()!;
+  };
+  const [kofi, ama] = [await uidOf('kofi_mensah'), await uidOf('ama_serwaa')];
+  const members = [kofi, ama].sort();
+  const now = { timestampValue: new Date().toISOString() };
+  await fetch(`${base}/friendships/${members.join('_')}`, {
+    method: 'PATCH',
+    headers: H,
+    body: JSON.stringify({ fields: { members: { arrayValue: { values: members.map((stringValue) => ({ stringValue })) } }, requesterId: { stringValue: ama }, status: { stringValue: 'accepted' }, createdAt: now, acceptedAt: now } }),
+  });
+  const tag = Date.now().toString(36);
+  // Ama shares a text story.
+  await signIn(page, 'ama_serwaa');
+  await page.goto('/stories/new');
+  await page.getByLabel('Story text').fill(`Boxing Day at home ${tag}`);
+  await page.getByRole('button', { name: 'Share to your story' }).click();
+  await expect(page.getByText('Your story is up for 24 hours')).toBeVisible();
+  // Kofi opens it and writes a reply slowly: longer than a story shows (5 s).
+  await signInAs(page, 'kofi_mensah');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'View story' }).first().click();
+  const story = page.getByRole('dialog', { name: 'Story' });
+  await expect(story.getByText(`Boxing Day at home ${tag}`)).toBeVisible();
+  const box = story.getByLabel('Reply to the story');
+  await box.tap();
+  await page.keyboard.type('Enjoy ');
+  await page.waitForTimeout(3500);
+  await page.keyboard.type('the day, ');
+  // The keyboard closes mid-reply (the box loses focus): the half-written reply still holds the story.
+  await box.evaluate((el) => (el as HTMLInputElement).blur());
+  await page.waitForTimeout(6000);
+  await expect(story.getByText(`Boxing Day at home ${tag}`)).toBeVisible();
+  await box.tap();
+  await page.keyboard.type('Ama!');
+  await expect(story.getByText(`Boxing Day at home ${tag}`)).toBeVisible();
+  await story.getByRole('button', { name: 'Send', exact: true }).tap();
+  await expect(page.getByText('Reply sent 💬')).toBeVisible();
+  await expect(story.getByText(`Boxing Day at home ${tag}`)).toBeVisible();
+});
