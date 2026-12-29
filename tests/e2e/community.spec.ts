@@ -221,6 +221,9 @@ test('events, marketplace, sports, notifications and feedback', async ({ page })
   await page.getByRole('link', { name: /Notifications/ }).click();
   await expect(page.getByText('reacted to your post')).toBeVisible();
   await expect(page.getByText('sent you a friend request')).toBeVisible();
+  // Opening the page leaves them unread; "Mark all as read" clears the count.
+  await expect(page.getByRole('link', { name: /Notifications, 2 unread/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
   await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible(); // count cleared
   await page.getByRole('link', { name: /^Chat/ }).click();
   await expect(page.getByRole('region', { name: 'Friend requests' })).toBeVisible();
