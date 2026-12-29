@@ -93,6 +93,22 @@ test('comments can be liked and replied to', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Reply to Kofi Mensah' })).toBeFocused();
   const [cBox, rBox] = [await mine.boundingBox(), await replyBox.boundingBox()];
   expect(rBox!.y).toBeGreaterThan(cBox!.y);
+  // It's moved into view, clear of the floating bottom bar on phones (tester: it was hidden behind it).
+  await expect(replyBox).toBeInViewport({ ratio: 1 });
+  const bar = page.locator('nav[aria-label="Main"]').first();
+  if ((await bar.isVisible()) && test.info().project.name === 'mobile') {
+    await page.getByRole('textbox', { name: 'Reply to Kofi Mensah' }).blur();
+    await page.waitForTimeout(800);
+    const [r, n] = [await replyBox.boundingBox(), await bar.boundingBox()];
+    expect(r!.y + r!.height).toBeLessThanOrEqual(n!.y);
+    await page.getByRole('textbox', { name: 'Reply to Kofi Mensah' }).focus();
+    // The keyboard opens (the screen gets shorter): the box moves up to stay just above it.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.5) });
+    await page.waitForTimeout(800);
+    await expect(replyBox).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize(size);
+  }
   await page.waitForTimeout(5200); // one comment every 5 seconds
   await page.getByRole('textbox', { name: 'Reply to Kofi Mensah' }).fill(`Thanks ${tag}`);
   await replyBox.getByRole('button', { name: 'Reply', exact: true }).click();

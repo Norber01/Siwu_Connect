@@ -109,6 +109,36 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
     setTimeout(() => document.getElementById(sheet ? 'sheet-comment' : 'reply-comment')?.focus({ preventScroll: !sheet }), 0);
   };
   const quoted = answeredComment(comments);
+  // Post page: keep the reply box in view — just above the keyboard while typing, and above the floating
+  // bottom bar when the keyboard is closed (tester: it was hidden behind one or the other).
+  const replyAt = !sheet && replying ? replying.at : null;
+  useEffect(() => {
+    if (!replyAt) return;
+    const keep = () => {
+      const box = document.querySelector<HTMLElement>('[data-reply-box]');
+      if (!box) return;
+      const typing = document.activeElement?.id === 'reply-comment';
+      const r = box.getBoundingClientRect();
+      const bottom = window.innerHeight - (typing ? 12 : 112);
+      if (r.bottom > bottom) window.scrollBy({ top: r.bottom - bottom });
+      else if (r.top < 96) window.scrollBy({ top: r.top - 96 });
+    };
+    const timers = [60, 350, 700].map((ms) => window.setTimeout(keep, ms));
+    const vv = window.visualViewport;
+    // The bottom bar hides while typing and comes back after: check again once it has moved.
+    const soon = () => timers.push(window.setTimeout(keep, 350));
+    vv?.addEventListener('resize', keep);
+    window.addEventListener('resize', keep);
+    document.addEventListener('focusin', soon);
+    document.addEventListener('focusout', soon);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      vv?.removeEventListener('resize', keep);
+      window.removeEventListener('resize', keep);
+      document.removeEventListener('focusin', soon);
+      document.removeEventListener('focusout', soon);
+    };
+  }, [replyAt]);
 
   const composer = (asReply: boolean) => {
     const id = asReply && !sheet ? 'reply-comment' : topId;
@@ -156,7 +186,7 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
   const form = canComment && composer(sheet && !!replying);
   const replyHere = (c: Comment) =>
     canComment && !sheet && replying?.at === c.id ? (
-      <div className="ml-10 mt-2">
+      <div className="ml-10 mt-2" data-reply-box>
         {composer(true)}
         {error && <Alert>{error}</Alert>}
       </div>
@@ -221,6 +251,8 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
       {error && !inline && <Alert>{error}</Alert>}
       {list}
       {more}
+      {/* Room to lift the reply box above the keyboard or the bottom bar, even under the last comment. */}
+      {replyAt && <div aria-hidden className="h-40" />}
     </section>
   );
 }
