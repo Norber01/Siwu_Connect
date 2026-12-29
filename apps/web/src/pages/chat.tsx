@@ -2230,7 +2230,8 @@ function Bubble({
   return (
     <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${isNew ? (mine ? 'animate-msg-in-right' : 'animate-msg-in-left') : ''}`}>
       {!mine && avatarSpace && (
-        <span className="w-8 shrink-0">
+        // Beside the sender's name at the top (not at the bottom, where it looked like the next message's).
+        <span className="w-8 shrink-0 self-start">
           {showSender &&
             (sender ? (
               <Link to={`/u/${sender.username}`} aria-label={`${sender.displayName}'s profile`}>
