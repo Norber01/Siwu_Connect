@@ -12,7 +12,7 @@ const storage = (env: Env): Env => (env.AVATARS || !env.PHOTOS_KV ? env : { ...e
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    return app.fetch(request, storage(env), ctx);
+    return app.fetch(request, storage(env), ctx as Parameters<typeof app.fetch>[2]);
   },
   /** Hourly: event reminders, birthdays (07:00), tidy-up. Nightly: database backup (see wrangler.toml [triggers]). */
   scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {

@@ -183,6 +183,13 @@ export function createApp() {
     return c.json({ error: 'Something went wrong. Please try again.' }, 500);
   });
 
+  // Always the secure connection (https), and browsers must not guess file types.
+  app.use('*', async (c, next) => {
+    await next();
+    if (new URL(c.req.url).protocol === 'https:') c.res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    if (!c.res.headers.has('x-content-type-options')) c.res.headers.set('x-content-type-options', 'nosniff');
+  });
+
   app.use('*', async (c, next) => {
     const origins = c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
     return cors({

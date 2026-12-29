@@ -81,7 +81,8 @@ export function HoldMenu() {
       if (link) {
         const url = new URL(link.href, location.href);
         const inside = url.origin === location.origin;
-        const path = url.pathname + url.search + url.hash;
+        // One leading slash only (no "//host" or "\\host" tricks).
+        const path = url.pathname.replace(/^[/\\]+/, '/') + url.search + url.hash;
         title ||= inside ? 'Link' : url.hostname.replace(/^www\./, '');
         options.push({
           label: inside ? 'Open' : 'Open link',

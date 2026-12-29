@@ -478,3 +478,10 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Known limit: a poll with 4 videos is still over the limit; the app says "A poll can have up to 3 videos".
 - "Posting quickly" is shown only when the last post really was under 20 s ago; other refusals say the post couldn't be shared.
 - Needs Admin → Setup (rules).
+
+## Security check and tidy-up (2026-12-29)
+- Reviewed rules (chats, stories, notifications, private data, admin roles), API auth/admin checks, secrets in git (none; the Firebase web key is public by design), unsafe HTML (none).
+- HSTS (`max-age=31536000; includeSubDomains`) on the site and the API; API adds nosniff to every response.
+- hono 4.6.12 → 4.13.28 (advisories were in middleware we don't use). react-router-dom 6.28.0 → 6.30.6; the remaining advisories need v7 (open redirect via crafted paths, SSR-only issues) — our navigations are fixed paths or same-origin URLs, and the two URL-driven ones now collapse leading slashes/backslashes.
+- Left for after Play production approval: firebase 11 → 13 (grpc-js advisory is server-side only), zod 3 → 4, react-router 7.
+- Known design choice: uploaded media (incl. chat photos/voice notes) is served by unguessable URL without sign-in.

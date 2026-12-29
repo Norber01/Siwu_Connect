@@ -59,6 +59,7 @@ describe('website security headers', () => {
   it('cannot be framed by other sites and do not let browsers guess file types', () => {
     const h = get('/chat').headers;
     expect(h.get('x-frame-options')).toBe('DENY');
+    expect(h.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
     expect(h.get('x-content-type-options')).toBe('nosniff');
     expect(h.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
   });

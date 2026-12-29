@@ -15,6 +15,8 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-frame-options': 'DENY',
+  // Phones and browsers always use the secure connection (https) to siwuconnect.com and its subdomains.
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
   // Microphone: voice notes and word pronunciations. Camera: photos are picked through the phone's own camera app.
   'permissions-policy': 'camera=(self), microphone=(self), geolocation=()',
 };

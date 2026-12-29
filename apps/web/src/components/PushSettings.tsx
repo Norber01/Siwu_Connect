@@ -303,7 +303,7 @@ export function usePushNavigation() {
       const d = e.data as { type?: string; url?: string } | null;
       if (d?.type !== 'siwu:navigate' || !d.url) return;
       const u = new URL(d.url, location.origin);
-      if (u.origin === location.origin) navigate(u.pathname + u.search + u.hash);
+      if (u.origin === location.origin) navigate(u.pathname.replace(/^[/\\]+/, '/') + u.search + u.hash);
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
