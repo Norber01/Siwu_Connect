@@ -612,3 +612,37 @@ test('a post with 3 photos is shared (tester: 3 or more were refused)', async ({
   await expect(page.getByText('Your post is live.')).toBeVisible();
   await expect(page.getByText("You're posting quickly")).toHaveCount(0);
 });
+
+test('opening one notification leaves the others unread; "Mark all as read" clears them', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const H = { authorization: 'Bearer owner', 'content-type': 'application/json' };
+  const base = 'http://127.0.0.1:8080/v1/projects/demo-siwu/databases/(default)/documents';
+  const uidOf = async (username: string) => {
+    const r = await fetch(`${base}:runQuery`, { method: 'POST', headers: H, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'username' }, op: 'EQUAL', value: { stringValue: username } } }, limit: 1 } }) });
+    return ((await r.json()) as { document: { name: string } }[])[0]!.document.name.split('/').pop()!;
+  };
+  const [kofi, ama] = [await uidOf('kofi_mensah'), await uidOf('ama_serwaa')];
+  // Three unread notifications for Kofi (Ama liked, commented and mentioned him).
+  for (const [i, type] of ['like', 'comment', 'mention'].entries()) {
+    await fetch(`${base}/users/${kofi}/notifications/t${i}_${type}`, {
+      method: 'PATCH',
+      headers: H,
+      body: JSON.stringify({ fields: { type: { stringValue: type }, actorId: { stringValue: ama }, postId: { stringValue: 'p2' }, commentId: { nullValue: null }, read: { booleanValue: false }, createdAt: { timestampValue: new Date(Date.now() - i * 60_000).toISOString() } } }),
+    });
+  }
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/notifications');
+  const unread = page.getByLabel('Unread', { exact: true });
+  await expect(unread).toHaveCount(3);
+  // Open one, come back: only that one is read.
+  await page.getByRole('link').filter({ hasText: 'Ama Serwaa' }).first().click();
+  await expect(page).not.toHaveURL(/\/notifications$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(unread).toHaveCount(2);
+  await page.reload();
+  await expect(unread).toHaveCount(2);
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(unread).toHaveCount(0);
+});

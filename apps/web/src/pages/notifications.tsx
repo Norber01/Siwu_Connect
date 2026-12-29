@@ -1,7 +1,7 @@
 import { PushPrompt } from '../components/PushSettings';
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { useMe } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
@@ -12,7 +12,7 @@ import type { AppNotification } from '../lib/types';
 import { friendlyError, timeAgo } from '../lib/util';
 import { InviteButton } from '../components/extras';
 import { Icon } from '../components/Icon';
-import { Avatar, EmptyState, ErrorState, PageHeader, PageSpinner } from '../components/ui';
+import { Avatar, Button, EmptyState, ErrorState, PageHeader, PageSpinner } from '../components/ui';
 
 /** Live count of unread notifications. */
 export function useUnreadNotifications(): number {
@@ -68,7 +68,7 @@ function notificationLink(n: AppNotification, actorUsername: string | undefined)
   return `/p/${n.postId}${n.type === 'comment' || n.type === 'reply' || (n.type === 'mention' && n.commentId) ? '#comments' : ''}`;
 }
 
-function NotificationRow({ n }: { n: AppNotification }) {
+function NotificationRow({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
   const { data: actor } = useProfileById(n.actorId);
   const name = actor?.displayName ?? 'Someone';
   const approval = n.type === 'approved' || n.type === 'rejected';
@@ -128,6 +128,7 @@ function NotificationRow({ n }: { n: AppNotification }) {
     <li>
       <Link
         to={notificationLink(n, actor?.username)}
+        onClick={() => onOpen(n)}
         className={`flex items-center gap-3 rounded-2xl p-3 hover:bg-sand-100 ${n.read ? 'bg-white' : 'bg-brand-50'}`}
       >
         <span className="relative">
@@ -166,17 +167,30 @@ function NotificationRow({ n }: { n: AppNotification }) {
 
 export function NotificationsPage() {
   const { user } = useMe();
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ['notifications'], queryFn: () => fetchNotifications(user.uid) });
-
-  // Mark everything shown as read (the bell count drops immediately).
-  useEffect(() => {
-    const unread = (q.data ?? []).filter((n) => !n.read).map((n) => n.id);
-    if (unread.length) void markNotificationsRead(db, user.uid, unread).catch(() => {});
-  }, [q.data, user.uid]);
+  // Only what you open becomes read; the rest stay highlighted until you open them (tester feedback),
+  // or tap "Mark all as read".
+  const markRead = (ids: string[]) => {
+    if (!ids.length) return;
+    qc.setQueryData<AppNotification[]>(['notifications'], (list) => list?.map((x) => (ids.includes(x.id) ? { ...x, read: true } : x)));
+    void markNotificationsRead(db, user.uid, ids).catch(() => {});
+  };
+  const unreadIds = (q.data ?? []).filter((n) => !n.read).map((n) => n.id);
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Notifications" back />
+      <PageHeader
+        title="Notifications"
+        back
+        actions={
+          unreadIds.length > 0 ? (
+            <Button small variant="ghost" onClick={() => markRead(unreadIds)}>
+              Mark all as read
+            </Button>
+          ) : undefined
+        }
+      />
       <PushPrompt />
       {q.isPending ? (
         <PageSpinner />
@@ -192,7 +206,7 @@ export function NotificationsPage() {
       ) : (
         <ul className="space-y-1">
           {q.data.map((n) => (
-            <NotificationRow key={n.id} n={n} />
+            <NotificationRow key={n.id} n={n} onOpen={(x) => !x.read && markRead([x.id])} />
           ))}
         </ul>
       )}
