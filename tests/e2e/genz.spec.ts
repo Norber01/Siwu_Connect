@@ -3,6 +3,7 @@
  * (sample accounts from scripts/demo-data.mjs, emulator only).
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
 
 async function signIn(page: Page, username: string) {
@@ -592,4 +593,22 @@ test('a friend can write a reply to a story without it moving on', async ({ page
   await story.getByRole('button', { name: 'Send', exact: true }).tap();
   await expect(page.getByText('Reply sent 💬')).toBeVisible();
   await expect(story.getByText(`Boxing Day at home ${tag}`)).toBeVisible();
+});
+
+test('a post with 3 photos is shared (tester: 3 or more were refused)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile');
+  test.setTimeout(120_000);
+  execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
+  const tag = Date.now().toString(36);
+  await signIn(page, 'kofi_mensah');
+  await page.goto('/new');
+  await page.getByLabel('Your post').fill(`Christmas in Todzi ${tag} #AkpafuChristmas`);
+  const png = readFileSync('apps/web/public/icon-512.png');
+  await page.getByLabel('Choose photos or videos').setInputFiles([1, 2, 3].map((n) => ({ name: `photo${n}.png`, mimeType: 'image/png', buffer: png })));
+  // One crop screen per photo.
+  for (let n = 0; n < 3; n++) await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(3, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.getByText('Your post is live.')).toBeVisible();
+  await expect(page.getByText("You're posting quickly")).toHaveCount(0);
 });

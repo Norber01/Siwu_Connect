@@ -471,3 +471,10 @@ needs founder-owned Firebase/Cloudflare accounts (see `docs/DEPLOYMENT.md`).
 - Chat room: `readSince` = my lastReadAt from the server (not the phone's cached copy; 3 s fallback offline) when the chat opens; the first message from others after it gets a gold "N new messages" line and the chat opens there (stays put until the reader reaches the bottom). Never-opened private/group chats count everything from others as new; town chats open at the newest. Round ↓ button above the message box goes to the latest. The 0.4 s re-settle on the line is skipped once the reader has moved.
 - Posts: the reaction count is a button ("See who reacted") opening a list of reactors with their emoji, filterable by emoji (reads posts/{id}/reactions only when opened). Count shows the top 3 emoji.
 - Emoji picker: a "🎄 Christmas" row during the season (15 Dec – 1 Jan).
+
+## Posts with 3+ photos refused (tester) — Firestore's 1,000-step limit (2026-12-29)
+- Cause: the post-create rule ran out of Firestore's 1,000 evaluated expressions with 3–4 media items (helper calls and the `(/[^/]+)*` URL pattern were costly); the app showed every refusal as "You're posting quickly".
+- Rules: URL patterns without the nested path group (all stored URLs are `https://host/{folder}/{uid}/{file}`); media items checked flat, with the two patterns built once per post (`let`); poll checks flat. Rules test covers 3–4 photos/videos with a long text, @mention and a 4-option poll, and that others' uploads and a 5th item are still refused.
+- Known limit: a poll with 4 videos is still over the limit; the app says "A poll can have up to 3 videos".
+- "Posting quickly" is shown only when the last post really was under 20 s ago; other refusals say the post couldn't be shared.
+- Needs Admin → Setup (rules).

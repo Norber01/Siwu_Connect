@@ -16,6 +16,7 @@ import {
   Timestamp,
   collection,
   collectionGroup,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -308,6 +309,39 @@ describe('posts', () => {
     await assertFails(ops.createPost(db('alice'), 'alice', { townId: 'odomi', text: '', visibility: 'akpafu' }));
     await assertSucceeds(ops.createPost(db('alice'), 'alice', { townId: 'odomi', text: 'first', visibility: 'akpafu' }));
     await assertFails(ops.createPost(db('alice'), 'alice', { townId: 'odomi', text: 'second too fast', visibility: 'akpafu' }));
+  });
+
+  it('posts with 1 to 4 photos and videos (tester: 3 or more failed)', async () => {
+    const img = (n: number) => ({
+      type: 'image' as const,
+      url: `https://cdn.example/images/alice/p${n}.webp`,
+      thumbUrl: `https://cdn.example/images/alice/p${n}t.webp`,
+      posterUrl: null,
+      width: 1080,
+      height: 1350,
+    });
+    const vid = (n: number) => ({
+      type: 'video' as const,
+      url: `https://cdn.example/videos/alice/v${n}.mp4`,
+      lowUrl: `https://cdn.example/videos/alice/v${n}l.mp4`,
+      posterUrl: `https://cdn.example/images/alice/v${n}p.webp`,
+      width: 720,
+      height: 1280,
+    });
+    const post = async (media: object[], text = 'Christmas at home #AkpafuChristmas @bob') => {
+      await seed(async (a) => deleteDoc(doc(a, 'rate_limits', 'alice')));
+      return ops.createPost(db('alice'), 'alice', { townId: 'odomi', text, visibility: 'akpafu' }, media as never, { mentions: ['bob'], poll: ['Yes', 'No', 'Maybe', 'Later'] });
+    };
+    // Plain posts, and with a long text, an @mention and a 4-option poll (the app allows up to 3 videos with a poll).
+    for (const media of [[img(1), img(2), img(3)], [img(1), img(2), img(3), img(4)], [vid(1), img(2), vid(3), img(4)], [vid(1), vid(2), vid(3)]])
+      await assertSucceeds(post(media, 'x'.repeat(1900) + ' #AkpafuChristmas @bob'));
+    await seed(async (a) => deleteDoc(doc(a, 'rate_limits', 'alice')));
+    await assertSucceeds(ops.createPost(db('alice'), 'alice', { townId: 'odomi', text: 'Four videos #AkpafuChristmas @bob', visibility: 'akpafu' }, [vid(1), vid(2), vid(3), vid(4)] as never, { mentions: ['bob'] }));
+    // Still only your own uploads, and no more than 4.
+    await assertFails(post([img(1), img(2), { ...img(3), url: 'https://cdn.example/images/bob/p3.webp' }]));
+    await assertFails(post([img(1), img(2), img(3), { ...vid(4), posterUrl: 'https://evil.example/x.webp' }]));
+    await assertFails(post([img(1), { ...img(2), type: 'video' }]));
+    await assertFails(post([img(1), img(2), img(3), img(4), img(5)]));
   });
 
   it('cannot post as someone else, pre-pin, or fake counters', async () => {

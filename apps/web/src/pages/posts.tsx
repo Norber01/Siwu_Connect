@@ -101,6 +101,11 @@ export function NewPostPage() {
         setError('Write the poll question in your post.');
         return;
       }
+      // The database's safety checks can't take a poll and 4 videos in one post.
+      if (options && media.filter((m) => m.type === 'video').length > 3) {
+        setError('A poll can have up to 3 videos. Remove a video, or share the poll in its own post.');
+        return;
+      }
       const mentions = await resolveMentions(extractMentions(parsed.data.text));
       const q = quoted.data;
       if (quoteId && (!q || q.status !== 'published')) {
@@ -117,8 +122,15 @@ export function NewPostPage() {
       toast('Your post is live.');
       navigate(`/p/${id}`, { replace: true });
     } catch (err) {
+      // Only blame speed when the last post really was moments ago (other refusals said this too, wrongly).
+      const last = isPermissionDenied(err) ? await fetchLastPostAt(user.uid).catch(() => null) : null;
+      const quick = !!last && Date.now() - last.getTime() < LIMITS.postCooldownSeconds * 1000;
       setError(
-        isPermissionDenied(err) ? "You're posting quickly. Please wait a few seconds and try again." : friendlyError(err),
+        !isPermissionDenied(err)
+          ? friendlyError(err)
+          : quick
+            ? "You're posting quickly. Please wait a few seconds and try again."
+            : "Your post couldn't be shared. Please try again, and if it keeps happening, tell us with Beta feedback.",
       );
     } finally {
       setBusy(false);

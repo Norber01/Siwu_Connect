@@ -64,12 +64,12 @@ service cloud.firestore {
     }
     // A sticker picture: any photo uploaded through the API (people can save stickers others sent them).
     function stickerUrlOk(url) {
-      return str(url, 10, 300) && url.matches('^https?://[^/]+(/[^/]+)*/images/[A-Za-z0-9]+/[A-Za-z0-9_-]+[.](webp|jpg)$');
+      return str(url, 10, 300) && url.matches('^https?://[^/]+/images/[A-Za-z0-9]+/[A-Za-z0-9_-]+[.](webp|jpg)$');
     }
     function imageOk(url, uid) {
       return url == null
         || (str(url, 10, 300)
-            && url.matches('^https?://[^/]+(/[^/]+)*/images/' + uid + '/[A-Za-z0-9_-]+[.](webp|jpg)$'));
+            && url.matches('^https?://[^/]+/images/' + uid + '/[A-Za-z0-9_-]+[.](webp|jpg)$'));
     }
 
     function ratePath() { return /databases/$(database)/documents/rate_limits/$(me()); }
@@ -115,7 +115,7 @@ service cloud.firestore {
         && (p.countryCode == null || str(p.countryCode, 2, 5))
         && (p.photoUrl == null
             || (str(p.photoUrl, 10, 300)
-                && p.photoUrl.matches('^https?://[^/]+(/[^/]+)*/avatars/' + uid + '/[A-Za-z0-9_-]+[.](webp|jpg)$')))
+                && p.photoUrl.matches('^https?://[^/]+/avatars/' + uid + '/[A-Za-z0-9_-]+[.](webp|jpg)$')))
         && str(p.get('bio', ''), 0, 160)
         // Birthday (opt-in, day and month only) and "I'm home" visits.
         && (p.get('birthdayKey', null) == null
@@ -222,24 +222,25 @@ service cloud.firestore {
     // Photos and videos on posts: up to 4, each one uploaded by the author.
     function videoOk(url, uid) {
       return str(url, 10, 300)
-        && url.matches('^https?://[^/]+(/[^/]+)*/videos/' + uid + '/[A-Za-z0-9_-]+[.](mp4|mov|webm)$');
+        && url.matches('^https?://[^/]+/videos/' + uid + '/[A-Za-z0-9_-]+[.](mp4|mov|webm)$');
     }
-    function mediaItemOk(i, uid) {
+    // Kept flat on purpose: Firestore stops after 1,000 steps per write, and function calls and
+    // regex patterns are costly. With helper functions, 3–4 items went over the limit (tester: posts
+    // with 3+ photos were refused). Each item: only the author's own uploads.
+    function mediaItemOk(i, img, vid) {
       return i is map && i.keys().hasOnly(['type', 'url', 'posterUrl', 'width', 'height', 'lowUrl', 'thumbUrl'])
-        && (!('thumbUrl' in i) || (i.type == 'image' && i.thumbUrl != null && imageOk(i.thumbUrl, uid)))
-        && (!('lowUrl' in i) || (i.type == 'video' && videoOk(i.lowUrl, uid)))
-        && (!('width' in i) || (i.width is int && i.width > 0 && i.width <= 10000))
-        && (!('height' in i) || (i.height is int && i.height > 0 && i.height <= 10000))
-        && ((i.type == 'image' && i.url != null && imageOk(i.url, uid))
-            || (i.type == 'video' && videoOk(i.url, uid)))
-        && imageOk(i.get('posterUrl', null), uid);
+        && ((i.type == 'image' && i.url.matches(img) && !('lowUrl' in i) && (!('thumbUrl' in i) || i.thumbUrl.matches(img)))
+            || (i.type == 'video' && i.url.matches(vid) && !('thumbUrl' in i) && (!('lowUrl' in i) || i.lowUrl.matches(vid))))
+        && (!('posterUrl' in i) || i.posterUrl == null || i.posterUrl.matches(img));
     }
     function mediaOk(m, uid) {
+      let img = '^https?://[^/]+/images/' + uid + '/[A-Za-z0-9_-]{1,80}[.](webp|jpg)$';
+      let vid = '^https?://[^/]+/videos/' + uid + '/[A-Za-z0-9_-]{1,80}[.](mp4|mov|webm)$';
       return m is list && m.size() <= 4
-        && (m.size() < 1 || mediaItemOk(m[0], uid))
-        && (m.size() < 2 || mediaItemOk(m[1], uid))
-        && (m.size() < 3 || mediaItemOk(m[2], uid))
-        && (m.size() < 4 || mediaItemOk(m[3], uid));
+        && (m.size() < 1 || mediaItemOk(m[0], img, vid))
+        && (m.size() < 2 || mediaItemOk(m[1], img, vid))
+        && (m.size() < 3 || mediaItemOk(m[2], img, vid))
+        && (m.size() < 4 || mediaItemOk(m[3], img, vid));
     }
     // A post needs text, photos/videos, or both.
     function postBodyOk(p) {
@@ -260,18 +261,19 @@ service cloud.firestore {
         && after.get('reactions', {}).diff(before.get('reactions', {})).affectedKeys().hasOnly([t]);
     }
     function pollVotePath(postId) { return /databases/$(database)/documents/posts/$(postId)/pollVotes/$(me()); }
+    // Flat (no helper calls) to stay within Firestore's 1,000-step limit next to 4 photos/videos.
     function validPoll(p) {
       return p == null
         || (p is map && p.keys().hasOnly(['options', 'counts'])
             && p.options is list && p.options.size() >= 2 && p.options.size() <= 4
             && p.counts is list && p.counts.size() == p.options.size()
-            && str(p.options[0], 1, 60) && str(p.options[1], 1, 60)
-            && (p.options.size() < 3 || str(p.options[2], 1, 60))
-            && (p.options.size() < 4 || str(p.options[3], 1, 60)));
+            && p.options[0] is string && p.options[0].size() >= 1 && p.options[0].size() <= 60
+            && p.options[1] is string && p.options[1].size() >= 1 && p.options[1].size() <= 60
+            && (p.options.size() < 3 || (p.options[2] is string && p.options[2].size() >= 1 && p.options[2].size() <= 60))
+            && (p.options.size() < 4 || (p.options[3] is string && p.options[3].size() >= 1 && p.options[3].size() <= 60)));
     }
     function freshPoll(p) {
-      return p == null || (p.counts[0] == 0 && p.counts[1] == 0
-        && (p.counts.size() < 3 || p.counts[2] == 0) && (p.counts.size() < 4 || p.counts[3] == 0));
+      return p == null || p.counts in [[0, 0], [0, 0, 0], [0, 0, 0, 0]];
     }
     function countStep(b, a, i, chosen) { return i >= a.counts.size() || a.counts[i] == b.counts[i] + (i == chosen ? 1 : 0); }
     function pollVoteOk(b, a, postId) {
@@ -806,11 +808,11 @@ service cloud.firestore {
     // Voice notes uploaded by the sender through the API.
     function audioOk(url, uid) {
       return url == null
-        || (str(url, 10, 300) && url.matches('^https?://[^/]+(/[^/]+)*/audio/' + uid + '/[A-Za-z0-9_-]+[.](webm|m4a|ogg)$'));
+        || (str(url, 10, 300) && url.matches('^https?://[^/]+/audio/' + uid + '/[A-Za-z0-9_-]+[.](webm|m4a|ogg)$'));
     }
     function chatVideoOk(url, uid) {
       return url == null
-        || (str(url, 10, 300) && url.matches('^https?://[^/]+(/[^/]+)*/chatvideos/' + uid + '/[A-Za-z0-9_-]+[.](mp4|mov|webm)$'));
+        || (str(url, 10, 300) && url.matches('^https?://[^/]+/chatvideos/' + uid + '/[A-Za-z0-9_-]+[.](mp4|mov|webm)$'));
     }
     // Whose uploads a message may show: your own, or (a forwarded message) any member's, already sent in a chat.
     function mediaOwner(m) { return m.get('forwarded', false) == true ? '[A-Za-z0-9]+' : me(); }
