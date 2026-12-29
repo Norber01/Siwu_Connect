@@ -298,7 +298,7 @@ export function createApp() {
       fail(404, 'Not found');
     }
     const fs = new Firestore(c.env);
-    const b = (await c.req.json()) as { subs: Pick<Doc<SubDoc>, 'path' | 'data'>[]; msg: PushMessage; target: Target; exclude?: string; afterPath?: string } & Job;
+    const b = (await c.req.json()) as { subs: Pick<Doc<SubDoc>, 'path' | 'data'>[]; msg: PushMessage; target: Target; exclude?: string | string[]; afterPath?: string } & Job;
     const op = c.req.param('op');
     if (op === 'send') return c.json({ sent: await sendTo(c.env, fs, b.subs, b.msg) });
     if (op === 'fanout') return c.json({ sent: await deliver(c.env, fs, b.target, b.msg, { exclude: b.exclude, afterPath: b.afterPath }) });

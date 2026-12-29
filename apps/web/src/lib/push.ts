@@ -61,7 +61,8 @@ function keyBytes(b64url: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
-const SYNC_KEY = 'siwu.push.synced';
+// v2: town chat notifications were added, so every phone refreshes its topics once.
+const SYNC_KEY = 'siwu.push.synced.v2';
 const store = {
   get: (k: string) => {
     try {

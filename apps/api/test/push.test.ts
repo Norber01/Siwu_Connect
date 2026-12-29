@@ -148,11 +148,34 @@ describe('what notifies whom', () => {
     await notify('alice', 'message', 'chats/alice_bob/messages/m1'); // twice: still one notification
     expect(await inbox('bobphone')).toEqual([{ title: 'ALICE', body: 'Akwaaba Bob!', url: '/chat/alice_bob', tag: 'chat-alice_bob' }]);
     expect(await inbox('alicephone')).toEqual([]);
-    // Town chat rooms don't notify.
-    await set('chats/room_odomi', { type: 'room', townId: 'odomi' });
+    // Town chats: at most one notification an hour per chat, for the town's members who keep "Town chats" on.
+    await set('chats/room_odomi', { type: 'room', townId: 'odomi', name: 'Akpafu Odomi' });
     await set('chats/room_odomi/messages/m2', { senderId: 'alice', status: 'sent', text: 'Hi all', createdAt: new Date() });
     await notify('alice', 'message', 'chats/room_odomi/messages/m2');
+    expect(await inbox('bobphone')).toEqual([{ title: '💬 Akpafu Odomi chat', body: 'ALICE: Hi all', url: '/chat/room_odomi', tag: 'chat-room_odomi' }]);
+    expect(await inbox('alicephone')).toEqual([]);
+    await set('chats/room_odomi/messages/m3', { senderId: 'alice', status: 'sent', text: 'Anyone at the park?', createdAt: new Date() });
+    await notify('alice', 'message', 'chats/room_odomi/messages/m3');
+    expect(await inbox('bobphone')).toEqual([]); // same hour: no second buzz
+    // Switched off in Settings: none.
+    await set('chats/room_all', { type: 'room', townId: 'all', name: 'All Akpafu' });
+    await call('POST', '/push/prefs', 'bob', { messages: true, townChats: false, friends: true, social: true, likes: true, announcements: true, events: true, reminders: true, birthdays: true, staff: true, sports: 'town' });
+    await set('chats/room_all/messages/m4', { senderId: 'alice', status: 'sent', text: 'Akwaaba', createdAt: new Date() });
+    await notify('alice', 'message', 'chats/room_all/messages/m4');
     expect(await inbox('bobphone')).toEqual([]);
+  });
+
+  it('a group message (no tags, a photo, a voice note) notifies every other member', async () => {
+    for (const u of ['alice', 'bob', 'carol']) await device(u, `${u}phone`);
+    await set('chats/grp_x', { type: 'group', name: 'Todzi family', members: ['alice', 'bob', 'carol'], admins: ['alice'] });
+    await set('chats/grp_x/messages/m1', { senderId: 'bob', status: 'sent', text: 'Good morning family', imageUrl: null, createdAt: new Date() });
+    await notify('bob', 'message', 'chats/grp_x/messages/m1');
+    for (const u of ['alice', 'carol'])
+      expect(await inbox(`${u}phone`)).toEqual([{ title: 'Todzi family', body: 'BOB: Good morning family', url: '/chat/grp_x', tag: 'chat-grp_x' }]);
+    expect(await inbox('bobphone')).toEqual([]);
+    await set('chats/grp_x/messages/m2', { senderId: 'carol', status: 'sent', text: '', audioUrl: 'https://x/voice/a.webm', createdAt: new Date() });
+    await notify('carol', 'message', 'chats/grp_x/messages/m2');
+    expect(await inbox('alicephone')).toEqual([expect.objectContaining({ body: 'CAROL: 🎤 Voice note' })]);
   });
 
   it('@tags: the tagged member is told in a group and in a town chat they can see; not outsiders', async () => {

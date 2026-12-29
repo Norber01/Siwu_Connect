@@ -794,8 +794,8 @@ export async function sendMessage(
   });
   batch.set(doc(db, 'rate_limits', uid), { lastMessageAt: serverTimestamp() }, { merge: true });
   await batch.commit();
-  // Town rooms are only notified when someone is @tagged.
-  if (!chatId.startsWith('room_') || /(^|\s)@[A-Za-z0-9_]{3}/.test(text)) ping('message', `chats/${chatId}/messages/${ref.id}`);
+  // Town chats too: the server sends at most one an hour per chat (and @tags straight away).
+  ping('message', `chats/${chatId}/messages/${ref.id}`);
 }
 
 /** How long after sending a message its text can still be edited (also in the database rules). */

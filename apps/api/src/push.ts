@@ -109,9 +109,10 @@ export async function refreshDevices(fs: Firestore, uid: string, prefs?: PushPre
 
 // ---------------- delivery ----------------
 
-async function collect(fs: Firestore, target: Target, exclude?: string, afterPath?: string): Promise<{ subs: Doc<SubDoc>[]; next: string | null }> {
+async function collect(fs: Firestore, target: Target, exclude?: string | string[], afterPath?: string): Promise<{ subs: Doc<SubDoc>[]; next: string | null }> {
+  const skip = new Set(typeof exclude === 'string' ? [exclude] : (exclude ?? []));
   if ('uids' in target) {
-    const uids = [...new Set(target.uids)].filter((u) => u && u !== exclude).slice(0, 300);
+    const uids = [...new Set(target.uids)].filter((u) => u && !skip.has(u)).slice(0, 300);
     const subs: Doc<SubDoc>[] = [];
     for (let i = 0; i < uids.length; i += 30) {
       subs.push(...(await fs.query<SubDoc>({ collection: 'push_subs', where: [['uid', 'IN', uids.slice(i, i + 30)]], limit: 300 })));
@@ -125,7 +126,7 @@ async function collect(fs: Firestore, target: Target, exclude?: string, afterPat
     limit: PAGE,
     afterPath,
   });
-  return { subs: rows.filter((s) => s.data.uid !== exclude), next: rows.length === PAGE ? rows[rows.length - 1]!.path : null };
+  return { subs: rows.filter((s) => !skip.has(s.data.uid)), next: rows.length === PAGE ? rows[rows.length - 1]!.path : null };
 }
 
 /** Sends to these devices now; forgets devices whose owner uninstalled or turned notifications off. */
@@ -154,7 +155,7 @@ async function internal(env: Env, op: 'send' | 'fanout' | 'job', body: unknown):
  * Notifies the target. Returns how many devices were sent to (or handed to batches).
  * `exclude` is the person who caused it (they never get their own notification).
  */
-export async function deliver(env: Env, fs: Firestore, target: Target, msg: PushMessage, opts: { exclude?: string; afterPath?: string } = {}): Promise<number> {
+export async function deliver(env: Env, fs: Firestore, target: Target, msg: PushMessage, opts: { exclude?: string | string[]; afterPath?: string } = {}): Promise<number> {
   if (!vapidKeys(env)) return 0;
   const { subs, next } = await collect(fs, target, opts.exclude, opts.afterPath);
   if (!env.SELF) {
@@ -431,7 +432,7 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
                 : 'New message';
       const url = `/chat/${parts[1]}`;
       // @tags in groups and town chats: the tagged members are told even in a busy town chat.
-      const place = room ? `${chat.data.name || 'the town chat'} chat` : chat.data.name || 'the group';
+      const place = room ? (chat.data.name ? `${chat.data.name} chat` : 'the town chat') : chat.data.name || 'the group';
       const tagged = chat.data.type === 'dm' ? [] : await taggedIn(fs, d.text ?? '', uid, room ? { townId: chat.data.townId ?? '' } : { members: chat.data.members ?? [] });
       let sent = 0;
       if (tagged.length) {
@@ -444,7 +445,15 @@ export async function handleNotify(env: Env, fs: Firestore, uid: string, input: 
         );
         sent += await deliver(env, fs, { uids: tagged, topic: 'messages' }, { title: `📣 ${sender.name} mentioned you`, body: `${place}: ${preview}`, url, tag: `tag-${parts[3]}`, urgency: 'high', ttl: 2 * 86400 }, { exclude: uid });
       }
-      if (room) return sent; // town rooms are too busy for a notification on every message
+      if (room) {
+        // Town chats are busy: at most one notification an hour per chat, to members who keep "Town chats" on.
+        if (!(await once(fs, `townchat/${parts[1]}/${Math.floor(Date.now() / 3_600_000)}`))) return sent;
+        const town = chat.data.townId || parts[1]!.replace(/^room_/, '');
+        return (
+          sent +
+          (await deliver(env, fs, { topics: [`townchat:${town}`] }, { title: `💬 ${place}`, body: `${sender.name}: ${preview}`, url, tag: `chat-${parts[1]}`, ttl: 3 * 3600 }, { exclude: [uid, ...tagged] }))
+        );
+      }
       const msg: PushMessage = d.story
         ? { title: `${sender.name} replied to your story`, body: preview, url }
         : chat.data.type === 'group'

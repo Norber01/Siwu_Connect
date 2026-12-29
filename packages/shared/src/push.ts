@@ -9,6 +9,7 @@ import { TOWN_IDS } from './towns';
 
 export const PUSH_CATEGORIES = [
   { id: 'messages', label: 'Messages', help: 'Private and group chats, and replies to your stories.' },
+  { id: 'townChats', label: 'Town chats', help: 'All Akpafu and your town’s chat: at most one notification an hour per chat.' },
   { id: 'friends', label: 'Friends', help: 'Friend requests, and when a friend is home visiting.' },
   { id: 'social', label: 'Comments and mentions', help: 'Comments on your posts, and when someone @mentions you.' },
   { id: 'likes', label: 'Reactions and reposts', help: 'When someone reacts to or reposts your post.' },
@@ -30,6 +31,8 @@ export const SPORTS_FOLLOW = [
 export const pushPrefsSchema = z
   .object({
     messages: z.boolean(),
+    // Added later: older apps don't send it.
+    townChats: z.boolean().default(true),
     friends: z.boolean(),
     social: z.boolean(),
     likes: z.boolean(),
@@ -46,6 +49,7 @@ export type PushPrefs = z.infer<typeof pushPrefsSchema>;
 
 export const DEFAULT_PUSH_PREFS: PushPrefs = {
   messages: true,
+  townChats: true,
   friends: true,
   social: true,
   likes: true,
@@ -85,6 +89,7 @@ export const staffTopics = (townId: string): string[] => ['staff:all', `staff:${
 export function pushTopics(prefs: PushPrefs, hometownId: string, role: AdminRole | null): string[] {
   const t = ['account'];
   for (const k of ['messages', 'friends', 'social', 'likes', 'reminders', 'birthdays'] as const) if (prefs[k]) t.push(k);
+  if (prefs.townChats) t.push(`townchat:${hometownId}`, 'townchat:all');
   if (prefs.announcements) t.push(`ann:${hometownId}`);
   if (prefs.events) t.push(`events:${hometownId}`);
   if (prefs.sports === 'town') t.push(sportsTopic(hometownId));
