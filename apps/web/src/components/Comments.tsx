@@ -30,20 +30,30 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Replying to a comment (the reply goes under its top-level comment).
-  const [replying, setReplying] = useState<{ to: string; uid: string; name: string } | null>(null);
+  // `at` is the exact comment tapped: on the post page the reply box opens right under it (tester feedback).
+  const [replying, setReplying] = useState<{ to: string; uid: string; name: string; at: string; quote: string } | null>(null);
+  const [replyText, setReplyText] = useState('');
   // "@" typed: the letters after it, to pick someone to tag.
   const [tagQuery, setTagQuery] = useState<string | null>(null);
-  const inputId = sheet ? 'sheet-comment' : 'new-comment';
+  const topId = sheet ? 'sheet-comment' : 'new-comment';
+  // In the sheet the one box at the bottom does both; on the post page replies get their own box under the comment.
+  const inline = !sheet && !!replying;
+  // The box being typed in (for "@" tagging).
+  const [tagFor, setTagFor] = useState(topId);
+  const inReplyBox = tagFor === 'reply-comment';
+  const value = inReplyBox ? replyText : text;
+  const setValue = inReplyBox ? setReplyText : setText;
   const onType = (el: HTMLTextAreaElement) => {
-    setText(el.value);
+    setTagFor(el.id);
+    (el.id === 'reply-comment' ? setReplyText : setText)(el.value);
     const m = /(?:^|\s)@([\p{L}\p{N}_]{0,30})$/u.exec(el.value.slice(0, el.selectionStart ?? el.value.length));
     setTagQuery(m ? m[1]! : null);
   };
   const pickTag = (p: Profile) => {
-    const el = document.getElementById(inputId) as HTMLTextAreaElement | null;
-    const caret = el?.selectionStart ?? text.length;
-    const before = text.slice(0, caret).replace(/@[\p{L}\p{N}_]{0,30}$/u, `@${p.username} `);
-    setText(before + text.slice(caret));
+    const el = document.getElementById(tagFor) as HTMLTextAreaElement | null;
+    const caret = el?.selectionStart ?? value.length;
+    const before = value.slice(0, caret).replace(/@[\p{L}\p{N}_]{0,30}$/u, `@${p.username} `);
+    setValue(before + value.slice(caret));
     setTagQuery(null);
     requestAnimationFrame(() => {
       el?.focus();
@@ -59,9 +69,10 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
     void qc.invalidateQueries({ queryKey: ['feed'] });
   };
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent, asReply: boolean) => {
     e.preventDefault();
-    const parsed = commentTextSchema.safeParse(text);
+    const reply = asReply ? replying : null;
+    const parsed = commentTextSchema.safeParse(reply && !sheet ? replyText : text);
     if (!parsed.success) {
       setError(parsed.error.issues[0]!.message);
       return;
@@ -70,10 +81,11 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
     setError(null);
     try {
       const mentions = await resolveMentions(extractMentions(parsed.data));
-      await addComment(db, user.uid, post, parsed.data, replying ? { to: replying.to, uid: replying.uid } : null, mentions);
-      setText('');
+      await addComment(db, user.uid, post, parsed.data, reply ? { to: reply.to, uid: reply.uid } : null, mentions);
+      if (reply && !sheet) setReplyText('');
+      else setText('');
       setTagQuery(null);
-      setReplying(null);
+      if (reply) setReplying(null);
       refresh();
     } catch (err) {
       setError(
@@ -92,42 +104,63 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
   const tops = comments.filter((c) => !c.replyTo || !ids.has(c.replyTo));
   const repliesTo = (id: string) => comments.filter((c) => c.replyTo === id);
   const startReply = (c: Comment, name: string) => {
-    setReplying({ to: c.replyTo && ids.has(c.replyTo) ? c.replyTo : c.id, uid: c.authorId, name });
-    setTimeout(() => document.getElementById(sheet ? 'sheet-comment' : 'new-comment')?.focus(), 0);
+    setReplying({ to: c.replyTo && ids.has(c.replyTo) ? c.replyTo : c.id, uid: c.authorId, name, at: c.id, quote: c.text });
+    setTagQuery(null);
+    setTimeout(() => document.getElementById(sheet ? 'sheet-comment' : 'reply-comment')?.focus({ preventScroll: !sheet }), 0);
   };
+  const quoted = answeredComment(comments);
 
-  const form = canComment && (
-    <form onSubmit={submit} className={`${sheet ? 'border-t border-sand-200 bg-white p-2 pb-[calc(8px+env(safe-area-inset-bottom))]' : 'rounded-2xl border border-sand-200 bg-white p-2 shadow-sm'}`}>
-      {replying && (
-        <p className="mb-1.5 flex items-center justify-between gap-2 px-2 text-xs text-gray-600">
-          <span>
-            Replying to <strong className="text-gray-900">{replying.name}</strong>
-          </span>
-          <button type="button" onClick={() => setReplying(null)} className="rounded-full px-2 py-1 font-semibold hover:bg-sand-100" aria-label="Cancel reply">
-            ✕
-          </button>
-        </p>
-      )}
-      {tagQuery !== null && <CommentTagPicker query={tagQuery} me={user.uid} onPick={pickTag} />}
-      <div className="flex items-end gap-2">
-      <label htmlFor={sheet ? 'sheet-comment' : 'new-comment'} className="sr-only">
-        Add a comment
-      </label>
-      <textarea
-        id={sheet ? 'sheet-comment' : 'new-comment'}
-        rows={1}
-        maxLength={LIMITS.commentMaxChars}
-        value={text}
-        onChange={(e) => onType(e.target)}
-        placeholder={replying ? `Reply to ${replying.name}…` : 'Add a comment… (@ to tag someone)'}
-        className="max-h-40 min-h-[44px] flex-1 resize-none rounded-full bg-sand-100 px-4 py-2.5 text-base outline-none focus:ring-2 focus:ring-brand-200"
-      />
-      <Button type="submit" busy={busy} disabled={!text.trim()}>
-        {replying ? 'Reply' : sheet ? 'Send' : 'Comment'}
-      </Button>
+  const composer = (asReply: boolean) => {
+    const id = asReply && !sheet ? 'reply-comment' : topId;
+    const val = asReply && !sheet ? replyText : text;
+    const r = asReply ? replying : null;
+    return (
+      <form
+        onSubmit={(e) => void submit(e, asReply)}
+        aria-label={r ? `Reply to ${r.name}` : undefined}
+        className={`${sheet ? 'border-t border-sand-200 bg-white p-2 pb-[calc(8px+env(safe-area-inset-bottom))]' : 'rounded-2xl border border-sand-200 bg-white p-2 shadow-sm'} ${r && !sheet ? 'ring-2 ring-brand-200' : ''}`}
+      >
+        {r && (
+          <div className="mb-1.5 flex items-start justify-between gap-2 px-2 text-xs text-gray-600">
+            <span className="min-w-0">
+              Replying to <strong className="text-gray-900">{r.name}</strong>
+              <span className="mt-0.5 block truncate border-l-2 border-brand-300 pl-2 italic text-gray-500">{r.quote}</span>
+            </span>
+            <button type="button" onClick={() => setReplying(null)} className="rounded-full px-2 py-1 font-semibold hover:bg-sand-100" aria-label="Cancel reply">
+              ✕
+            </button>
+          </div>
+        )}
+        {tagQuery !== null && id === tagFor && <CommentTagPicker query={tagQuery} me={user.uid} onPick={pickTag} />}
+        <div className="flex items-end gap-2">
+          <label htmlFor={id} className="sr-only">
+            {r ? `Reply to ${r.name}` : 'Add a comment'}
+          </label>
+          <textarea
+            id={id}
+            rows={1}
+            maxLength={LIMITS.commentMaxChars}
+            value={val}
+            onChange={(e) => onType(e.target)}
+            placeholder={r ? `Reply to ${r.name}…` : 'Add a comment… (@ to tag someone)'}
+            className="max-h-40 min-h-[44px] flex-1 resize-none rounded-full bg-sand-100 px-4 py-2.5 text-base outline-none focus:ring-2 focus:ring-brand-200"
+          />
+          <Button type="submit" busy={busy} disabled={!val.trim()}>
+            {r ? 'Reply' : sheet ? 'Send' : 'Comment'}
+          </Button>
+        </div>
+      </form>
+    );
+  };
+  // Post page: the top box is for new comments only. Sheet: one box at the bottom for both.
+  const form = canComment && composer(sheet && !!replying);
+  const replyHere = (c: Comment) =>
+    canComment && !sheet && replying?.at === c.id ? (
+      <div className="ml-10 mt-2">
+        {composer(true)}
+        {error && <Alert>{error}</Alert>}
       </div>
-    </form>
-  );
+    ) : null;
 
   const list = q.isPending ? (
     <PageSpinner />
@@ -140,11 +173,13 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
       {tops.map((c) => (
         <li key={c.id} className="space-y-2">
           <CommentItem comment={c} post={post} onChanged={refresh} toast={toast} onReply={canComment ? startReply : undefined} />
+          {replyHere(c)}
           {repliesTo(c.id).length > 0 && (
             <ul aria-label="Replies" className="ml-10 space-y-2">
               {repliesTo(c.id).map((r) => (
                 <li key={r.id}>
-                  <CommentItem comment={r} post={post} onChanged={refresh} toast={toast} onReply={canComment ? startReply : undefined} reply />
+                  <CommentItem comment={r} post={post} onChanged={refresh} toast={toast} onReply={canComment ? startReply : undefined} reply quoted={quoted.get(r.id)} />
+                  {replyHere(r)}
                 </li>
               ))}
             </ul>
@@ -183,7 +218,7 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
     <section id="comments" aria-label="Comments" className="space-y-3">
       <h2 className="text-base font-bold text-gray-900">Comments</h2>
       {form}
-      {error && <Alert>{error}</Alert>}
+      {error && !inline && <Alert>{error}</Alert>}
       {list}
       {more}
     </section>
@@ -197,6 +232,7 @@ function CommentItem({
   toast,
   onReply,
   reply = false,
+  quoted,
 }: {
   comment: Comment;
   post: Post;
@@ -204,10 +240,12 @@ function CommentItem({
   toast: (m: string, k?: 'success' | 'error') => void;
   onReply?: (c: Comment, name: string) => void;
   reply?: boolean;
+  /** The comment this reply answers, shown as a small quote. */
+  quoted?: Comment;
 }) {
   const { user, profile, role } = useMe();
   const { data: author } = useProfileById(comment.authorId);
-  const { data: answered } = useProfileById(reply && comment.replyToUid ? comment.replyToUid : '');
+  const { data: answered } = useProfileById(quoted?.authorId ?? (reply && comment.replyToUid ? comment.replyToUid : ''));
   // Likes update on the screen at once; the server copy catches up.
   const [liked, setLiked] = useState(comment.likedBy.includes(user.uid));
   const [likes, setLikes] = useState(comment.likedBy.length);
@@ -257,15 +295,34 @@ function CommentItem({
     <article aria-label={reply ? 'Reply' : 'Comment'} className="flex gap-2">
       <CommentAvatar uid={comment.authorId} />
       <div className="min-w-0 flex-1">
-        <div className="rounded-2xl bg-white px-3 py-2 shadow-sm ring-1 ring-sand-200">
+        <div id={`comment-${comment.id}`} className="rounded-2xl bg-white px-3 py-2 shadow-sm ring-1 ring-sand-200 transition-shadow">
           <div className="flex items-start justify-between gap-2">
             <CommentAuthor uid={comment.authorId} />
             <Menu items={items} label="Comment actions" />
           </div>
-          {reply && answered && answered.uid !== comment.authorId && (
-            <Link to={`/u/${answered.username}`} className="text-xs font-semibold text-brand-700">
-              ↩ @{answered.username}
-            </Link>
+          {reply && quoted ? (
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.getElementById(`comment-${quoted.id}`);
+                el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                el?.classList.add('ring-2', 'ring-brand-300');
+                setTimeout(() => el?.classList.remove('ring-2', 'ring-brand-300'), 1500);
+              }}
+              aria-label={`Replying to: ${quoted.text.slice(0, 80)}`}
+              className="mb-1 mt-0.5 block w-full rounded-lg border-l-2 border-brand-400 bg-sand-100 px-2 py-1 text-left text-xs"
+            >
+              <span className="font-semibold text-brand-700">↩ {answered?.displayName ?? '…'}</span>
+              <span className="block truncate text-gray-600">{quoted.text}</span>
+            </button>
+          ) : (
+            reply &&
+            answered &&
+            answered.uid !== comment.authorId && (
+              <Link to={`/u/${answered.username}`} className="text-xs font-semibold text-brand-700">
+                ↩ @{answered.username}
+              </Link>
+            )
           )}
           <RichText text={comment.text} />
         </div>
@@ -409,4 +466,24 @@ export function CommentsSheet({ post, onClose }: { post: Post; onClose: () => vo
       </div>
     </div>
   );
+}
+
+/**
+ * For each reply, the comment it answers: the latest comment in its thread by the person it answers, written
+ * before it (the thread's first comment if none). Worked out from the comments already loaded: no extra reads.
+ */
+function answeredComment(comments: Comment[]): Map<string, Comment> {
+  const byId = new Map(comments.map((c) => [c.id, c]));
+  const out = new Map<string, Comment>();
+  for (const r of comments) {
+    const top = r.replyTo ? byId.get(r.replyTo) : undefined;
+    if (!top) continue;
+    const at = r.createdAt?.getTime() ?? Infinity;
+    const earlier = comments.filter(
+      (c) => (c.id === top.id || c.replyTo === top.id) && c.id !== r.id && c.authorId === r.replyToUid && (c.createdAt?.getTime() ?? 0) < at,
+    );
+    earlier.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+    out.set(r.id, earlier[0] ?? top);
+  }
+  return out;
 }

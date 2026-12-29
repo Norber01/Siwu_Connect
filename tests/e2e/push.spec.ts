@@ -86,11 +86,21 @@ test('comments can be liked and replied to', async ({ page }) => {
   await mine.getByRole('button', { name: 'Like comment' }).click();
   await expect(mine.getByRole('button', { name: 'Unlike comment' })).toContainText('1');
   await mine.getByRole('button', { name: 'Reply' }).click();
-  await expect(page.getByText('Replying to Kofi Mensah')).toBeVisible();
+  // The reply box opens right under the comment (not at the top of the page), quoting it.
+  const replyBox = page.getByRole('form', { name: 'Reply to Kofi Mensah' });
+  await expect(replyBox.getByText('Replying to Kofi Mensah')).toBeVisible();
+  await expect(replyBox).toContainText(`Akwaaba ${tag}`);
+  await expect(page.getByRole('textbox', { name: 'Reply to Kofi Mensah' })).toBeFocused();
+  const [cBox, rBox] = [await mine.boundingBox(), await replyBox.boundingBox()];
+  expect(rBox!.y).toBeGreaterThan(cBox!.y);
   await page.waitForTimeout(5200); // one comment every 5 seconds
-  await page.getByLabel('Add a comment').fill(`Thanks ${tag}`);
-  await page.getByRole('button', { name: 'Reply', exact: true }).first().click(); // the send button (above the list)
-  await expect(page.getByRole('list', { name: 'Replies' }).getByText(`Thanks ${tag}`)).toBeVisible();
+  await page.getByRole('textbox', { name: 'Reply to Kofi Mensah' }).fill(`Thanks ${tag}`);
+  await replyBox.getByRole('button', { name: 'Reply', exact: true }).click();
+  const reply = page.getByRole('list', { name: 'Replies' }).getByRole('article', { name: 'Reply' }).filter({ hasText: `Thanks ${tag}` });
+  await expect(reply).toBeVisible();
+  // The reply shows the comment it answers.
+  await expect(reply.getByRole('button', { name: `Replying to: Akwaaba ${tag}` })).toBeVisible();
+  await expect(replyBox).toHaveCount(0);
   await page.screenshot({ path: '/tmp/claude-0/comments.png' });
 });
 
