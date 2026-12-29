@@ -527,6 +527,19 @@ test('tapping a chat message’s reactions shows who reacted; your own can be re
   await dialog.getByRole('button', { name: 'Remove your reaction ❤️' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: /^See who reacted/ })).toHaveCount(0);
+  // "+" opens every emoji (like Instagram); the one picked shows under the message.
+  await bubble.click({ button: 'right' });
+  await page.screenshot({ path: '/tmp/claude-0/react-menu.png' });
+  await page.getByRole('menuitem', { name: 'More reactions' }).click();
+  await page.screenshot({ path: '/tmp/claude-0/react-all.png' });
+  const all = page.getByRole('dialog', { name: 'React with any emoji' });
+  await all.getByRole('button', { name: 'React 💯' }).click();
+  await expect(all).toBeHidden();
+  await expect(page.getByRole('button', { name: 'See who reacted (1)' })).toContainText('💯');
+  // In the menu it now sits where the "+" was, and tapping it takes it back.
+  await bubble.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Remove your reaction 💯' }).click();
+  await expect(page.getByRole('button', { name: /^See who reacted/ })).toHaveCount(0);
 });
 
 test('the keyboard stays open after sending a chat message', async ({ page }, info) => {

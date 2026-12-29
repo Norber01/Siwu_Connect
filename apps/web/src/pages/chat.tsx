@@ -34,7 +34,7 @@ import { Icon } from '../components/Icon';
 import { Menu, type MenuItem } from '../components/Menu';
 import { RichText } from '../components/PostCard';
 import { ReportDialog } from '../components/ReportDialog';
-import { StickerPicker, StickerView, useSaveSticker } from '../components/Stickers';
+import { StickerPicker, StickerView, reactionEmoji, useSaveSticker } from '../components/Stickers';
 import { useToast } from '../components/Toast';
 import { Avatar, Button, EmptyState, ErrorState, Modal, PageHeader, PageSpinner, TextArea, TextField } from '../components/ui';
 
@@ -2017,6 +2017,7 @@ function MessageMenu({
   myReaction,
   onReact,
   onReply,
+  onMore,
   items,
   canReact,
   onClose,
@@ -2026,6 +2027,8 @@ function MessageMenu({
   myReaction: string | null;
   onReact: (emoji: string | null) => void;
   onReply: () => void;
+  /** "+": every emoji, like Instagram. */
+  onMore: () => void;
   items: MenuItem[];
   canReact: boolean;
   onClose: () => void;
@@ -2052,7 +2055,7 @@ function MessageMenu({
   }, [onClose]);
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
-  const width = Math.min(264, vw - 16);
+  const width = Math.min(296, vw - 16);
   const left = Math.max(8, Math.min(mine ? anchor.right - width : anchor.left, vw - width - 8));
   const height = (canReact ? 52 + 44 : 0) + items.length * 44;
   // Above the message if it fits under the header, otherwise below it; never off the screen.
@@ -2078,6 +2081,21 @@ function MessageMenu({
               {r}
             </button>
           ))}
+          {/* A reaction picked from the full list shows here, highlighted; otherwise "+". */}
+          {myReaction && !(MESSAGE_REACTIONS as readonly string[]).includes(myReaction) ? (
+            <button role="menuitem" onClick={pick(() => onReact(null))} className="rounded-full bg-brand-50 p-1 text-xl" aria-label={`Remove your reaction ${myReaction}`}>
+              {myReaction}
+            </button>
+          ) : (
+            <button
+              role="menuitem"
+              onClick={pick(onMore)}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-sand-100 text-xl font-bold leading-none text-gray-600 hover:bg-sand-200"
+              aria-label="More reactions"
+            >
+              +
+            </button>
+          )}
         </div>
       )}
       {canReact && (
@@ -2192,6 +2210,7 @@ function Bubble({
   const react = (emoji: string | null) => void reactToMessage(db, me, chatId, m.id, emoji).catch((e) => toast(friendlyError(e), 'error'));
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [whoReacted, setWhoReacted] = useState(false);
+  const [moreReactions, setMoreReactions] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
   const box = useRef<HTMLDivElement>(null);
@@ -2314,7 +2333,7 @@ function Bubble({
           {!mine && !gone && <MoreButton open={!!menu} onOpen={openMenu} />}
         </div>
         {menu && (
-          <MessageMenu anchor={menu} mine={mine} myReaction={myReaction} onReact={react} onReply={onReply} items={items} canReact={canReact} onClose={closeMenu} />
+          <MessageMenu anchor={menu} mine={mine} myReaction={myReaction} onReact={react} onReply={onReply} onMore={() => setMoreReactions(true)} items={items} canReact={canReact} onClose={closeMenu} />
         )}
         {reactions.length > 0 && !gone && (
           // Tap the reactions to see who reacted (and take back your own), like WhatsApp.
@@ -2332,6 +2351,26 @@ function Bubble({
             ))}
           </button>
         )}
+        <Modal open={moreReactions} onClose={() => setMoreReactions(false)} title="React with any emoji">
+          <div role="group" aria-label="All emoji" className="grid max-h-[55vh] grid-cols-7 gap-1 overflow-y-auto">
+            {moreReactions &&
+              reactionEmoji().map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => {
+                    setMoreReactions(false);
+                    react(myReaction === e ? null : e);
+                  }}
+                  aria-label={`React ${e}`}
+                  aria-pressed={myReaction === e}
+                  className={`rounded-xl p-1.5 text-2xl transition-transform active:scale-125 ${myReaction === e ? 'bg-brand-50 ring-2 ring-brand-300' : 'hover:bg-sand-100'}`}
+                >
+                  {e}
+                </button>
+              ))}
+          </div>
+        </Modal>
         <MessageReactionsDialog
           open={whoReacted}
           onClose={() => setWhoReacted(false)}

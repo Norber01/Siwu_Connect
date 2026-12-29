@@ -71,6 +71,11 @@ export function useSaveSticker() {
 
 /** Shown first over Christmas and the New Year (15 Dec – 1 Jan). */
 const CHRISTMAS_EMOJI = '🎄 🎅🏾 🤶🏾 🎁 ⭐ 🌟 ✨ 🔔 🕯️ ⛪ 👼🏾 🦌 ☃️ ❄️ 🍪 🥛 🍗 🍷 🥂 🍾 🎊 🎉 🧑🏾‍🎄 🙏🏾'.split(' ');
+/** The "+" on a chat message's reactions: everything (the season's emoji first). */
+export function reactionEmoji(): string[] {
+  return [...new Set([...(isChristmasSeason() ? CHRISTMAS_EMOJI : []), ...EMOJI, ...MORE_EMOJI])];
+}
+const MORE_EMOJI = '🥲 😆 😁 🙂 😉 😋 😜 🤪 😏 😬 🤭 🤫 😮‍💨 😳 🥺 😤 🤯 😵 🤧 🥶 🥵 🤡 💀 👀 🫶🏾 🤝🏾 🫡 🤲🏾 👊🏾 ✊🏾 🤞🏾 👆🏾 💯 ✅ ❌ ⁉️ 💔 💕 💖 💗 🧡 💜 🖤 🤍 ✨ ⭐ 🌟 💫 🌹 🌻 🌴 🍻 🥂 🍾 🎁 🎊 🥁 💃🏾 🕺🏾 🙈 🙉 🐐 🦁 🐔'.split(' ');
 const EMOJI = '😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😇 🤗 🤔 😴 😢 😭 😡 😱 🙄 😅 🙏🏾 👏🏾 👍🏾 👌🏾 💪🏾 🙌🏾 👋🏾 ✌🏾 ❤️ 💚 💛 💙 🔥 🎉 🎂 ⚽ 🏆 🇬🇭 🌍 🏡 ☀️ 🌙 🍲 🥥 🎶 📸 ✈️ 🚗'.split(' ');
 
 /** The panel under the 😊 button: built-in stickers, my stickers (with "add from gallery"), and emoji. */

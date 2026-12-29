@@ -1081,7 +1081,11 @@ describe('chat', () => {
     const first = (await getDocs(collection(db('bob'), 'chats', id, 'messages'))).docs[0]!;
     await assertSucceeds(ops.sendMessage(db('bob'), 'bob', id, 'Yes!', null, null, { replyTo: { id: first.id, senderId: 'alice', text: 'Are you coming?' } }));
     await assertSucceeds(ops.reactToMessage(db('bob'), 'bob', id, first.id, '❤️'));
-    await assertFails(ops.reactToMessage(db('bob'), 'bob', id, first.id, '💩')); // not an allowed emoji
+    // The "+" offers every emoji; text, markup and long strings are still refused.
+    for (const e of ['🎄', '🧑🏾‍🎄', '🫶🏾', '🇬🇭', '💯']) await assertSucceeds(ops.reactToMessage(db('bob'), 'bob', id, first.id, e));
+    for (const e of ['hello', '<b>', 'lol 😂', '😂'.repeat(9), ''])
+      await assertFails(ops.reactToMessage(db('bob'), 'bob', id, first.id, e));
+    await assertSucceeds(ops.reactToMessage(db('bob'), 'bob', id, first.id, '❤️'));
     await assertFails(updateDoc(doc(db('bob'), 'chats', id, 'messages', first.id), { 'reactions.alice': '😂' })); // someone else's reaction
     await assertFails(ops.reactToMessage(db('carol'), 'carol', id, first.id, '❤️')); // not in the chat
     await assertSucceeds(ops.reactToMessage(db('bob'), 'bob', id, first.id, null));

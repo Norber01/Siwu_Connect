@@ -935,7 +935,10 @@ service cloud.firestore {
             && changed().hasOnly(['reactions'])
             && d().reactions is map
             && d().reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([me()])
-            && (!(me() in d().reactions) || d().reactions[me()] in ['❤️', '😂', '👍', '🔥', '😮', '😢', '🙏🏾']));
+            // Any one emoji (the + opens the full list): short, and no letters, digits or markup.
+            && (!(me() in d().reactions)
+                || (d().reactions[me()] is string && d().reactions[me()].size() >= 1 && d().reactions[me()].size() <= 16
+                    && !d().reactions[me()].matches('.*[A-Za-z0-9<>&"\\s].*'))));
         allow delete: if false;
       }
     }
