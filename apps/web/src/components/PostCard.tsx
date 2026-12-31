@@ -777,27 +777,25 @@ export function PostCard({
       </article>
     );
 
-  // Photo posts in the photo cards look: name and caption at the top of the card, then the photo with the icons on it.
   if (photoCard)
     return (
-      <article ref={viewRef} className="cards-text relative -mx-1 mb-3.5 overflow-hidden rounded-[28px] pt-2.5" aria-label="Post">
-        <div className="flex items-start justify-between gap-2 px-2.5">
+      <article ref={viewRef} className="cards-photo relative -mx-1 mb-3.5 overflow-hidden rounded-[28px] bg-brand-900" aria-label="Post">
+        <MediaGallery media={post.media} postId={post.id} card />
+        {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
           {cardMenu}
         </div>
-        {post.text && (
-          <Link to={`/p/${post.id}`} className="cards-caption block px-4 pb-2.5 pt-2 text-[15px] leading-snug [&_a]:!text-gold-400">
-            <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} light />
-          </Link>
-        )}
-        {post.visibility === 'town' && <p className="-mt-1 px-4 pb-2 text-[11px] text-white/75">Shared in this town's feed only</p>}
-        {!post.text && post.visibility !== 'town' && <div className="h-2" />}
-        <div className="cards-onphoto relative mx-1.5 mb-1.5 overflow-hidden rounded-[22px] bg-brand-900">
-          <MediaGallery media={post.media} postId={post.id} card />
-          {/* Reactions, comments, repost, share and save on the photo, over a soft dark fade (slightly blurred behind). */}
-          <div className="cards-overlay pointer-events-none absolute inset-x-0 bottom-0 isolate bg-gradient-to-t from-black/70 via-black/30 to-transparent px-3 pb-2 pt-10 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
-            {cardActions}
-          </div>
+        {/* Reactions, comments, repost, share and save, then the caption, straight on the photo over a soft dark fade
+            (the photo is slightly blurred behind the words so they stay readable on busy pictures). */}
+        <div className="cards-overlay pointer-events-none absolute inset-x-0 bottom-0 isolate bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pb-3 pt-12 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+          {cardActions}
+          {post.text && (
+            <Link to={`/p/${post.id}`} className="block px-1.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
+              <RichText text={post.text.slice(0, 300)} light />
+            </Link>
+          )}
+          {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
         </div>
         {dialogs}
       </article>

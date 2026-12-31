@@ -537,7 +537,7 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
                   <Link
                     to={`/videos?start=${postId}`}
                     aria-label="Watch full screen"
-                    className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white`}
+                    className={`absolute right-3 ${card ? 'top-[68px]' : 'top-3'} flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white`}
                   >
                     ⛶
                   </Link>
@@ -549,7 +549,7 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
       </div>
       {media.length > 1 && (
         <>
-          <span className={`pointer-events-none absolute rounded-lg bg-black/55 px-2 py-0.5 text-xs font-bold text-white ${card ? 'right-3 top-3' : 'left-3 top-3'}`}>
+          <span className={`pointer-events-none absolute rounded-lg bg-black/55 px-2 py-0.5 text-xs font-bold text-white ${card ? 'right-4 top-[68px]' : 'left-3 top-3'}`}>
             {at + 1}/{media.length}
           </span>
           <div className={`pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1.5 ${card ? 'hidden' : ''}`} aria-hidden="true">
