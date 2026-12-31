@@ -700,6 +700,12 @@ export function PostCard({
         </div>
         {/* Reactions, comments, repost, share, save and the caption, in a frosted bar at the bottom. */}
         <div className="absolute inset-x-3 bottom-3 rounded-[22px] bg-black/40 px-3 py-2 text-white ring-1 ring-white/20 backdrop-blur-md">
+          {post.text && (
+            <Link to={`/p/${post.id}`} className="block px-1.5 pt-0.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
+              <RichText text={post.text.slice(0, 300)} light />
+            </Link>
+          )}
+          {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
           {pickerEl}
           <div className="flex items-center gap-2.5">
             <button {...reactProps} className={`${CARD_ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-300' : ''}`}>
@@ -731,12 +737,6 @@ export function PostCard({
               <Icon name="bookmark" filled={saved} className="h-5 w-5" />
             </button>
           </div>
-          {post.text && (
-            <Link to={`/p/${post.id}`} className="mt-0.5 line-clamp-2 block px-1.5 pb-0.5 text-[13.5px] leading-snug [&_a]:!text-gold-400">
-              <RichText text={post.text.slice(0, 300)} light />
-            </Link>
-          )}
-          {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
         </div>
         {dialogs}
       </article>
