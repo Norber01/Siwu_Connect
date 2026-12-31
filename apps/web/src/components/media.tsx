@@ -496,6 +496,12 @@ function bleedRatio(m: MediaItem): string {
 }
 
 /** Full-width photos and videos (edge to edge); several items swipe left and right with dots underneath. */
+/** Photo cards are 4:5; a photo within about 10% of that fills the card, anything else is shown whole. */
+function fitsCard(m: MediaItem): boolean {
+  if (!m.width || !m.height) return false;
+  return Math.abs(m.width / m.height - 0.8) < 0.08;
+}
+
 function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void; card?: boolean }) {
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
@@ -515,7 +521,12 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
         {media.map((m) => (
           <div key={m.url} className="relative w-full shrink-0 snap-center bg-sand-100">
             {m.type === 'image' ? (
-              <button type="button" className="block w-full" onClick={() => onOpen(m)} aria-label="View photo">
+              <button type="button" className="relative block w-full overflow-hidden" onClick={() => onOpen(m)} aria-label="View photo">
+                {/* Photo cards: the whole photo shows (nothing cut off); a blurred copy fills the rest of the card. Photos
+                    already about the card's shape fill it. */}
+                {card && !fitsCard(m) && (
+                  <img src={m.thumbUrl ?? m.url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl" />
+                )}
                 <img
                   data-full={m.url}
                   src={m.thumbUrl ?? m.url}
@@ -527,7 +538,7 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
                   width={m.width}
                   height={m.height}
                   style={{ aspectRatio: aspect }}
-                  className="block w-full object-cover"
+                  className={`relative block w-full ${card && !fitsCard(m) ? 'object-contain' : 'object-cover'}`}
                 />
               </button>
             ) : (
