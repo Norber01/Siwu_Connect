@@ -496,13 +496,14 @@ function bleedRatio(m: MediaItem): string {
 }
 
 /** Full-width photos and videos (edge to edge); several items swipe left and right with dots underneath. */
-function BleedGallery({ media, postId, onOpen }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void }) {
+function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void; card?: boolean }) {
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
-  const aspect = bleedRatio(media[0]!);
+  // Photo cards: always tall (4:5), with the name and actions over the photo.
+  const aspect = card ? '4 / 5' : bleedRatio(media[0]!);
   const slow = slowConnection();
   return (
-    <div className="relative mt-2.5 bg-black">
+    <div className={`relative bg-black ${card ? '' : 'mt-2.5'}`}>
       <div
         ref={strip}
         onScroll={(e) => {
@@ -536,7 +537,7 @@ function BleedGallery({ media, postId, onOpen }: { media: MediaItem[]; postId?: 
                   <Link
                     to={`/videos?start=${postId}`}
                     aria-label="Watch full screen"
-                    className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white"
+                    className={`absolute right-3 ${card ? 'top-[68px]' : 'top-3'} flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white`}
                   >
                     ⛶
                   </Link>
@@ -548,10 +549,10 @@ function BleedGallery({ media, postId, onOpen }: { media: MediaItem[]; postId?: 
       </div>
       {media.length > 1 && (
         <>
-          <span className="pointer-events-none absolute left-3 top-3 rounded-lg bg-black/55 px-2 py-0.5 text-xs font-bold text-white">
+          <span className={`pointer-events-none absolute rounded-lg bg-black/55 px-2 py-0.5 text-xs font-bold text-white ${card ? 'right-4 top-[68px]' : 'left-3 top-3'}`}>
             {at + 1}/{media.length}
           </span>
-          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1.5" aria-hidden="true">
+          <div className={`pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1.5 ${card ? 'hidden' : ''}`} aria-hidden="true">
             {media.map((m, i) => (
               <span key={m.url} className={`h-1.5 rounded-full transition-all ${i === at ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}`} />
             ))}
@@ -563,14 +564,14 @@ function BleedGallery({ media, postId, onOpen }: { media: MediaItem[]; postId?: 
 }
 
 /** Photos and videos on a post, with a full-screen photo viewer (swipe or arrows to move between photos). */
-export function MediaGallery({ media, postId, bleed = false }: { media: MediaItem[]; postId?: string; bleed?: boolean }) {
+export function MediaGallery({ media, postId, bleed = false, card = false }: { media: MediaItem[]; postId?: string; bleed?: boolean; card?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!media.length) return null;
   const images = media.filter((m) => m.type === 'image');
-  if (bleed)
+  if (bleed || card)
     return (
       <>
-        <BleedGallery media={media} postId={postId} onOpen={(m) => setOpen(images.indexOf(m))} />
+        <BleedGallery media={media} postId={postId} card={card} onOpen={(m) => setOpen(images.indexOf(m))} />
         {open !== null && <Lightbox images={images.map((m) => m.url)} start={open} onClose={() => setOpen(null)} />}
       </>
     );

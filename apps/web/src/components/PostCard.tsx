@@ -1,5 +1,5 @@
 import { useBackToClose } from '../lib/back';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { VerifiedBadge } from './VerifiedBadge';
 import { Link, useNavigate } from 'react-router-dom';
 import { canAnnounce, canModerate } from '@siwu/shared';
@@ -25,6 +25,7 @@ import { CommentsSheet } from './Comments';
 import { SendToChatDialog } from '../pages/chat';
 import { AddFriendPill } from './FriendButton';
 import { townShortName } from '@siwu/shared';
+import { useCardsLook } from '../lib/look';
 
 /** Plain text with safe links, #hashtags (→ tag page) and @mentions (→ profile). Never renders HTML. */
 export function RichText({ text, me, light = false }: { text: string; /** Your @username, highlighted. */ me?: string; /** On a dark bubble. */ light?: boolean }) {
@@ -245,6 +246,32 @@ function PostHeader({ uid, townId, date }: { uid: string; townId: string; date: 
   );
 }
 
+/** Photo cards: avatar, name, tick, town and time in a see-through bubble over the photo. */
+function CardWho({ uid, townId, date, pinned }: { uid: string; townId: string; date: Date | null; pinned?: boolean }) {
+  const { data: author } = useProfileById(uid);
+  const name = author?.displayName ?? (author === null ? 'Deleted account' : '…');
+  return (
+    <Link
+      to={author ? `/u/${author.username}` : '#'}
+      className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-black/30 py-1 pl-1 pr-3.5 text-white ring-1 ring-white/30 backdrop-blur-md"
+    >
+      <span className="shrink-0 rounded-full ring-2 ring-white/70">
+        <Avatar url={author?.photoUrl} name={name} size={34} />
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span className="flex min-w-0 items-center gap-1 text-[14px] font-bold">
+          <span className="truncate">{name}</span>
+          {author && (author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-[15px] w-[15px] shrink-0" />}
+        </span>
+        <span className="block truncate text-[11.5px] text-white/85">
+          {pinned ? '📌 ' : ''}
+          {townShortName(townId)} · {shortAgo(date)}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 /** The original post inside a repost or quote. */
 export function QuotedPost({ id }: { id: string }) {
   const q = useQuery({ queryKey: ['post', id], queryFn: () => fetchPost(id), staleTime: 5 * 60_000 });
@@ -310,24 +337,27 @@ async function sharePost(post: Post, toast: (m: string, k?: 'success' | 'error')
 const ACTION =
   'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold text-brand-700 hover:bg-white disabled:opacity-50';
 
+/** The same buttons over a photo card: white icon and count, no word under it. */
+const CARD_ACTION = 'press flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[13.5px] font-bold text-white hover:bg-white/10 disabled:opacity-50';
+
 /** Share: send to friends in chat, or out to WhatsApp and other apps. */
-function ShareButton({ post }: { post: Post }) {
+function ShareButton({ post, compact = false }: { post: Post; compact?: boolean }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   useBackToClose(open, () => setOpen(false));
   const [sending, setSending] = useState(false);
   const first = post.media.find((m) => m.type === 'image');
   return (
-    <span className="relative flex flex-1">
+    <span className={`relative flex ${compact ? '' : 'flex-1'}`}>
       <button
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Share"
-        className={ACTION}
+        className={compact ? CARD_ACTION : ACTION}
       >
-        <Icon name="share" className="h-[18px] w-[18px]" />
-        <span>Share</span>
+        <Icon name="share" className={compact ? 'h-5 w-5' : 'h-[18px] w-[18px]'} />
+        {!compact && <span>Share</span>}
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 w-52 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
@@ -365,7 +395,7 @@ function ShareButton({ post }: { post: Post }) {
 }
 
 /** Repost straight away, or open the composer to quote with your own words. */
-function RepostButton({ post, disabled }: { post: Post; disabled: boolean }) {
+function RepostButton({ post, disabled, compact = false }: { post: Post; disabled: boolean; compact?: boolean }) {
   const { user, profile } = useMe(); // a repost goes into the reposter's own town
   const toast = useToast();
   const navigate = useNavigate();
@@ -395,17 +425,17 @@ function RepostButton({ post, disabled }: { post: Post; disabled: boolean }) {
     }
   };
   return (
-    <span className="relative flex flex-1">
+    <span className={`relative flex ${compact ? '' : 'flex-1'}`}>
       <button
         onClick={() => setOpen((o) => !o)}
         disabled={disabled || busy}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Repost"
-        className={ACTION}
+        className={compact ? CARD_ACTION : ACTION}
       >
-        <Icon name="repeat" className="h-[18px] w-[18px]" />
-        <span>Repost</span>
+        <Icon name="repeat" className={compact ? 'h-5 w-5' : 'h-[18px] w-[18px]'} />
+        {!compact && <span>Repost</span>}
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-sand-200">
@@ -551,8 +581,173 @@ export function PostCard({
   if (!isAuthor && canModerate(role, post.townId))
     items.push({ label: 'Remove post (moderator)', icon: 'shield', danger: true, onSelect: () => setConfirm('remove') });
 
+  const cards = useCardsLook();
+  // Photo cards preview: photos and videos with the name and the actions over them.
+  const photoCard = cards && post.media.length > 0 && !post.quoteOf && !post.poll;
+  const reactProps = {
+    onClick: () => {
+      // A long press opened the emoji picker instead.
+      if (held.current) {
+        held.current = false;
+        return;
+      }
+      void toggleLike();
+    },
+    onPointerDown: () => {
+      held.current = false;
+      pressTimer.current = window.setTimeout(() => {
+        held.current = true;
+        setPicker(true);
+        navigator.vibrate?.(10);
+      }, 450);
+    },
+    onPointerUp: () => clearTimeout(pressTimer.current),
+    onPointerLeave: () => clearTimeout(pressTimer.current),
+    onPointerCancel: () => clearTimeout(pressTimer.current),
+    onContextMenu: (e: MouseEvent) => {
+      e.preventDefault();
+      setPicker(true);
+    },
+    disabled: !active,
+    'aria-pressed': liked,
+    'aria-label': liked ? 'Unlike' : 'Like',
+    title: 'Tap to react · hold to choose an emoji',
+  };
+  const reactIcon = (size: string) =>
+    current && current.id !== 'like' ? (
+      <span key={current.id} className={`block ${size} animate-pop text-center text-[15px] leading-[18px]`}>{current.emoji}</span>
+    ) : (
+      // The heart pops when you like (the key restarts the little animation).
+      <span key={liked ? 'on' : 'off'} className={liked ? 'animate-pop' : ''}>
+        <Icon name="heart" filled={liked} className={size} />
+      </span>
+    );
+  const pickerEl = picker && (
+    <div ref={pickerRef} className="absolute -top-14 left-0 z-10 flex gap-1 rounded-full bg-white px-2 py-1.5 shadow-xl ring-1 ring-sand-200" role="menu" aria-label="Reactions">
+      {REACTIONS.map((r) => (
+        <button
+          key={r.id}
+          role="menuitem"
+          onClick={() => react(r.id)}
+          className={`rounded-full p-1 text-2xl transition-transform hover:scale-125 ${reaction === r.id ? 'bg-brand-50' : ''}`}
+          aria-label={`React ${r.id}`}
+        >
+          {r.emoji}
+        </button>
+      ))}
+    </div>
+  );
+  const pickerKey = (
+    // For keyboards and screen readers (on phones: hold React).
+    <button
+      onClick={() => setPicker((x) => !x)}
+      disabled={!active}
+      className="sr-only focus:not-sr-only focus:rounded-full focus:p-1.5"
+      aria-label="Choose a reaction"
+      aria-expanded={picker}
+    >
+      😊
+    </button>
+  );
+  const openComments = (e: MouseEvent) => {
+    // In the feed, comments slide up over the post instead of opening a new page.
+    if (linkToDetail) {
+      e.preventDefault();
+      setCommenting(true);
+    }
+  };
+  const saveToggle = () =>
+    void setBookmark(db, user.uid, post.id, !saved)
+      .then(() => toast(saved ? 'Removed from saved.' : 'Saved 🔖 Find it on your profile → Saved.'))
+      .catch((e) => toast(friendlyError(e), 'error'));
+  const dialogs = (
+    <>
+      <ReactionsDialog postId={post.id} open={who} onClose={() => setWho(false)} />
+      {commenting && <CommentsSheet post={post} onClose={closeComments} />}
+      <ReportDialog
+        open={reporting}
+        onClose={() => setReporting(false)}
+        target={{ targetType: 'post', targetId: post.id, targetPath: `posts/${post.id}`, townId: post.townId }}
+      />
+      <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm === 'delete' ? 'Delete this post?' : 'Remove this post?'}>
+        <p className="text-sm text-gray-700">
+          {confirm === 'delete'
+            ? 'Your post and its text will be permanently removed. This cannot be undone.'
+            : 'The post will be hidden from everyone. This action is recorded in the audit log and can be reversed from the admin area.'}
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setConfirm(null)}>
+            Cancel
+          </Button>
+          <Button variant="danger" busy={busy} onClick={runConfirmed}>
+            {confirm === 'delete' ? 'Delete' : 'Remove'}
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
+
+  if (photoCard)
+    return (
+      <article ref={viewRef} className="relative mb-4 overflow-hidden rounded-[30px] bg-brand-900 shadow-lg shadow-brand-900/20" aria-label="Post">
+        <MediaGallery media={post.media} postId={post.id} card />
+        {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+          <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
+          <div className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&_button]:!m-0 [&_button]:!rounded-full [&_button]:!text-white [&_button:hover]:!bg-white/10">
+            <Menu items={items} label="Post actions" />
+          </div>
+        </div>
+        {/* Reactions, comments, repost, share, save and the caption, in a frosted bar at the bottom. */}
+        <div className="absolute inset-x-3 bottom-3 rounded-[22px] bg-black/40 px-3 py-2 text-white ring-1 ring-white/20 backdrop-blur-md">
+          {pickerEl}
+          <div className="flex items-center gap-2.5">
+            <button {...reactProps} className={`${CARD_ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-300' : ''}`}>
+              {reactIcon('h-5 w-5')}
+            </button>
+            {likes > 0 && (
+              <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="-ml-2 rounded-full px-1 text-[13.5px] font-bold tabular-nums">
+                {likes}
+              </button>
+            )}
+            {pickerKey}
+            <Link
+              to={`/p/${post.id}#comments`}
+              onClick={openComments}
+              className={CARD_ACTION}
+              aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}
+            >
+              <Icon name="comment" className="h-5 w-5" />
+              {post.commentCount > 0 && <span className="tabular-nums">{post.commentCount}</span>}
+            </Link>
+            <RepostButton post={post} disabled={!active} compact />
+            <ShareButton post={post} compact />
+            <button
+              onClick={saveToggle}
+              aria-pressed={saved}
+              aria-label={saved ? 'Remove from saved' : 'Save post'}
+              className={`${CARD_ACTION} ml-auto ${saved ? 'text-gold-400' : ''}`}
+            >
+              <Icon name="bookmark" filled={saved} className="h-5 w-5" />
+            </button>
+          </div>
+          {post.text && (
+            <Link to={`/p/${post.id}`} className="mt-0.5 line-clamp-2 block px-1.5 pb-0.5 text-[13.5px] leading-snug [&_a]:!text-gold-400">
+              <RichText text={post.text.slice(0, 300)} light />
+            </Link>
+          )}
+          {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
+        </div>
+        {dialogs}
+      </article>
+    );
+
   return (
-    <article ref={viewRef} className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3" aria-label="Post">
+    <article
+      ref={viewRef}
+      className={cards ? 'mb-4 overflow-hidden rounded-[30px] bg-white pb-1 pt-3 shadow-lg shadow-brand-900/10 ring-1 ring-sand-200' : '-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3'}
+      aria-label="Post"
+    >
       {post.quoteOf && !post.text && !post.media.length && (
         <div className="mb-1.5 flex items-center gap-1 px-4 text-[13px] font-bold text-gray-600">
           <span className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
