@@ -111,16 +111,71 @@ export function AppLayout() {
   useEffect(() => setDrawer(false), [location.pathname]);
   // Stable, so the open menu doesn't re-apply its scroll lock every time the layout redraws.
   const closeDrawer = useCallback(() => setDrawer(false), []);
+  const cards = useCardsLook();
+  const toTop = (e: { preventDefault: () => void }) => {
+    // Scrolled down: tapping the banner goes back to the very top of this page (like X). At the top: Home.
+    if (window.scrollY > 0) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className={`min-h-screen ${cards ? 'bg-sand-50' : 'bg-white'}`}>
       <div className="mx-auto flex max-w-[1265px] justify-center">
         {/* Left column (tablets and computers) */}
         {profile && wide && <SideNav badges={badges} onCreate={() => setCreating(true)} onFeedback={() => setFeedback(true)} />}
 
         <div className={`min-w-0 max-w-[600px] flex-1 border-sand-200 sm:border-x sm:pb-8 ${inChat ? 'pb-0' : 'pb-24'}`}>
           {/* Top bar (phones): soft sky gradient, logo, round search and bell buttons */}
-          {!inChat && (
+          {!inChat && cards && (
+            // Photo cards preview: light banner with round buttons, "Siwu Connect" in the middle.
+            <header
+              className={`sticky top-0 z-30 bg-sand-50/95 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+                bars ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
+              }`}
+            >
+              <div className="flex h-[68px] items-center gap-2 px-4">
+                {profile && (
+                  <button type="button" onClick={() => setDrawer(true)} aria-label="More" className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
+                    <Icon name="grid" className="h-5 w-5" />
+                  </button>
+                )}
+                <Link to="/" aria-label="Siwu Connect home" onClick={toTop} className="flex min-w-0 flex-1 flex-col items-center leading-tight">
+                  <span className="flex items-center gap-1.5">
+                    <LogoMark size={26} />
+                    <span className="whitespace-nowrap text-[21px] font-black tracking-tight text-brand-900">
+                      Siwu <span className="text-gold-600">Connect</span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-gray-500">
+                    {xmas ? 'Merry Christmas' : 'Five towns · One community'}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setFeedback(true);
+                      }}
+                      className="rounded-full bg-gold-400 px-1.5 text-[9px] font-black uppercase leading-[15px] tracking-wide text-[#0f2f41]"
+                      title="This is an early test version — tap to send feedback"
+                    >
+                      Beta
+                    </button>
+                  </span>
+                </Link>
+                <NavLink to="/explore" aria-label="Explore" className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
+                  <Icon name="search" className="h-5 w-5" />
+                </NavLink>
+                {profile && (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10 [&_svg]:h-5 [&_svg]:w-5">
+                    <NotificationBell />
+                  </span>
+                )}
+              </div>
+            </header>
+          )}
+          {!inChat && !cards && (
           <header
             className={`sticky top-0 z-30 bg-gradient-to-br from-brand-800 to-brand-600 text-white transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
               bars ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
