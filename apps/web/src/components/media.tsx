@@ -406,9 +406,12 @@ export function FeedVideo({
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    // Smoothness: a video starts only once it has stayed on screen for a moment (not while you're swiping past).
+    let wait = 0;
     const io = new IntersectionObserver(
       ([e]) => {
         if (!e) return;
+        clearTimeout(wait);
         if (e.intersectionRatio < 0.5) {
           if (!v.paused) {
             autoPaused.add(v);
@@ -418,14 +421,16 @@ export function FeedVideo({
         }
         // Plays muted when on screen, unless switched off in Settings or the person paused it. On slow data the light
         // 360p copy is used.
-        if (e.intersectionRatio >= 0.8 && autoplayOn() && !userPaused.current && v.paused && (!playing || playing === v || playing.paused)) {
-          void v.play().catch(() => {});
-        }
+        if (e.intersectionRatio >= 0.8)
+          wait = window.setTimeout(() => {
+            if (autoplayOn() && !userPaused.current && v.paused && (!playing || playing === v || playing.paused)) void v.play().catch(() => {});
+          }, 350);
       },
       { threshold: [0, 0.5, 0.8] },
     );
     io.observe(v);
     return () => {
+      clearTimeout(wait);
       io.disconnect();
       if (playing === v) playing = null;
     };
@@ -440,7 +445,8 @@ export function FeedVideo({
       playsInline
       muted={bare ? muted : true}
       loop={bare}
-      preload="metadata"
+      // With a cover picture, nothing is downloaded until the video plays (saves data and keeps scrolling smooth).
+      preload={m.posterUrl && !classicTo ? 'none' : 'metadata'}
       onLoadedMetadata={(e) => {
         const d = e.currentTarget.duration;
         if (Number.isFinite(d) && d > 0) setLength(d);

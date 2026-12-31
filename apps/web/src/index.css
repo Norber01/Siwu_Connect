@@ -258,7 +258,7 @@ html.dark[data-look="v2"] .chat-head { background-color: #16213a !important; }
 
 /* Photo cards preview (Super Admin) in dark mode: the banner blends with the page, "Siwu" is white, and the page
    you're on stays a white circle in the bottom bar. */
-html.dark .cards-head { background-color: rgb(10 15 26 / 0.95) !important; }
+html.dark .cards-head { background-color: rgb(10 15 26) !important; }
 html.dark .cards-wordmark { color: #fff !important; }
 html.dark .cards-round { background-color: #172238 !important; color: #e7ecf7 !important; box-shadow: none !important; }
 html.dark .cards-nav-on { background-color: #fff !important; color: #0f2f41 !important; }
@@ -290,11 +290,12 @@ html.dark .cards-text .hover\:bg-white\/10:hover { background-color: rgb(255 255
 .cards-photo { box-shadow: 0 8px 20px -4px rgb(15 47 65 / 0.4), 0 2px 5px rgb(15 47 65 / 0.14); }
 html.dark .cards-photo { box-shadow: 0 8px 22px -4px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
 /* Glass style (Photo cards preview): the photo is blurred a little behind the caption and icons, fading out upwards. */
-.cards-overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+/* Smoothness (2026-12-31): no frosted blur behind the caption — phones redraw it on every frame while scrolling. */
+.cards-overlay::before { content: none; display: none; position: absolute; inset: 0; z-index: -1;
   -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent); }
-.cards-text .bg-black\/25 { background-color: #f1efe9 !important; }
+.cards-text .bg-black\/40 { background-color: #f1efe9 !important; }
 .cards-text .ring-white\/20 { --tw-ring-color: #e2ddd2 !important; }
-html.dark .cards-text .bg-black\/25 { background-color: rgb(0 0 0 / 0.25) !important; }
+html.dark .cards-text .bg-black\/40 { background-color: rgb(0 0 0 / 0.25) !important; }
 html.dark .cards-text .ring-white\/20 { --tw-ring-color: rgb(255 255 255 / 0.2) !important; }
 /* Photo cards preview, fewer colours: navy, white and grey, with gold kept for the + button, story rings and hashtags. */
 .cards-look [role='tablist'] span.h-2.w-2.rounded-full { display: none; } /* one colour per town → no dots */
@@ -309,7 +310,7 @@ html.dark .cards-look .cards-head button.bg-gold-400 { box-shadow: inset 0 0 0 1
 html.dark .cards-look section[aria-label='Announcements'] article.bg-gold-100 { background-color: #0f2f41 !important; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08) !important; }
 html.dark .cards-look section[aria-label='Announcements'] article .text-gold-800 { color: rgb(255 255 255 / 0.65) !important; }
 /* "+ Add" on photo posts: white and see-through, like the name bubble. */
-.cards-photo .cards-add > * { border-color: rgb(255 255 255 / 0.45) !important; background-color: rgb(0 0 0 / 0.3) !important; color: #fff !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.cards-photo .cards-add > * { border-color: rgb(255 255 255 / 0.45) !important; background-color: rgb(0 0 0 / 0.42) !important; color: #fff !important; }
 html.dark .cards-text .cards-add > button { border-color: rgb(255 255 255 / 0.4) !important; color: #fff !important; }
 /* Classic posts preview (Super Admin): the thin icon row in dark grey instead of white. */
 .classic-row button, .classic-row a { color: #1f2937; }
@@ -325,5 +326,6 @@ html.dark .classic-post { background-color: #0f2f41; border-color: rgb(255 255 2
 .classic-row .classic-repost button { color: #1d8fd6 !important; }
 .classic-row .press { font-weight: 400; }
 .classic-look div:has(> [role='radiogroup'][aria-label='Feed order']) { display: none; }
-.classic-look .cards-head { background-color: rgb(255 255 255 / 0.96); }
-html.dark .classic-look .cards-head { background-color: rgb(11 37 51 / 0.96); }
+.classic-look .cards-head { background-color: #fff; }
+html.dark .classic-look .cards-head { background-color: #0b2533; }
+html.dark .cards-text .bg-black\/40 { background-color: rgb(0 0 0 / 0.3) !important; }

@@ -253,7 +253,7 @@ function CardWho({ uid, townId, date, pinned }: { uid: string; townId: string; d
   return (
     <Link
       to={author ? `/u/${author.username}` : '#'}
-      className="pointer-events-auto flex min-w-0 max-w-[78%] items-center gap-2 rounded-full bg-black/25 py-1 pl-1 pr-4 text-white ring-1 ring-white/20 backdrop-blur-lg"
+      className="pointer-events-auto flex min-w-0 max-w-[78%] items-center gap-2 rounded-full bg-black/40 py-1 pl-1 pr-4 text-white ring-1 ring-white/20"
     >
       <span className="shrink-0 rounded-full ring-2 ring-white/70">
         <Avatar url={author?.photoUrl} name={name} size={34} />
@@ -791,7 +791,7 @@ export function PostCard({
     </div>
   );
   const cardMenu = (
-    <div className="cards-menu pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
+    <div className="cards-menu pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/40 ring-1 ring-white/30 [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
       <Menu items={items} label="Post actions" />
     </div>
   );

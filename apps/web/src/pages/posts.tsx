@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LIMITS, type PostVisibility, TOWNS, type TownId, canModerate, isSuperAdmin, isTownId, myTowns, postSchema, postTextSchema, townName } from '@siwu/shared';
 import { useMe } from '../auth/AuthProvider';
 import { useCanSeePost } from '../lib/visibility';
 import { db } from '../lib/firebase';
 import { useInvalidatePosts } from '../lib/hooks';
 import { type MediaItem, createPost, editPost, extractMentions } from '../lib/ops';
+import type { Post } from '../lib/types';
 import { resolveMentions } from '../lib/queries';
 import { fetchLastPostAt, fetchMyLikes, fetchPost } from '../lib/queries';
 import { friendlyError, isPermissionDenied } from '../lib/util';
@@ -298,8 +299,19 @@ export function PostDetailPage() {
   const { user, profile, role } = useMe();
   const canSee = useCanSeePost();
   // Its own key: ['post', id] holds the plain post (quoted posts, the composer, videos), this holds { post, liked }.
+  const qc = useQueryClient();
   const q = useQuery({
     queryKey: ['postPage', postId],
+    // Opens at once with the copy already in the feed; the fresh copy replaces it a moment later.
+    placeholderData: () => {
+      for (const [, d] of qc.getQueriesData<{ pages?: { items: Post[]; liked: Map<string, string> }[] }>({ queryKey: ['feed'] })) {
+        for (const pg of d?.pages ?? []) {
+          const p = pg.items?.find((x) => x.id === postId);
+          if (p) return { post: p, liked: pg.liked?.get(p.id) ?? null };
+        }
+      }
+      return undefined;
+    },
     queryFn: async () => {
       const post = await fetchPost(postId);
       const liked = post ? ((await fetchMyLikes(user.uid, [post.id])).get(post.id) ?? null) : null;

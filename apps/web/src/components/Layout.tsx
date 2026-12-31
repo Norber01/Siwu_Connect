@@ -132,7 +132,7 @@ export function AppLayout() {
           {!inChat && cards && (
             // Photo cards preview: light banner with round buttons, "Siwu Connect" in the middle.
             <header
-              className={`cards-head sticky top-0 z-30 bg-sand-50/95 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+              className={`cards-head sticky top-0 z-30 bg-sand-50 transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
                 bars ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
               }`}
             >
