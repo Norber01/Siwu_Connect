@@ -121,7 +121,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className={`min-h-screen ${cards ? 'bg-sand-50' : 'bg-white'}`}>
+    <div className={`min-h-screen ${cards ? 'cards-look bg-sand-50' : 'bg-white'}`}>
       <div className="mx-auto flex max-w-[1265px] justify-center">
         {/* Left column (tablets and computers) */}
         {profile && wide && <SideNav badges={badges} onCreate={() => setCreating(true)} onFeedback={() => setFeedback(true)} />}
