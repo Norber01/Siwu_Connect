@@ -18,7 +18,7 @@ import { Menu, type MenuItem } from './Menu';
 import { ReportDialog } from './ReportDialog';
 import { useToast } from './Toast';
 import { Avatar, Button, Modal } from './ui';
-import { MediaGallery } from './media';
+import { MediaGallery, isWideMedia } from './media';
 import { noteViewed } from '../lib/mix';
 import { useDownload } from './Download';
 import { CommentsSheet } from './Comments';
@@ -584,6 +584,8 @@ export function PostCard({
   const cards = useCardsLook();
   // Photo cards preview: photos and videos with the name and the actions over them.
   const photoCard = cards && post.media.length > 0 && !post.quoteOf && !post.poll;
+  // A wide photo makes a short card: the buttons and caption go under it so they don't cover the picture.
+  const barBelow = isWideMedia(post.media[0]);
   const reactProps = {
     onClick: () => {
       // A long press opened the emoji picker instead.
@@ -699,7 +701,13 @@ export function PostCard({
           </div>
         </div>
         {/* Reactions, comments, repost, share, save and the caption, in a frosted bar at the bottom. */}
-        <div className="absolute inset-x-3 bottom-3 rounded-[22px] bg-black/40 px-3 py-2 text-white ring-1 ring-white/20 backdrop-blur-md">
+        <div
+          className={
+            barBelow
+              ? 'relative mx-3 my-3 rounded-[22px] bg-white/10 px-3 py-2 text-white ring-1 ring-white/15'
+              : 'absolute inset-x-3 bottom-3 rounded-[22px] bg-black/40 px-3 py-2 text-white ring-1 ring-white/20 backdrop-blur-md'
+          }
+        >
           {post.text && (
             <Link to={`/p/${post.id}`} className="block px-1.5 pt-0.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
               <RichText text={post.text.slice(0, 300)} light />
