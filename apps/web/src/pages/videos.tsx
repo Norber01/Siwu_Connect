@@ -1,3 +1,4 @@
+import { CardCaption } from '../components/PostCard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -321,9 +322,9 @@ function VideoSlide({
               </Link>
             )}
             {post.text && (
-              <Link to={`/p/${post.id}`} className="mt-2 line-clamp-2 block text-sm text-white/95">
-                {post.text}
-              </Link>
+              <div className="-mx-1.5 mt-2">
+                <CardCaption text={post.text} full={false} />
+              </div>
             )}
           </div>
           <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-white/30" aria-hidden="true">
@@ -350,7 +351,11 @@ function VideoSlide({
               {(author.verified || author.official) && <VerifiedBadge gold={!!author.official} className="h-4 w-4" />}
             </Link>
           )}
-          {post.text && <p className="mt-2 line-clamp-3 text-sm text-white/95">{post.text}</p>}
+          {post.text && (
+            <div className="-mx-1.5 mt-2">
+              <CardCaption text={post.text} full={false} />
+            </div>
+          )}
           <Link to={`/p/${post.id}`} className="mt-1 inline-block text-xs font-semibold text-white/75 underline">
             Open post
           </Link>

@@ -113,8 +113,9 @@ test('Gen Z features', async ({ page }) => {
   // Open the post first (as testers do), repost it from its page, then go Home without reloading: the repost
   // shows the original post, not "This post is no longer available".
   await page.goto('/?town=all');
-  const firstPost = page.getByRole('article', { name: 'Post' }).first();
-  const firstLink = firstPost.locator('a[href^="/p/"]').first();
+  // A post whose text links to its page (on photo/video posts the caption opens in place with "Read more").
+  const firstPost = page.locator('article[aria-label="Post"]:has(a[href^="/p/"]:not([href*="#"]))').first();
+  const firstLink = firstPost.locator('a[href^="/p/"]:not([href*="#"])').first();
   const firstText = ((await firstLink.innerText()).split('\n')[0] ?? '').slice(0, 30);
   await firstLink.click();
   await expect(page).toHaveURL(/\/p\//);

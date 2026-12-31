@@ -18,7 +18,7 @@ import { Menu, type MenuItem } from './Menu';
 import { ReportDialog } from './ReportDialog';
 import { useToast } from './Toast';
 import { Avatar, Button, Modal } from './ui';
-import { MediaGallery } from './media';
+import { MediaGallery, setFeedSound, useFeedSound } from './media';
 import { noteViewed } from '../lib/mix';
 import { useDownload } from './Download';
 import { CommentsSheet } from './Comments';
@@ -339,6 +339,62 @@ const ACTION =
   'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold text-brand-700 hover:bg-white disabled:opacity-50';
 
 /** The same buttons over a photo card: white icon and count, no word under it. */
+/**
+ * The caption on a photo or video card. On the post's own page it is shown whole; in the feed it starts at two lines
+ * and a tap opens the rest in place (long captions scroll inside the card so the icons stay put).
+ */
+export function CardCaption({ text, full }: { text: string; full: boolean }) {
+  const [open, setOpen] = useState(full);
+  const ref = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const el = ref.current?.querySelector('p') ?? ref.current;
+    if (el && !open) setCut(el.scrollHeight > el.clientHeight + 2);
+  }, [text, open]);
+  return (
+    <div
+      ref={ref}
+      role={open || !cut ? undefined : 'button'}
+      tabIndex={open || !cut ? undefined : 0}
+      aria-label={open || !cut ? undefined : 'Show the whole caption'}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a')) return;
+        if (!full) setOpen((x) => !x);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !full) setOpen((x) => !x);
+      }}
+      className={`pointer-events-auto block px-1.5 text-[13.5px] leading-snug [&_a]:!text-gold-400 ${
+        open ? 'max-h-[45vh] overflow-y-auto overscroll-contain' : '[&>p]:line-clamp-2'
+      }`}
+    >
+      <RichText text={text} light />
+      {!open && cut && <span className="font-bold text-white">Read more</span>}
+    </div>
+  );
+}
+
+function FullScreenIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
+    </svg>
+  );
+}
+
+/** Sound on or off for feed videos, in the card's icon row. */
+function CardSoundButton() {
+  const on = useFeedSound();
+  return (
+    <button type="button" onClick={() => setFeedSound(!on)} aria-label={on ? 'Turn sound off' : 'Turn sound on'} className={`${CARD_ACTION} ml-auto`}>
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5z" />
+        {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 5 6M21 9l-5 6" />}
+      </svg>
+    </button>
+  );
+}
+
 const CARD_ACTION = 'press flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[13.5px] font-bold text-white hover:bg-white/10 disabled:opacity-50';
 
 /** Share: send to friends in chat, or out to WhatsApp and other apps. */
@@ -689,6 +745,7 @@ export function PostCard({
   );
 
   // Photo cards look: the same row of icons under every post (photos, text, reposts and polls).
+  const hasVideo = post.media.some((m) => m.type === 'video');
   const cardActions = (
     // relative: the emoji choice opens just above this row, inside the card (the card's round corners clip anything outside).
     <div className="relative">
@@ -714,11 +771,18 @@ export function PostCard({
       </Link>
       <RepostButton post={post} disabled={!active} compact />
       <ShareButton post={post} compact />
+      {/* Videos: sound and full screen sit beside Save, so nothing covers the top of the video. */}
+      {hasVideo && <CardSoundButton />}
+      {hasVideo && (
+        <Link to={`/videos?start=${post.id}`} aria-label="Watch full screen" className={CARD_ACTION}>
+          <FullScreenIcon />
+        </Link>
+      )}
       <button
         onClick={saveToggle}
         aria-pressed={saved}
         aria-label={saved ? 'Remove from saved' : 'Save post'}
-        className={`${CARD_ACTION} ml-auto ${saved ? 'text-gold-400' : ''}`}
+        className={`${CARD_ACTION} ${hasVideo ? '' : 'ml-auto'} ${saved ? 'text-gold-400' : ''}`}
       >
         <Icon name="bookmark" filled={saved} className="h-5 w-5" />
       </button>
@@ -800,11 +864,7 @@ export function PostCard({
             (the photo is slightly blurred behind the words so they stay readable on busy pictures). */}
         <div className="cards-overlay pointer-events-none absolute inset-x-0 bottom-0 isolate bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pb-3 pt-12 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
           {cardActions}
-          {post.text && (
-            <Link to={`/p/${post.id}`} className="block px-1.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
-              <RichText text={post.text.slice(0, 300)} light />
-            </Link>
-          )}
+          {post.text && <CardCaption text={post.text} full={!linkToDetail} />}
           {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
         </div>
         {dialogs}

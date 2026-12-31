@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useBackToClose } from '../lib/back';
 import { useCrop } from './Cropper';
 import { autoplayOn } from '../lib/autoplay';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { EXTRA_LIMITS } from '@siwu/shared';
 import { compressVideo } from '../lib/compress-video';
 import { ApiError } from '../lib/errors';
@@ -380,9 +380,9 @@ const autoPaused = new WeakSet<HTMLVideoElement>();
  * A feed video: space is reserved before it loads, the preview frame shows at once, it plays
  * (muted) when mostly on screen and stops when you scroll past. Only one plays at a time.
  */
-export function FeedVideo({ m, single, bare = false, aspect }: { m: MediaItem; single: boolean; bare?: boolean; aspect?: string }) {
+export function FeedVideo({ m, single, bare = false, aspect, card = false }: { m: MediaItem; single: boolean; bare?: boolean; aspect?: string; card?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(!soundOn);
+  const muted = !useFeedSound();
   const [paused, setPaused] = useState(true);
   // Set when the person pauses it themselves: then we don't start it again on scroll.
   const userPaused = useRef(false);
@@ -433,7 +433,6 @@ export function FeedVideo({ m, single, bare = false, aspect }: { m: MediaItem; s
         }
         playing = e.currentTarget;
         if (bare) e.currentTarget.muted = !soundOn;
-        setMuted(!soundOn);
       }}
       onPause={(e) => {
         setPaused(true);
@@ -468,24 +467,41 @@ export function FeedVideo({ m, single, bare = false, aspect }: { m: MediaItem; s
           </span>
         )}
       </button>
-      <button
-        type="button"
-        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
-        onClick={() => {
-          soundOn = muted;
-          setMuted(!muted);
-          if (ref.current) ref.current.muted = !soundOn;
-        }}
-        className="absolute bottom-3 right-3 rounded-xl bg-black/55 px-2.5 py-1.5 text-xs font-bold text-white"
-      >
-        {muted ? '🔇 Tap for sound' : '🔊 Sound on'}
-      </button>
+      {/* Photo cards: the sound button is in the icon row at the bottom of the card (beside Save). */}
+      {!card && (
+        <button
+          type="button"
+          aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+          onClick={() => {
+            setFeedSound(muted);
+            if (ref.current) ref.current.muted = !soundOn;
+          }}
+          className="absolute bottom-3 right-3 rounded-xl bg-black/55 px-2.5 py-1.5 text-xs font-bold text-white"
+        >
+          {muted ? '🔇 Tap for sound' : '🔊 Sound on'}
+        </button>
+      )}
     </div>
   );
 }
 
 /** Sound for feed videos: off until someone turns it on, then on for the rest of the visit. */
 let soundOn = false;
+const soundListeners = new Set<() => void>();
+export function setFeedSound(on: boolean) {
+  soundOn = on;
+  if (playing) playing.muted = !on;
+  soundListeners.forEach((f) => f());
+}
+export function useFeedSound(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      soundListeners.add(f);
+      return () => soundListeners.delete(f);
+    },
+    () => soundOn,
+  );
+}
 
 /** One shape for a full-width post: the first item decides, kept between wide (1.91:1) and tall (4:5). */
 function bleedRatio(m: MediaItem): string {
@@ -532,12 +548,12 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
               </button>
             ) : (
               <>
-                <FeedVideo m={m} single bare aspect={aspect} />
-                {postId && (
+                <FeedVideo m={m} single bare aspect={aspect} card={card} />
+                {postId && !card && (
                   <Link
                     to={`/videos?start=${postId}`}
                     aria-label="Watch full screen"
-                    className={`absolute right-3 ${card ? 'top-[68px]' : 'top-3'} flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white`}
+                    className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-xl bg-black/55 text-base font-bold text-white`}
                   >
                     ⛶
                   </Link>

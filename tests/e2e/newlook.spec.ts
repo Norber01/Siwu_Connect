@@ -76,7 +76,7 @@ async function seedPosts() {
             },
           },
         })),
-        post('look2', 'Drummers leading the procession this morning 🥁', { type: { stringValue: 'video' }, url: { stringValue: 'http://localhost:8787/videos/x/none.webm' }, posterUrl: { stringValue: HILLS } }, 2),
+        post('look2', 'Drummers leading the procession this morning 🥁 Wishing all our Akpafu people a happy festive season. My first prayer for you all is good health, the second is more blessings, and the third is that we all meet at home next Christmas. END-OF-CAPTION', { type: { stringValue: 'video' }, url: { stringValue: 'http://localhost:8787/videos/x/none.webm' }, posterUrl: { stringValue: HILLS } }, 2),
       ],
     }),
   });
@@ -116,7 +116,23 @@ test('new look for everyone: round stories, new videos and chat screens', async 
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('home');
 
+  // Feed videos have a sound button that nothing covers (tapping it really reaches it).
+  const sound = page.getByRole('button', { name: 'Turn sound on' }).first();
+  await sound.scrollIntoViewIfNeeded();
+  await sound.click();
+  await expect(page.getByRole('button', { name: 'Turn sound off' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Turn sound off' }).first().click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+
   // Videos.
+  // Long captions: two lines in the feed, a tap opens the whole caption.
+  const cap = page.getByRole('button', { name: 'Show the whole caption' }).first();
+  await cap.scrollIntoViewIfNeeded();
+  await expect(page.getByText('Read more', { exact: true }).first()).toBeVisible();
+  await cap.click();
+  await expect(page.getByText(/END-OF-CAPTION/).first()).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+
   await page.goto('/videos?start=look2');
   await expect(page.getByRole('button', { name: 'Add a comment…' }).first()).toBeVisible();
   await shot('videos');
