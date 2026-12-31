@@ -687,6 +687,95 @@ export function PostCard({
     </>
   );
 
+  // Photo cards look: the same row of icons under every post (photos, text, reposts and polls).
+  const cardActions = (
+    <>
+    {pickerEl}
+    <div className="flex items-center gap-2.5">
+      <button {...reactProps} className={`${CARD_ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-300' : ''}`}>
+        {reactIcon('h-5 w-5')}
+      </button>
+      {likes > 0 && (
+        <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="-ml-2 rounded-full px-1 text-[13.5px] font-bold tabular-nums">
+          {likes}
+        </button>
+      )}
+      {pickerKey}
+      <Link
+        to={`/p/${post.id}#comments`}
+        onClick={openComments}
+        className={CARD_ACTION}
+        aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}
+      >
+        <Icon name="comment" className="h-5 w-5" />
+        {post.commentCount > 0 && <span className="tabular-nums">{post.commentCount}</span>}
+      </Link>
+      <RepostButton post={post} disabled={!active} compact />
+      <ShareButton post={post} compact />
+      <button
+        onClick={saveToggle}
+        aria-pressed={saved}
+        aria-label={saved ? 'Remove from saved' : 'Save post'}
+        className={`${CARD_ACTION} ml-auto ${saved ? 'text-gold-400' : ''}`}
+      >
+        <Icon name="bookmark" filled={saved} className="h-5 w-5" />
+      </button>
+    </div>
+    </>
+  );
+  const cardMenu = (
+    <div className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
+      <Menu items={items} label="Post actions" />
+    </div>
+  );
+
+  // Text posts, reposts and polls in the photo cards look: the same dark, edge-to-edge block as photo posts.
+  if (cards && !photoCard)
+    return (
+      <article ref={viewRef} className="relative -mx-4 mb-4 overflow-hidden bg-brand-900 pt-3 text-white" aria-label="Post">
+        <div className="flex items-start justify-between gap-2 px-3">
+          <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
+          {cardMenu}
+        </div>
+        {post.quoteOf && !post.text && !post.media.length && (
+          <p className="mt-2 flex items-center gap-1 px-4 text-[12px] font-bold text-white/80">
+            <Icon name="repeat" className="h-3.5 w-3.5" /> reposted
+          </p>
+        )}
+        {post.text && (
+          <div className="mt-2.5 px-4 text-[15px]">
+            {linkToDetail ? (
+              <Link to={`/p/${post.id}`} className="block [&_a]:!text-gold-400">
+                <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} light />
+              </Link>
+            ) : (
+              <RichText text={post.text} light />
+            )}
+          </div>
+        )}
+        {post.media.length > 0 && (
+          <div className="mt-2.5">
+            <MediaGallery media={post.media} postId={post.id} bleed />
+          </div>
+        )}
+        {(post.quoteOf || post.poll) && (
+          <div className="px-4 text-gray-900">
+            {post.quoteOf && (
+              <div className="mt-2 rounded-2xl bg-white [&>*]:!mt-0">
+                <QuotedPost id={post.quoteOf} />
+              </div>
+            )}
+            {post.poll && <PollView post={post} />}
+          </div>
+        )}
+        <div className="px-4 py-2.5">
+          {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
+          {cardActions}
+        </div>
+        {dialogs}
+      </article>
+    );
+
   if (photoCard)
     return (
       <article ref={viewRef} className="relative -mx-4 mb-4 overflow-hidden bg-brand-900" aria-label="Post">
@@ -694,9 +783,7 @@ export function PostCard({
         {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
-          <div className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
-            <Menu items={items} label="Post actions" />
-          </div>
+          {cardMenu}
         </div>
         {/* Caption, then reactions, comments, repost, share and save, under the photo (never over it). */}
         <div className="px-4 py-2.5 text-white">
@@ -706,37 +793,7 @@ export function PostCard({
             </Link>
           )}
           {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
-          {pickerEl}
-          <div className="flex items-center gap-2.5">
-            <button {...reactProps} className={`${CARD_ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-300' : ''}`}>
-              {reactIcon('h-5 w-5')}
-            </button>
-            {likes > 0 && (
-              <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="-ml-2 rounded-full px-1 text-[13.5px] font-bold tabular-nums">
-                {likes}
-              </button>
-            )}
-            {pickerKey}
-            <Link
-              to={`/p/${post.id}#comments`}
-              onClick={openComments}
-              className={CARD_ACTION}
-              aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}
-            >
-              <Icon name="comment" className="h-5 w-5" />
-              {post.commentCount > 0 && <span className="tabular-nums">{post.commentCount}</span>}
-            </Link>
-            <RepostButton post={post} disabled={!active} compact />
-            <ShareButton post={post} compact />
-            <button
-              onClick={saveToggle}
-              aria-pressed={saved}
-              aria-label={saved ? 'Remove from saved' : 'Save post'}
-              className={`${CARD_ACTION} ml-auto ${saved ? 'text-gold-400' : ''}`}
-            >
-              <Icon name="bookmark" filled={saved} className="h-5 w-5" />
-            </button>
-          </div>
+          {cardActions}
         </div>
         {dialogs}
       </article>
@@ -745,7 +802,7 @@ export function PostCard({
   return (
     <article
       ref={viewRef}
-      className={cards ? 'mb-4 overflow-hidden rounded-[30px] bg-white pb-1 pt-3 shadow-lg shadow-brand-900/10 ring-1 ring-sand-200' : '-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3'}
+      className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3"
       aria-label="Post"
     >
       {post.quoteOf && !post.text && !post.media.length && (
