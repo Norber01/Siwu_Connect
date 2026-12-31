@@ -1,3 +1,4 @@
+import { useCardsLook } from '../lib/look';
 import { useBackToClose } from '../lib/back';
 import { useCrop } from '../components/Cropper';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -158,8 +159,9 @@ function StoryCard({ uid, items, unseen, label, official }: { uid: string; items
 }
 
 /** The ring around a round story: one segment per story, like WhatsApp (gold for announcements, grey once seen). */
-function ringStyle(count: number, unseen: boolean, official: boolean): React.CSSProperties {
-  const color = !unseen ? '#8a97a8' : official ? '#d6b04a' : null;
+function ringStyle(count: number, unseen: boolean, official: boolean, gold = false): React.CSSProperties {
+  // Photo cards preview: new stories are plain gold rings (no blue).
+  const color = !unseen ? '#8a97a8' : official || gold ? '#d6b04a' : null;
   if (count <= 1) return { background: color ?? 'conic-gradient(#d6b04a, #2c7699, #d6b04a)' };
   const seg = 360 / count;
   const gap = Math.min(6, seg / 4);
@@ -173,11 +175,12 @@ function ringStyle(count: number, unseen: boolean, official: boolean): React.CSS
 /** New look (preview): a round story showing the latest one (photo, video still or the coloured text), like WhatsApp. */
 function StoryCircle({ uid, items, unseen, label, official }: { uid: string; items: Story[]; unseen: boolean; label?: string; official?: boolean }) {
   const { data: p } = useProfileById(uid);
+  const cards = useCardsLook();
   const last = items[items.length - 1]!;
   const pic = last.type === 'image' ? last.url : last.type === 'video' ? last.posterUrl : null;
   return (
     <span className="flex w-[72px] flex-col items-center gap-1">
-      <span className="relative block rounded-full p-[3px]" style={ringStyle(items.length, unseen, !!official)}>
+      <span className="relative block rounded-full p-[3px]" style={ringStyle(items.length, unseen, !!official, cards)}>
         <span className="block rounded-full bg-white p-[2px]">
           <span className={`relative flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full ${pic ? 'bg-brand-900' : STORY_BGS[last.bg]}`}>
             {pic ? (

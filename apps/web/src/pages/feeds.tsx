@@ -17,6 +17,7 @@ import { PostCard } from '../components/PostCard';
 import { StoriesBar } from './stories';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
+import { useCardsLook } from '../lib/look';
 import { friendlyError } from '../lib/util';
 
 export function HomePage() {
@@ -25,6 +26,43 @@ export function HomePage() {
   const requested = params.get('town');
   // Opens on the All Akpafu feed; the town tabs switch to one town.
   const selected = isTownId(requested) ? requested : 'all';
+  const cards = useCardsLook();
+  const towns = (
+    <TownChips
+      variant="towns"
+      value={selected}
+      onChange={(v) => setParams(v === 'all' ? {} : { town: v }, { replace: true })}
+    />
+  );
+  const feed =
+    selected === 'all' ? (
+      <Feed
+        key="all"
+        feed={{ kind: 'akpafu', townId: profile.hometownId }}
+        emptyTitle="No posts yet"
+        emptyText="Public posts from all five towns will appear here."
+      />
+    ) : (
+      <Feed
+        key={selected}
+        feed={{ kind: 'town', townId: selected }}
+        emptyTitle={`No posts in ${townName(selected)} yet`}
+        emptyText="Be the first to share news or ask a question."
+      />
+    );
+
+  // Photo cards preview (Super Admin only): just the stories, the town buttons and the posts, like the founder's design.
+  if (cards)
+    return (
+      <div className="space-y-3">
+        <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
+        <StoriesBar />
+        {towns}
+        <PushPrompt />
+        <TesterChecklist />
+        {feed}
+      </div>
+    );
 
   return (
     <div className="space-y-3">
