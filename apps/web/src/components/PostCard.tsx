@@ -724,7 +724,7 @@ export function PostCard({
     </>
   );
   const cardMenu = (
-    <div className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
+    <div className="cards-menu pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
       <Menu items={items} label="Post actions" />
     </div>
   );
@@ -732,7 +732,7 @@ export function PostCard({
   // Text posts, reposts and polls in the photo cards look: the same dark, edge-to-edge block as photo posts.
   if (cards && !photoCard)
     return (
-      <article ref={viewRef} className="relative -mx-4 mb-3 overflow-hidden rounded-[18px] bg-brand-900 pt-3 text-white" aria-label="Post">
+      <article ref={viewRef} className="cards-text relative -mx-4 mb-3 overflow-hidden rounded-[18px] pt-3" aria-label="Post">
         <div className="flex items-start justify-between gap-2 px-3">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
           {cardMenu}
@@ -745,7 +745,7 @@ export function PostCard({
         {post.text && (
           <div className="mt-2.5 px-4 text-[15px]">
             {linkToDetail ? (
-              <Link to={`/p/${post.id}`} className="block [&_a]:!text-gold-400">
+              <Link to={`/p/${post.id}`} className="cards-caption block [&_a]:!text-gold-400">
                 <RichText text={post.text.length > 600 ? `${post.text.slice(0, 600)}…` : post.text} light />
               </Link>
             ) : (

@@ -264,3 +264,25 @@ html.dark .cards-round { background-color: #172238 !important; color: #e7ecf7 !i
 html.dark .cards-nav-on { background-color: #fff !important; color: #0f2f41 !important; }
 /* A post's React / Comment / Repost bar (it stayed white in dark mode). */
 html.dark .bg-sky-50 { background-color: #182236 !important; }
+
+/* Photo cards preview: text posts, reposts and polls. Light mode: a white card with dark text and icons;
+   dark mode: navy with white text. (Photo posts keep white text on the photo in both.) */
+.cards-text { background-color: #fff; color: #111827; box-shadow: 0 1px 3px rgb(15 47 65 / 0.12), 0 0 0 1px #e8e4da; }
+.cards-text .text-white, .cards-text .text-white\/85, .cards-text .text-white\/80, .cards-text .text-white\/75 { color: #0f2f41 !important; }
+.cards-text .text-white\/85, .cards-text .text-white\/80, .cards-text .text-white\/75 { color: #4b5563 !important; }
+.cards-text .bg-black\/30 { background-color: #f1efe9 !important; }
+.cards-text .ring-white\/30 { --tw-ring-color: #e2ddd2 !important; }
+.cards-text .cards-menu > div > button { color: #0f2f41 !important; }
+.cards-text .text-pink-300 { color: #db2777 !important; }
+.cards-text .text-gold-400, .cards-text .cards-caption a { color: #b7791f !important; }
+.cards-text .hover\:bg-white\/10:hover { background-color: #f1efe9 !important; }
+.cards-text .rounded-2xl.bg-white { box-shadow: 0 0 0 1px #e2ddd2; }
+html.dark .cards-text { background-color: #0f2f41; color: #fff; box-shadow: none; }
+html.dark .cards-text .text-white { color: #fff !important; }
+html.dark .cards-text .text-white\/85, html.dark .cards-text .text-white\/80, html.dark .cards-text .text-white\/75 { color: rgb(255 255 255 / 0.8) !important; }
+html.dark .cards-text .bg-black\/30 { background-color: rgb(0 0 0 / 0.3) !important; }
+html.dark .cards-text .ring-white\/30 { --tw-ring-color: rgb(255 255 255 / 0.3) !important; }
+html.dark .cards-text .cards-menu > div > button { color: #fff !important; }
+html.dark .cards-text .text-pink-300 { color: #f9a8d4 !important; }
+html.dark .cards-text .text-gold-400, html.dark .cards-text .cards-caption a { color: #e8b84a !important; }
+html.dark .cards-text .hover\:bg-white\/10:hover { background-color: rgb(255 255 255 / 0.1) !important; }
