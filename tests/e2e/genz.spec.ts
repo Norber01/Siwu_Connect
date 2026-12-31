@@ -122,8 +122,9 @@ test('Gen Z features', async ({ page }) => {
   await page.getByRole('button', { name: 'Repost' }).first().click();
   await page.getByRole('menuitem', { name: 'Repost' }).click();
   await expect(page.getByText('Reposted 🔁')).toBeVisible();
-  await page.getByRole('link', { name: 'Home' }).first().click();
-  await expect(page.getByText(firstText).nth(1)).toBeVisible();
+  await page.getByRole('link', { name: 'Home', exact: true }).first().click();
+  // The repost card (marked "reposted") shows the original post's text.
+  await expect(page.getByRole('article', { name: 'Post' }).filter({ hasText: 'reposted' }).filter({ hasText: firstText }).first()).toBeVisible();
   await expect(page.getByText('This post is no longer available.')).toHaveCount(0);
 
   // Comments slide up over the feed (TikTok-style).

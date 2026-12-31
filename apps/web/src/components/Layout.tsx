@@ -129,8 +129,7 @@ export function AppLayout() {
 
         <div className={`min-w-0 max-w-[600px] flex-1 border-sand-200 sm:border-x sm:pb-8 ${inChat ? 'pb-0' : 'pb-24'}`}>
           {/* Top bar (phones): soft sky gradient, logo, round search and bell buttons */}
-          {!inChat && classic && <ClassicHeader xmas={xmas} onMenu={() => setDrawer(true)} onTop={toTop} />}
-          {!inChat && cards && !classic && (
+          {!inChat && cards && (
             // Photo cards preview: light banner with round buttons, "Siwu Connect" in the middle.
             <header
               className={`cards-head sticky top-0 z-30 bg-sand-50/95 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
@@ -368,50 +367,6 @@ function useTyping(): boolean {
   return typing;
 }
 
-/**
- * Classic preview (Super Admin): white top bar — logo, "For you" / "My town" tabs with a dot under the one you're on,
- * the menu and the bell — like the founder's "real formats" mockups.
- */
-function ClassicHeader({ xmas, onMenu, onTop }: { xmas: boolean; onMenu: () => void; onTop: (e: { preventDefault: () => void }) => void }) {
-  const { profile } = useMe();
-  const location = useLocation();
-  const town = new URLSearchParams(location.search).get('town');
-  const home = location.pathname === '/';
-  const mine = home && !!profile && town === profile.hometownId;
-  const tab = (on: boolean) =>
-    `relative py-2.5 ${on ? 'text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900' : 'text-gray-400'}`;
-  return (
-    <header className="sticky top-0 z-30 border-b border-gray-200 bg-white dark:border-white/10 dark:bg-[#0b2533] sm:hidden">
-      <div className="flex h-12 items-center gap-2 px-4">
-        <Link to="/" aria-label="Siwu Connect home" onClick={onTop} className="relative shrink-0">
-          <LogoMark size={26} />
-          {xmas && <SantaHat />}
-        </Link>
-        <nav aria-label="Feeds" className="flex flex-1 justify-center gap-5 text-[14px] font-semibold">
-          <Link to="/" className={tab(home && !mine)}>
-            For you
-          </Link>
-          {profile && (
-            <Link to={`/?town=${profile.hometownId}`} className={tab(mine)}>
-              My town
-            </Link>
-          )}
-        </nav>
-        {profile && (
-          <button type="button" onClick={onMenu} aria-label="More" className="press flex h-9 w-9 items-center justify-center rounded-full text-gray-900 dark:text-white">
-            <Icon name="grid" className="h-5 w-5" />
-          </button>
-        )}
-        {profile && (
-          <span className="flex h-9 w-9 items-center justify-center text-gray-900 dark:text-white [&_svg]:h-[22px] [&_svg]:w-[22px]">
-            <NotificationBell />
-          </span>
-        )}
-      </div>
-    </header>
-  );
-}
-
 /** Classic preview: white bottom bar with names under the icons, and the gold + floating above it on the right. */
 function ClassicNav({ badges, onCreate, canCreate, hidden }: { badges: Badges; onCreate: () => void; canCreate: boolean; hidden: boolean }) {
   const tab = useTabClick();
@@ -422,7 +377,7 @@ function ClassicNav({ badges, onCreate, canCreate, hidden }: { badges: Badges; o
   const links: { to: string; label: string; icon: IconName; end?: boolean; badge?: number; mine?: boolean }[] = [
     { to: '/', label: 'Home', icon: 'home', end: true },
     { to: '/videos', label: 'Video', icon: 'play' },
-    { to: '/explore', label: 'Search', icon: 'search' },
+    { to: '/sports', label: 'Sports', icon: 'ball' },
     { to: '/chat', label: 'Chat', icon: 'message', badge: badges.chat },
     { to: '/me', label: 'Profile', icon: 'user', mine: true },
   ];
@@ -432,7 +387,7 @@ function ClassicNav({ badges, onCreate, canCreate, hidden }: { badges: Badges; o
         onClick={onCreate}
         disabled={!canCreate}
         aria-label="Create"
-        className={`fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gold-400 text-white shadow-lg shadow-black/25 transition-transform duration-300 disabled:opacity-50 sm:hidden ${hidden ? 'translate-y-[200%]' : ''}`}
+        className={`fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gold-400 text-white shadow-lg shadow-black/25 transition-transform duration-300 disabled:opacity-50 sm:hidden ${hidden ? 'pointer-events-none translate-y-[calc(100%+120px)]' : ''}`}
       >
         <Icon name="plus" className="h-7 w-7" />
       </button>

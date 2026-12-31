@@ -57,6 +57,23 @@ export function HomePage() {
     return (
       <div className="space-y-3">
         <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
+        {/* For you / My town, with a dot under the one you're on. */}
+        <nav aria-label="Feeds" className="-mx-4 -mt-3 flex justify-center gap-6 border-b border-gray-200 text-[14px] font-semibold dark:border-white/10">
+          {[
+            { label: 'For you', on: selected !== profile.hometownId, to: {} as Record<string, string> },
+            { label: 'My town', on: selected === profile.hometownId, to: { town: profile.hometownId } as Record<string, string> },
+          ].map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              aria-pressed={t.on}
+              onClick={() => setParams(t.to, { replace: true })}
+              className={`relative py-2.5 ${t.on ? 'text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900 dark:text-white dark:after:bg-white' : 'text-gray-400'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
         <PushPrompt />
         <TesterChecklist />
         <Announcements townId={selected === 'all' ? null : selected} />
