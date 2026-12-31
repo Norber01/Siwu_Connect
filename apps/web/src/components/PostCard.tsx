@@ -694,7 +694,7 @@ export function PostCard({
         {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
-          <div className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&_button]:!m-0 [&_button]:!rounded-full [&_button]:!text-white [&_button:hover]:!bg-white/10">
+          <div className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
             <Menu items={items} label="Post actions" />
           </div>
         </div>

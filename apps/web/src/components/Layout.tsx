@@ -131,20 +131,20 @@ export function AppLayout() {
           {!inChat && cards && (
             // Photo cards preview: light banner with round buttons, "Siwu Connect" in the middle.
             <header
-              className={`sticky top-0 z-30 bg-sand-50/95 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
+              className={`cards-head sticky top-0 z-30 bg-sand-50/95 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
                 bars ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
               }`}
             >
               <div className="flex h-[68px] items-center gap-2 px-4">
                 {profile && (
-                  <button type="button" onClick={() => setDrawer(true)} aria-label="More" className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
+                  <button type="button" onClick={() => setDrawer(true)} aria-label="More" className="press flex h-11 w-11 shrink-0 items-center justify-center cards-round rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
                     <Icon name="grid" className="h-5 w-5" />
                   </button>
                 )}
                 <Link to="/" aria-label="Siwu Connect home" onClick={toTop} className="flex min-w-0 flex-1 flex-col items-center leading-tight">
                   <span className="flex items-center gap-1.5">
                     <LogoMark size={26} />
-                    <span className="whitespace-nowrap text-[21px] font-black tracking-tight text-brand-900">
+                    <span className="whitespace-nowrap cards-wordmark text-[21px] font-black tracking-tight text-brand-900">
                       Siwu <span className="text-gold-600">Connect</span>
                     </span>
                   </span>
@@ -164,11 +164,11 @@ export function AppLayout() {
                     </button>
                   </span>
                 </Link>
-                <NavLink to="/explore" aria-label="Explore" className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
+                <NavLink to="/explore" aria-label="Explore" className="press flex h-11 w-11 shrink-0 items-center justify-center cards-round rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
                   <Icon name="search" className="h-5 w-5" />
                 </NavLink>
                 {profile && (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10 [&_svg]:h-5 [&_svg]:w-5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center cards-round rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10 [&_svg]:h-5 [&_svg]:w-5">
                     <NotificationBell />
                   </span>
                 )}
@@ -378,7 +378,7 @@ function BottomNav({
   const item = (isActive: boolean) =>
     cards
       ? // Photo cards preview: icons only (the name stays for screen readers); the page you're on is a white circle.
-        `press relative mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-[0px] transition-colors ${isActive ? 'bg-white text-brand-900 shadow' : 'text-brand-200'}`
+        `press relative mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-[0px] transition-colors ${isActive ? 'cards-nav-on bg-white text-brand-900 shadow' : 'text-brand-200'}`
       : `press relative flex h-[50px] w-full flex-col items-center justify-center text-[10px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
   return (
     <nav

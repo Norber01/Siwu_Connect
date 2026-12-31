@@ -255,3 +255,12 @@ html.dark[data-look="v2"] .chat-head { background-color: #16213a !important; }
   0%, 100% { opacity: 0.15; }
   50% { opacity: 0.45; }
 }
+
+/* Photo cards preview (Super Admin) in dark mode: the banner blends with the page, "Siwu" is white, and the page
+   you're on stays a white circle in the bottom bar. */
+html.dark .cards-head { background-color: rgb(10 15 26 / 0.95) !important; }
+html.dark .cards-wordmark { color: #fff !important; }
+html.dark .cards-round { background-color: #172238 !important; color: #e7ecf7 !important; box-shadow: none !important; }
+html.dark .cards-nav-on { background-color: #fff !important; color: #0f2f41 !important; }
+/* A post's React / Comment / Repost bar (it stayed white in dark mode). */
+html.dark .bg-sky-50 { background-color: #182236 !important; }
