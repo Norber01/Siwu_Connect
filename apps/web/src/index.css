@@ -287,8 +287,6 @@ html.dark .cards-text .text-pink-300 { color: #f9a8d4 !important; }
 html.dark .cards-text .text-gold-400, html.dark .cards-text .cards-caption a { color: #e8b84a !important; }
 html.dark .cards-text .hover\:bg-white\/10:hover { background-color: rgb(255 255 255 / 0.1) !important; }
 /* A shadow under every photo post so posts stand apart (light and dark). */
-.cards-photo { box-shadow: 0 8px 20px -4px rgb(15 47 65 / 0.4), 0 2px 5px rgb(15 47 65 / 0.14); }
-html.dark .cards-photo { box-shadow: 0 8px 22px -4px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
 /* Glass style (Photo cards preview): the photo is blurred a little behind the caption and icons, fading out upwards. */
 .cards-overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent); }
@@ -296,3 +294,10 @@ html.dark .cards-photo { box-shadow: 0 8px 22px -4px rgb(0 0 0 / 0.7), 0 0 0 1px
 .cards-text .ring-white\/20 { --tw-ring-color: #e2ddd2 !important; }
 html.dark .cards-text .bg-black\/25 { background-color: rgb(0 0 0 / 0.25) !important; }
 html.dark .cards-text .ring-white\/20 { --tw-ring-color: rgb(255 255 255 / 0.2) !important; }
+/* Photo posts in the photo cards look sit in a white (navy in dark) card; everything on the photo itself stays white. */
+.cards-text .cards-onphoto .text-white, .cards-text .cards-onphoto .text-white\/85, .cards-text .cards-onphoto .text-white\/80, .cards-text .cards-onphoto .text-white\/75 { color: #fff !important; }
+.cards-text .cards-onphoto .text-pink-300 { color: #f9a8d4 !important; }
+.cards-text .cards-onphoto .text-gold-400 { color: #e8b84a !important; }
+.cards-text .cards-onphoto .hover\:bg-white\/10:hover { background-color: rgb(255 255 255 / 0.1) !important; }
+.cards-text .cards-onphoto .bg-black\/30 { background-color: rgb(0 0 0 / 0.3) !important; }
+.cards-text .cards-onphoto .bg-white { background-color: #fff !important; }
