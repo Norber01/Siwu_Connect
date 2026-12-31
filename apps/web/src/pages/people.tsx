@@ -25,7 +25,7 @@ import { friendlyError } from '../lib/util';
 import { Feed } from '../components/Feed';
 import { TownPicture } from '../components/TownBanner';
 import { useTownInfo } from '../lib/towns';
-import { CARDS_FOR_EVERYONE, setCardsLook, useCardsSwitch } from '../lib/look';
+import { CARDS_FOR_EVERYONE, setCardsLook, setClassicLook, useCardsSwitch, useClassicSwitch } from '../lib/look';
 import { useFeed } from '../lib/hooks';
 import { fetchSavedPosts } from '../lib/queries';
 import type { Post } from '../lib/types';
@@ -585,7 +585,7 @@ export function SettingsPage() {
           <ThemePicker />
         </Card>
       )}
-      {section.id === 'appearance' && !CARDS_FOR_EVERYONE && isSuperAdmin(role) && <CardsLookCard />}
+      {section.id === 'appearance' && isSuperAdmin(role) && (CARDS_FOR_EVERYONE ? <ClassicLookCard /> : <CardsLookCard />)}
       {section.id === 'help' && (
         <Card className="space-y-3 p-5">
           <p className="text-sm text-gray-600">You're one of the first members. Tell us what to improve, and invite family and friends.</p>
@@ -1113,6 +1113,32 @@ function SavedGrid({ uid }: { uid: string }) {
 }
 
 /** Super Admin only: try the photo-cards look on this phone before anyone else sees it. */
+function ClassicLookCard() {
+  const on = useClassicSwitch();
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-gray-900">Classic posts (preview)</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Plain full-width posts: name, caption, then the photo or video in its own shape. Only you see it, on this phone.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Classic posts (preview)"
+          onClick={() => setClassicLook(!on)}
+          className={`relative mt-1 h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-brand-600' : 'bg-sand-200'}`}
+        >
+          <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 function CardsLookCard() {
   const on = useCardsSwitch();
   return (

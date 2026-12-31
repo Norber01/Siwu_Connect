@@ -1,4 +1,4 @@
-import { useCardsLook } from '../lib/look';
+import { useCardsLook, useClassicLook } from '../lib/look';
 import { openTab, useBackToClose, useTrackPages } from '../lib/back';
 import { useSwipeTabs } from '../lib/swipe';
 import { useShowOnScrollUp } from '../lib/scroll';
@@ -112,6 +112,7 @@ export function AppLayout() {
   // Stable, so the open menu doesn't re-apply its scroll lock every time the layout redraws.
   const closeDrawer = useCallback(() => setDrawer(false), []);
   const cards = useCardsLook();
+  const classic = useClassicLook();
   const toTop = (e: { preventDefault: () => void }) => {
     // Scrolled down: tapping the banner goes back to the very top of this page (like X). At the top: Home.
     if (window.scrollY > 0) {
@@ -121,14 +122,15 @@ export function AppLayout() {
   };
 
   return (
-    <div className={`min-h-screen ${cards ? 'cards-look bg-sand-50' : 'bg-white'}`}>
+    <div className={`min-h-screen ${classic ? 'classic-look bg-white' : cards ? 'cards-look bg-sand-50' : 'bg-white'}`}>
       <div className="mx-auto flex max-w-[1265px] justify-center">
         {/* Left column (tablets and computers) */}
         {profile && wide && <SideNav badges={badges} onCreate={() => setCreating(true)} onFeedback={() => setFeedback(true)} />}
 
         <div className={`min-w-0 max-w-[600px] flex-1 border-sand-200 sm:border-x sm:pb-8 ${inChat ? 'pb-0' : 'pb-24'}`}>
           {/* Top bar (phones): soft sky gradient, logo, round search and bell buttons */}
-          {!inChat && cards && (
+          {!inChat && classic && <ClassicHeader xmas={xmas} onMenu={() => setDrawer(true)} onTop={toTop} />}
+          {!inChat && cards && !classic && (
             // Photo cards preview: light banner with round buttons, "Siwu Connect" in the middle.
             <header
               className={`cards-head sticky top-0 z-30 bg-sand-50/95 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
@@ -366,6 +368,100 @@ function useTyping(): boolean {
   return typing;
 }
 
+/**
+ * Classic preview (Super Admin): white top bar — logo, "For you" / "My town" tabs with a dot under the one you're on,
+ * the menu and the bell — like the founder's "real formats" mockups.
+ */
+function ClassicHeader({ xmas, onMenu, onTop }: { xmas: boolean; onMenu: () => void; onTop: (e: { preventDefault: () => void }) => void }) {
+  const { profile } = useMe();
+  const location = useLocation();
+  const town = new URLSearchParams(location.search).get('town');
+  const home = location.pathname === '/';
+  const mine = home && !!profile && town === profile.hometownId;
+  const tab = (on: boolean) =>
+    `relative py-2.5 ${on ? 'text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900' : 'text-gray-400'}`;
+  return (
+    <header className="sticky top-0 z-30 border-b border-gray-200 bg-white dark:border-white/10 dark:bg-[#0b2533] sm:hidden">
+      <div className="flex h-12 items-center gap-2 px-4">
+        <Link to="/" aria-label="Siwu Connect home" onClick={onTop} className="relative shrink-0">
+          <LogoMark size={26} />
+          {xmas && <SantaHat />}
+        </Link>
+        <nav aria-label="Feeds" className="flex flex-1 justify-center gap-5 text-[14px] font-semibold">
+          <Link to="/" className={tab(home && !mine)}>
+            For you
+          </Link>
+          {profile && (
+            <Link to={`/?town=${profile.hometownId}`} className={tab(mine)}>
+              My town
+            </Link>
+          )}
+        </nav>
+        {profile && (
+          <button type="button" onClick={onMenu} aria-label="More" className="press flex h-9 w-9 items-center justify-center rounded-full text-gray-900 dark:text-white">
+            <Icon name="grid" className="h-5 w-5" />
+          </button>
+        )}
+        {profile && (
+          <span className="flex h-9 w-9 items-center justify-center text-gray-900 dark:text-white [&_svg]:h-[22px] [&_svg]:w-[22px]">
+            <NotificationBell />
+          </span>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/** Classic preview: white bottom bar with names under the icons, and the gold + floating above it on the right. */
+function ClassicNav({ badges, onCreate, canCreate, hidden }: { badges: Badges; onCreate: () => void; canCreate: boolean; hidden: boolean }) {
+  const tab = useTabClick();
+  const { profile } = useMe();
+  const location = useLocation();
+  const isMine = location.pathname === `/u/${profile.username}`;
+  const item = (on: boolean) => `press flex h-[52px] w-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${on ? 'text-brand-900 dark:text-white' : 'text-gray-400'}`;
+  const links: { to: string; label: string; icon: IconName; end?: boolean; badge?: number; mine?: boolean }[] = [
+    { to: '/', label: 'Home', icon: 'home', end: true },
+    { to: '/videos', label: 'Video', icon: 'play' },
+    { to: '/explore', label: 'Search', icon: 'search' },
+    { to: '/chat', label: 'Chat', icon: 'message', badge: badges.chat },
+    { to: '/me', label: 'Profile', icon: 'user', mine: true },
+  ];
+  return (
+    <>
+      <button
+        onClick={onCreate}
+        disabled={!canCreate}
+        aria-label="Create"
+        className={`fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gold-400 text-white shadow-lg shadow-black/25 transition-transform duration-300 disabled:opacity-50 sm:hidden ${hidden ? 'translate-y-[200%]' : ''}`}
+      >
+        <Icon name="plus" className="h-7 w-7" />
+      </button>
+      <nav
+        aria-label="Main"
+        className={`fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] transition-transform duration-300 dark:border-white/10 dark:bg-[#0b2533] sm:hidden ${hidden ? 'translate-y-full' : ''}`}
+      >
+        <ul className="grid grid-cols-5">
+          {links.map((l) => (
+            <li key={l.to}>
+              <NavLink to={l.to} end={l.end} aria-label={l.badge ? `${l.label}, ${l.badge} unread` : l.label} onClick={tab(l.to)} className={({ isActive }) => item(isActive || (!!l.mine && isMine))}>
+                {({ isActive }) => (
+                  <>
+                    <span className="relative">
+                      <Icon name={l.icon} filled={isActive || (!!l.mine && isMine)} className="h-[22px] w-[22px]" />
+                      {l.badge !== undefined && <CountBadge n={l.badge} />}
+                    </span>
+                    {l.label}
+                  </>
+                )}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
+  );
+}
+
 function BottomNav({
   badges,
   onCreate,
@@ -383,11 +479,13 @@ function BottomNav({
   // Your own profile page counts as "Me".
   const isMine = location.pathname === `/u/${profile.username}`;
   const cards = useCardsLook();
+  const classic = useClassicLook();
   const item = (isActive: boolean) =>
     cards
       ? // Photo cards preview: icons only (the name stays for screen readers); the page you're on is a white circle.
         `press relative mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-[0px] transition-colors ${isActive ? 'cards-nav-on bg-white text-brand-900 shadow' : 'text-white'}`
       : `press relative flex h-[50px] w-full flex-col items-center justify-center text-[10px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
+  if (classic) return <ClassicNav badges={badges} onCreate={onCreate} canCreate={canCreate} hidden={hidden} />;
   return (
     <nav
       aria-label="Main"

@@ -69,3 +69,34 @@ export function useCardsLook(): boolean {
   const on = useCardsSwitch();
   return CARDS_FOR_EVERYONE || (on && isSuperAdmin(role));
 }
+
+/**
+ * Classic posts (founder's mockups "real formats", 2026-12-31): a preview only the Super Admin can switch on, on their
+ * own phone. Plain full-width posts (name, then caption, then the photo or video edge to edge in its own shape, then
+ * the icons), the white header and bottom bar. Everyone else keeps the photo cards.
+ */
+const CLASSIC_KEY = 'siwu.look.classic';
+const readClassic = () => {
+  try {
+    return localStorage.getItem(CLASSIC_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+export function setClassicLook(on: boolean) {
+  try {
+    if (on) localStorage.setItem(CLASSIC_KEY, '1');
+    else localStorage.removeItem(CLASSIC_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  window.dispatchEvent(new Event(CARDS_EVENT));
+}
+export function useClassicSwitch(): boolean {
+  return useSyncExternalStore(subscribeCards, readClassic, () => false);
+}
+/** True when the Super Admin has the classic preview on (this phone only). */
+export function useClassicLook(): boolean {
+  const { role } = useAuth();
+  return useClassicSwitch() && isSuperAdmin(role);
+}

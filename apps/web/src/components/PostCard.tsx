@@ -25,7 +25,7 @@ import { CommentsSheet } from './Comments';
 import { SendToChatDialog } from '../pages/chat';
 import { AddFriendPill } from './FriendButton';
 import { townShortName } from '@siwu/shared';
-import { useCardsLook } from '../lib/look';
+import { useCardsLook, useClassicLook } from '../lib/look';
 
 /** Plain text with safe links, #hashtags (→ tag page) and @mentions (→ profile). Never renders HTML. */
 export function RichText({ text, me, light = false }: { text: string; /** Your @username, highlighted. */ me?: string; /** On a dark bubble. */ light?: boolean }) {
@@ -236,8 +236,8 @@ function PostHeader({ uid, townId, date }: { uid: string; townId: string; date: 
         <Link to={`/towns/${townId}`} className="shrink-0 rounded-md bg-gold-100 px-1.5 text-[11.5px] font-bold text-gold-800 hover:underline">
           {townShortName(townId)}
         </Link>
-        {author && <span className="truncate">@{author.username}</span>}
-        <span aria-hidden="true">·</span>
+        {author && <span className="classic-hide truncate">@{author.username}</span>}
+        <span aria-hidden="true" className="classic-hide">·</span>
         <time dateTime={date?.toISOString()} title={fullDate(date)} className="shrink-0">
           {shortAgo(date)}
         </time>
@@ -640,7 +640,8 @@ export function PostCard({
 
   const cards = useCardsLook();
   // Photo cards preview: photos and videos with the name and the actions over them.
-  const photoCard = cards && post.media.length > 0 && !post.quoteOf && !post.poll;
+  const classic = useClassicLook();
+  const photoCard = cards && !classic && post.media.length > 0 && !post.quoteOf && !post.poll;
   const reactProps = {
     onClick: () => {
       // A long press opened the emoji picker instead.
@@ -805,7 +806,7 @@ export function PostCard({
   );
 
   // Text posts, reposts and polls in the photo cards look: the same dark, edge-to-edge block as photo posts.
-  if (cards && !photoCard)
+  if (cards && !classic && !photoCard)
     return (
       <article ref={viewRef} className="cards-text relative -mx-1 mb-3.5 overflow-hidden rounded-[28px] pb-1 pt-3" aria-label="Post">
         <div className="flex items-start justify-between gap-2 px-3">
@@ -874,7 +875,7 @@ export function PostCard({
   return (
     <article
       ref={viewRef}
-      className="-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3"
+      className={classic ? 'classic-post -mx-4 border-b border-sand-200 bg-white pb-0.5 pt-3' : '-mx-4 border-b-8 border-sky-50 bg-white pb-1 pt-3'}
       aria-label="Post"
     >
       {post.quoteOf && !post.text && !post.media.length && (
@@ -891,11 +892,13 @@ export function PostCard({
       )}
       {/* Who posted: rounded-square photo, name, town tag, time (and a gold OFFICIAL label for officials). */}
       <div className="flex items-center gap-3 px-4">
-        <PostAvatar uid={post.authorId} />
+        <span className={classic ? 'classic-av' : 'contents'}>
+          <PostAvatar uid={post.authorId} />
+        </span>
         <div className="min-w-0 flex-1">
           <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
         </div>
-        <AddFriendPill uid={post.authorId} />
+        {!classic && <AddFriendPill uid={post.authorId} />}
         {author?.official && (
           <span className="shrink-0 rounded-lg bg-gradient-to-r from-gold-100 to-gold-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-gold-800">OFFICIAL</span>
         )}
@@ -915,7 +918,7 @@ export function PostCard({
         </div>
       )}
       {/* Photos and videos fill the screen from edge to edge. */}
-      <MediaGallery media={post.media} postId={post.id} bleed />
+      <MediaGallery media={post.media} postId={post.id} bleed classic={classic} />
       {(post.quoteOf || post.poll || post.visibility === 'town') && (
         <div className="px-4">
           {post.quoteOf && <QuotedPost id={post.quoteOf} />}
@@ -924,7 +927,34 @@ export function PostCard({
         </div>
       )}
 
-      {(likes > 0 || post.commentCount > 0) && (
+      {classic && (
+        // Classic preview: one thin row — ♥ count, comments, repost … save (like the founder's mockup).
+        <div className="classic-row relative px-2.5 pb-1.5 pt-1.5">
+          {pickerEl}
+          <div className="flex items-center gap-3">
+            <button {...reactProps} className={`${CARD_ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-300' : ''}`}>
+              {reactIcon('h-[22px] w-[22px]')}
+            </button>
+            {likes > 0 && (
+              <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="-ml-3 rounded-full px-1 text-[13.5px] tabular-nums">
+                {likes}
+              </button>
+            )}
+            {pickerKey}
+            <Link to={`/p/${post.id}#comments`} onClick={openComments} className={`${CARD_ACTION} font-normal`} aria-label={`Comment${post.commentCount ? `, ${post.commentCount} comments` : ''}`}>
+              <Icon name="comment" className="h-[22px] w-[22px]" />
+              {post.commentCount > 0 && <span className="tabular-nums">{post.commentCount}</span>}
+            </Link>
+            <span className="classic-repost">
+              <RepostButton post={post} disabled={!active} compact />
+            </span>
+            <button onClick={saveToggle} aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save post'} className={`${CARD_ACTION} ml-auto ${saved ? 'text-gold-400' : ''}`}>
+              <Icon name="bookmark" filled={saved} className="h-[22px] w-[22px]" />
+            </button>
+          </div>
+        </div>
+      )}
+      {!classic && (likes > 0 || post.commentCount > 0) && (
         <div className="mt-2.5 flex items-center justify-between px-4 text-[12.5px] text-gray-600">
           <span className="flex items-center gap-1.5">
             {likes > 0 && (
@@ -954,7 +984,7 @@ export function PostCard({
       )}
 
       <ReactionsDialog postId={post.id} open={who} onClose={() => setWho(false)} />
-      <div className="relative mx-3 mb-2 mt-2 flex items-center justify-between rounded-2xl bg-sky-50 px-1 text-[12px] font-bold text-brand-700">
+      <div className={`relative mx-3 mb-2 mt-2 flex items-center justify-between rounded-2xl bg-sky-50 px-1 text-[12px] font-bold text-brand-700 ${classic ? 'hidden' : ''}`}>
         {picker && (
           <div ref={pickerRef} className="absolute -top-14 left-0 z-10 flex gap-1 rounded-full bg-white px-2 py-1.5 shadow-xl ring-1 ring-sand-200" role="menu" aria-label="Reactions">
             {REACTIONS.map((r) => (

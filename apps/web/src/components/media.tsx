@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useBackToClose } from '../lib/back';
 import { useCrop } from './Cropper';
 import { autoplayOn } from '../lib/autoplay';
@@ -380,7 +380,24 @@ const autoPaused = new WeakSet<HTMLVideoElement>();
  * A feed video: space is reserved before it loads, the preview frame shows at once, it plays
  * (muted) when mostly on screen and stops when you scroll past. Only one plays at a time.
  */
-export function FeedVideo({ m, single, bare = false, aspect, card = false }: { m: MediaItem; single: boolean; bare?: boolean; aspect?: string; card?: boolean }) {
+export function FeedVideo({
+  m,
+  single,
+  bare = false,
+  aspect,
+  card = false,
+  classicTo,
+}: {
+  m: MediaItem;
+  single: boolean;
+  bare?: boolean;
+  aspect?: string;
+  card?: boolean;
+  /** Classic preview: a tap opens the video full screen here; the length shows top left, sound bottom right. */
+  classicTo?: string;
+}) {
+  const navigate = useNavigate();
+  const [length, setLength] = useState<number | null>(null);
   const ref = useRef<HTMLVideoElement>(null);
   const muted = !useFeedSound();
   const [paused, setPaused] = useState(true);
@@ -424,6 +441,10 @@ export function FeedVideo({ m, single, bare = false, aspect, card = false }: { m
       muted={bare ? muted : true}
       loop={bare}
       preload="metadata"
+      onLoadedMetadata={(e) => {
+        const d = e.currentTarget.duration;
+        if (Number.isFinite(d) && d > 0) setLength(d);
+      }}
       onPlay={(e) => {
         setPaused(false);
         userPaused.current = false;
@@ -454,6 +475,10 @@ export function FeedVideo({ m, single, bare = false, aspect, card = false }: { m
         type="button"
         aria-label={paused ? 'Play video' : 'Pause video'}
         onClick={() => {
+          if (classicTo) {
+            navigate(classicTo);
+            return;
+          }
           const v = ref.current;
           if (!v) return;
           if (v.paused) void v.play().catch(() => {});
@@ -467,8 +492,26 @@ export function FeedVideo({ m, single, bare = false, aspect, card = false }: { m
           </span>
         )}
       </button>
+      {classicTo && length !== null && (
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold tabular-nums text-white backdrop-blur-sm">
+          {Math.floor(length / 60)}:{String(Math.floor(length % 60)).padStart(2, '0')}
+        </span>
+      )}
+      {classicTo && (
+        <button
+          type="button"
+          aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+          onClick={() => setFeedSound(muted)}
+          className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5z" />
+            {muted ? <path d="m16 9 5 6M21 9l-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
+          </svg>
+        </button>
+      )}
       {/* Photo cards: the sound button is in the icon row at the bottom of the card (beside Save). */}
-      {!card && (
+      {!card && !classicTo && (
         <button
           type="button"
           aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
@@ -512,7 +555,7 @@ function bleedRatio(m: MediaItem): string {
 }
 
 /** Full-width photos and videos (edge to edge); several items swipe left and right with dots underneath. */
-function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void; card?: boolean }) {
+function BleedGallery({ media, postId, onOpen, card = false, classic = false }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void; card?: boolean; classic?: boolean }) {
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   // The card takes the first photo's own shape (between 4:5 and 1.91:1, like the feed).
@@ -548,8 +591,8 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
               </button>
             ) : (
               <>
-                <FeedVideo m={m} single bare aspect={aspect} card={card} />
-                {postId && !card && (
+                <FeedVideo m={m} single bare aspect={aspect} card={card} classicTo={classic && postId ? `/videos?start=${postId}` : undefined} />
+                {postId && !card && !classic && (
                   <Link
                     to={`/videos?start=${postId}`}
                     aria-label="Watch full screen"
@@ -580,14 +623,14 @@ function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaIte
 }
 
 /** Photos and videos on a post, with a full-screen photo viewer (swipe or arrows to move between photos). */
-export function MediaGallery({ media, postId, bleed = false, card = false }: { media: MediaItem[]; postId?: string; bleed?: boolean; card?: boolean }) {
+export function MediaGallery({ media, postId, bleed = false, card = false, classic = false }: { media: MediaItem[]; postId?: string; bleed?: boolean; card?: boolean; classic?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!media.length) return null;
   const images = media.filter((m) => m.type === 'image');
   if (bleed || card)
     return (
       <>
-        <BleedGallery media={media} postId={postId} card={card} onOpen={(m) => setOpen(images.indexOf(m))} />
+        <BleedGallery media={media} postId={postId} card={card} classic={classic} onOpen={(m) => setOpen(images.indexOf(m))} />
         {open !== null && <Lightbox images={images.map((m) => m.url)} start={open} onClose={() => setOpen(null)} />}
       </>
     );

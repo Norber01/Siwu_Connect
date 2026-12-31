@@ -17,7 +17,7 @@ import { PostCard } from '../components/PostCard';
 import { StoriesBar } from './stories';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
-import { useCardsLook } from '../lib/look';
+import { useCardsLook, useClassicLook } from '../lib/look';
 import { friendlyError } from '../lib/util';
 
 export function HomePage() {
@@ -49,6 +49,19 @@ export function HomePage() {
         emptyTitle={`No posts in ${townName(selected)} yet`}
         emptyText="Be the first to share news or ask a question."
       />
+    );
+
+  const classic = useClassicLook();
+  // Classic preview (Super Admin only): the tabs are in the top bar, then straight into the posts.
+  if (classic)
+    return (
+      <div className="space-y-3">
+        <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
+        <PushPrompt />
+        <TesterChecklist />
+        <Announcements townId={selected === 'all' ? null : selected} />
+        {feed}
+      </div>
     );
 
   // Photo cards preview (Super Admin only): just the stories, the town buttons and the posts, like the founder's design.
