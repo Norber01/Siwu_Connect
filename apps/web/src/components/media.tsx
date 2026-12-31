@@ -496,11 +496,6 @@ function bleedRatio(m: MediaItem): string {
 }
 
 /** Full-width photos and videos (edge to edge); several items swipe left and right with dots underneath. */
-/** Photo cards: a wide photo (landscape) gets its buttons and caption under it instead of over it. */
-export function isWideMedia(m: MediaItem | undefined): boolean {
-  return !!m?.width && !!m.height && m.width / m.height > 1.15;
-}
-
 function BleedGallery({ media, postId, onOpen, card = false }: { media: MediaItem[]; postId?: string; onOpen: (m: MediaItem) => void; card?: boolean }) {
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null);

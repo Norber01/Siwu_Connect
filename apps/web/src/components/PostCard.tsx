@@ -18,7 +18,7 @@ import { Menu, type MenuItem } from './Menu';
 import { ReportDialog } from './ReportDialog';
 import { useToast } from './Toast';
 import { Avatar, Button, Modal } from './ui';
-import { MediaGallery, isWideMedia } from './media';
+import { MediaGallery } from './media';
 import { noteViewed } from '../lib/mix';
 import { useDownload } from './Download';
 import { CommentsSheet } from './Comments';
@@ -584,8 +584,6 @@ export function PostCard({
   const cards = useCardsLook();
   // Photo cards preview: photos and videos with the name and the actions over them.
   const photoCard = cards && post.media.length > 0 && !post.quoteOf && !post.poll;
-  // A wide photo makes a short card: the buttons and caption go under it so they don't cover the picture.
-  const barBelow = isWideMedia(post.media[0]);
   const reactProps = {
     onClick: () => {
       // A long press opened the emoji picker instead.
@@ -691,7 +689,7 @@ export function PostCard({
 
   if (photoCard)
     return (
-      <article ref={viewRef} className="relative mb-4 overflow-hidden rounded-[30px] bg-brand-900 shadow-lg shadow-brand-900/20" aria-label="Post">
+      <article ref={viewRef} className="relative -mx-4 mb-4 overflow-hidden bg-brand-900" aria-label="Post">
         <MediaGallery media={post.media} postId={post.id} card />
         {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
@@ -700,14 +698,8 @@ export function PostCard({
             <Menu items={items} label="Post actions" />
           </div>
         </div>
-        {/* Reactions, comments, repost, share, save and the caption, in a frosted bar at the bottom. */}
-        <div
-          className={
-            barBelow
-              ? 'relative mx-3 my-3 rounded-[22px] bg-white/10 px-3 py-2 text-white ring-1 ring-white/15'
-              : 'absolute inset-x-3 bottom-3 rounded-[22px] bg-black/40 px-3 py-2 text-white ring-1 ring-white/20 backdrop-blur-md'
-          }
-        >
+        {/* Caption, then reactions, comments, repost, share and save, under the photo (never over it). */}
+        <div className="px-4 py-2.5 text-white">
           {post.text && (
             <Link to={`/p/${post.id}`} className="block px-1.5 pt-0.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
               <RichText text={post.text.slice(0, 300)} light />
