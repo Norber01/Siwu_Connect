@@ -57,10 +57,13 @@ test('suggestions, swiping between tabs and drawing on a chat photo', async ({ p
   execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
   await signIn(page, 'demo_admin');
 
-  // Someone from the same hometown is suggested, with Add friend.
+  // Someone from the same hometown is suggested, with Add friend (on Explore; the home screen keeps to posts).
+  await page.goto('/explore');
   const suggestions = page.getByRole('region', { name: 'People you may know' });
   await expect(suggestions).toBeVisible();
   await expect(suggestions.getByRole('button', { name: 'Add friend' }).first()).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
   // Swipe left: Home → Sports → Chat; swipe right goes back.
   await swipe(page, 330, 60);

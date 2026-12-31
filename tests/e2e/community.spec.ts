@@ -163,15 +163,17 @@ test('events, marketplace, sports, notifications and feedback', async ({ page })
   const [held] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Save photo' }).click()]);
   expect(held.suggestedFilename()).toMatch(/\.jpg$/);
   await expect(sheet).toHaveCount(0);
-  await post.getByRole('link', { name: 'Mempeasem', exact: true }).first().click({ button: 'right' });
+  // The name bubble (name, @username, town) is a link to the poster's profile.
+  await post.getByRole('link', { name: /Mempeasem/ }).first().click({ button: 'right' });
   const linkSheet = page.getByRole('dialog', { name: 'Link options' });
   await expect(linkSheet.getByRole('button', { name: 'Open' })).toBeVisible();
   await expect(linkSheet.getByRole('button', { name: 'Copy link' })).toBeVisible();
   await linkSheet.getByRole('button', { name: 'Open' }).click();
-  await expect(page).toHaveURL(/\/towns\/mempeasem/);
+  await expect(page).toHaveURL(/\/u\//);
   await page.goBack();
-  await page.goto('/?town=todzi');
-  await expect(page.getByRole('region', { name: 'Upcoming events' }).getByText(`Todzi town meeting ${tag}`)).toBeVisible();
+  // Upcoming events are on the Events page (the home screen shows just stories, towns and posts).
+  await page.goto('/events');
+  await expect(page.getByText(`Todzi town meeting ${tag}`).first()).toBeVisible();
 
   await page.goto('/?town=todzi');
   await page.getByRole('button', { name: 'Like', exact: true }).first().click();

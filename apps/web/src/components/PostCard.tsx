@@ -690,7 +690,8 @@ export function PostCard({
 
   // Photo cards look: the same row of icons under every post (photos, text, reposts and polls).
   const cardActions = (
-    <>
+    // relative: the emoji choice opens just above this row, inside the card (the card's round corners clip anything outside).
+    <div className="relative">
     {pickerEl}
     <div className="flex items-center gap-2.5">
       <button {...reactProps} className={`${CARD_ACTION} select-none [-webkit-touch-callout:none] ${liked ? 'text-pink-300' : ''}`}>
@@ -722,11 +723,20 @@ export function PostCard({
         <Icon name="bookmark" filled={saved} className="h-5 w-5" />
       </button>
     </div>
-    </>
+    </div>
   );
   const cardMenu = (
     <div className="cards-menu pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 ring-1 ring-white/30 backdrop-blur-md [&>div>button]:!m-0 [&>div>button]:!rounded-full [&>div>button]:!text-white [&>div>button:hover]:!bg-white/10">
       <Menu items={items} label="Post actions" />
+    </div>
+  );
+  // "+ Add" (send the poster a friend request) beside the ⋯ button.
+  const cardSide = (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <span className="cards-add pointer-events-auto">
+        <AddFriendPill uid={post.authorId} />
+      </span>
+      {cardMenu}
     </div>
   );
 
@@ -736,7 +746,7 @@ export function PostCard({
       <article ref={viewRef} className="cards-text relative -mx-1 mb-3.5 overflow-hidden rounded-[28px] pb-1 pt-3" aria-label="Post">
         <div className="flex items-start justify-between gap-2 px-3">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
-          {cardMenu}
+          {cardSide}
         </div>
         {post.quoteOf && !post.text && !post.media.length && (
           <p className="mt-2 flex items-center gap-1 px-4 text-[12px] font-bold text-white/80">
@@ -784,7 +794,7 @@ export function PostCard({
         {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
-          {cardMenu}
+          {cardSide}
         </div>
         {/* Reactions, comments, repost, share and save, then the caption, straight on the photo over a soft dark fade
             (the photo is slightly blurred behind the words so they stay readable on busy pictures). */}

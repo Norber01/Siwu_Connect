@@ -58,8 +58,12 @@ export function HomePage() {
         <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
         <StoriesBar />
         {towns}
+        <WordOfTheDayBar />
         <PushPrompt />
         <TesterChecklist />
+        <BirthdaysToday />
+        {/* Announcements stay on the home screen: they are how admins reach every member. */}
+        <Announcements townId={selected === 'all' ? null : selected} />
         {feed}
       </div>
     );

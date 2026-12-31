@@ -1,3 +1,5 @@
+import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
+import { useCardsLook } from '../lib/look';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,6 +40,7 @@ const MEDALS = ['🥇', '🥈', '🥉', '4', '5'];
 
 export function ExplorePage() {
   const navigate = useNavigate();
+  const cards = useCardsLook(); // the home screen no longer shows friend suggestions, so they live here
   const [term, setTerm] = useState('');
   const trending = useQuery({ queryKey: ['trending'], queryFn: fetchTrendingTags, staleTime: 10 * 60_000 });
   const { role } = useMe();
@@ -49,6 +52,7 @@ export function ExplorePage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Explore" />
+      {cards && <PeopleYouMayKnow />}
       <form
         role="search"
         onSubmit={(e) => {

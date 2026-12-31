@@ -57,8 +57,15 @@ const subscribeCards = (cb: () => void) => {
 export function useCardsSwitch(): boolean {
   return useSyncExternalStore(subscribeCards, readCards, () => false);
 }
-/** True when the photo-cards look applies: switched on, and you are the Super Admin. */
+/**
+ * On for everyone since 2026-12-31 (founder's go-ahead). To go back to the previous look, set this to false: the
+ * Super Admin switch in Settings → Appearance then works again as a preview.
+ */
+export const CARDS_FOR_EVERYONE = true;
+
+/** True when the photo-cards look applies: on for everyone, or (when that's off) switched on by the Super Admin. */
 export function useCardsLook(): boolean {
   const { role } = useAuth();
-  return useCardsSwitch() && isSuperAdmin(role);
+  const on = useCardsSwitch();
+  return CARDS_FOR_EVERYONE || (on && isSuperAdmin(role));
 }

@@ -20,23 +20,13 @@ test('Christmas decorations at Christmas, none in January', async ({ page }, inf
   await signIn(page, 'kofi_mensah');
   await page.clock.setFixedTime(new Date(year, 11, 24, 10, 0));
   await page.goto('/');
-  await expect(page.getByTestId('christmas-lights')).toBeVisible();
+  // Photo cards look (on for everyone since 31 Dec): the Santa hat on the logo and "Merry Christmas" under it.
+  // No coloured lights and no Christmas card on the home screen (fewer colours, the founder's design).
   await expect(page.getByTestId('santa-hat')).toBeVisible();
-  await expect(page.getByText('Merry Christmas', { exact: true })).toBeVisible();
-  const card = page.getByRole('region', { name: 'Merry Christmas' });
-  await expect(card.getByRole('heading', { name: 'Merry Christmas, Akpafu! 🎄' })).toBeVisible();
+  await expect(page.getByText('Merry Christmas').first()).toBeVisible();
+  await expect(page.getByTestId('christmas-lights')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Merry Christmas' })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/christmas-home.png' });
-  // The button starts a post with the hashtag.
-  await card.getByRole('link', { name: '📸 Share a Christmas photo' }).click();
-  await expect(page).toHaveURL(/\/new/);
-  await expect(page.getByRole('textbox').first()).toHaveValue('Merry Christmas from home! 🎄 #AkpafuChristmas');
-  // Closing the card keeps it closed on this phone.
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Close the Christmas card' }).click();
-  await expect(card).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByTestId('christmas-lights')).toBeVisible();
-  await expect(card).toHaveCount(0);
 
   // In January everything is back to normal.
   await page.clock.setFixedTime(new Date(year + 1, 0, 5, 10, 0));

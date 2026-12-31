@@ -143,7 +143,10 @@ export function AppLayout() {
                 )}
                 <Link to="/" aria-label="Siwu Connect home" onClick={toTop} className="flex min-w-0 flex-1 flex-col items-center leading-tight">
                   <span className="flex items-center gap-1.5">
-                    <LogoMark size={26} />
+                    <span className="relative">
+                      <LogoMark size={26} />
+                      {xmas && <SantaHat />}
+                    </span>
                     <span className="whitespace-nowrap cards-wordmark text-[21px] font-black tracking-tight text-brand-900">
                       Siwu <span className="text-gold-600">Connect</span>
                     </span>
@@ -164,6 +167,11 @@ export function AppLayout() {
                     </button>
                   </span>
                 </Link>
+                {hasAdminAccess(role) && (
+                  <NavLink to="/admin" aria-label="Admin area" className="press flex h-11 w-11 shrink-0 items-center justify-center cards-round rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
+                    <Icon name="shield" className="h-5 w-5" />
+                  </NavLink>
+                )}
                 <NavLink to="/explore" aria-label="Explore" className="press flex h-11 w-11 shrink-0 items-center justify-center cards-round rounded-full bg-white text-brand-800 shadow-md shadow-brand-900/10">
                   <Icon name="search" className="h-5 w-5" />
                 </NavLink>

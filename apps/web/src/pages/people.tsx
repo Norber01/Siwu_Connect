@@ -25,7 +25,7 @@ import { friendlyError } from '../lib/util';
 import { Feed } from '../components/Feed';
 import { TownPicture } from '../components/TownBanner';
 import { useTownInfo } from '../lib/towns';
-import { setCardsLook, useCardsSwitch } from '../lib/look';
+import { CARDS_FOR_EVERYONE, setCardsLook, useCardsSwitch } from '../lib/look';
 import { useFeed } from '../lib/hooks';
 import { fetchSavedPosts } from '../lib/queries';
 import type { Post } from '../lib/types';
@@ -585,7 +585,7 @@ export function SettingsPage() {
           <ThemePicker />
         </Card>
       )}
-      {section.id === 'appearance' && isSuperAdmin(role) && <CardsLookCard />}
+      {section.id === 'appearance' && !CARDS_FOR_EVERYONE && isSuperAdmin(role) && <CardsLookCard />}
       {section.id === 'help' && (
         <Card className="space-y-3 p-5">
           <p className="text-sm text-gray-600">You're one of the first members. Tell us what to improve, and invite family and friends.</p>

@@ -364,7 +364,9 @@ test('full-screen videos: swipe up for the next one', async ({ page }, info) => 
   await page.getByLabel('Password').fill('demo-password-1');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-  await page.getByRole('link', { name: '▶ Videos' }).click();
+  // Videos are in the menu (grid button) and open from any video post.
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('link', { name: 'Videos', exact: true }).click();
   const viewer = page.getByRole('region', { name: 'Videos' });
   await expect(viewer).toBeVisible();
   // Videos come in a shuffled order (a new one each visit): read the order on screen.
