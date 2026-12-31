@@ -289,3 +289,10 @@ html.dark .cards-text .hover\:bg-white\/10:hover { background-color: rgb(255 255
 /* A shadow under every photo post so posts stand apart (light and dark). */
 .cards-photo { box-shadow: 0 8px 20px -4px rgb(15 47 65 / 0.4), 0 2px 5px rgb(15 47 65 / 0.14); }
 html.dark .cards-photo { box-shadow: 0 8px 22px -4px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
+/* Glass style (Photo cards preview): the photo is blurred a little behind the caption and icons, fading out upwards. */
+.cards-overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent); }
+.cards-text .bg-black\/25 { background-color: #f1efe9 !important; }
+.cards-text .ring-white\/20 { --tw-ring-color: #e2ddd2 !important; }
+html.dark .cards-text .bg-black\/25 { background-color: rgb(0 0 0 / 0.25) !important; }
+html.dark .cards-text .ring-white\/20 { --tw-ring-color: rgb(255 255 255 / 0.2) !important; }

@@ -378,13 +378,13 @@ function BottomNav({
   const item = (isActive: boolean) =>
     cards
       ? // Photo cards preview: icons only (the name stays for screen readers); the page you're on is a white circle.
-        `press relative mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-[0px] transition-colors ${isActive ? 'cards-nav-on bg-white text-brand-900 shadow' : 'text-brand-200'}`
+        `press relative mx-auto flex h-[50px] w-[50px] items-center justify-center rounded-full text-[0px] transition-colors ${isActive ? 'cards-nav-on bg-white text-brand-900 shadow' : 'text-white'}`
       : `press relative flex h-[50px] w-full flex-col items-center justify-center text-[10px] font-semibold ${isActive ? 'text-white after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-gold-400' : 'text-brand-200'}`;
   return (
     <nav
       aria-label="Main"
       className={`fixed z-30 pb-[env(safe-area-inset-bottom)] shadow-xl shadow-brand-900/40 ${
-        cards ? 'inset-x-0 bottom-3 mx-auto w-[min(92vw,360px)] rounded-full bg-brand-900/85 p-1.5 backdrop-blur-lg' : 'inset-x-4 bottom-2 rounded-[18px] bg-brand-800'
+        cards ? 'cards-navbar inset-x-0 bottom-4 mx-auto w-[min(88vw,340px)] rounded-full bg-black/35 p-2 ring-1 ring-white/25 backdrop-blur-xl' : 'inset-x-4 bottom-2 rounded-[18px] bg-brand-800'
       } transition-transform duration-300 motion-reduce:transition-none sm:hidden ${
         hidden ? 'pointer-events-none translate-y-[calc(100%+1rem)]' : 'translate-y-0'
       }`}

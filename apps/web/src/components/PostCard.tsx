@@ -253,7 +253,7 @@ function CardWho({ uid, townId, date, pinned }: { uid: string; townId: string; d
   return (
     <Link
       to={author ? `/u/${author.username}` : '#'}
-      className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-black/30 py-1 pl-1 pr-3.5 text-white ring-1 ring-white/30 backdrop-blur-md"
+      className="pointer-events-auto flex min-w-0 max-w-[78%] items-center gap-2 rounded-full bg-black/25 py-1 pl-1 pr-4 text-white ring-1 ring-white/20 backdrop-blur-lg"
     >
       <span className="shrink-0 rounded-full ring-2 ring-white/70">
         <Avatar url={author?.photoUrl} name={name} size={34} />
@@ -265,6 +265,7 @@ function CardWho({ uid, townId, date, pinned }: { uid: string; townId: string; d
         </span>
         <span className="block truncate text-[11.5px] text-white/85">
           {pinned ? '📌 ' : ''}
+          {author ? `@${author.username} · ` : ''}
           {townShortName(townId)} · {shortAgo(date)}
         </span>
       </span>
@@ -732,7 +733,7 @@ export function PostCard({
   // Text posts, reposts and polls in the photo cards look: the same dark, edge-to-edge block as photo posts.
   if (cards && !photoCard)
     return (
-      <article ref={viewRef} className="cards-text relative -mx-4 mb-5 overflow-hidden rounded-[18px] pt-3" aria-label="Post">
+      <article ref={viewRef} className="cards-text relative -mx-1 mb-3.5 overflow-hidden rounded-[28px] pb-1 pt-3" aria-label="Post">
         <div className="flex items-start justify-between gap-2 px-3">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
           {cardMenu}
@@ -778,22 +779,23 @@ export function PostCard({
 
   if (photoCard)
     return (
-      <article ref={viewRef} className="cards-photo relative -mx-4 mb-5 overflow-hidden rounded-[18px] bg-brand-900" aria-label="Post">
+      <article ref={viewRef} className="cards-photo relative -mx-1 mb-3.5 overflow-hidden rounded-[28px] bg-brand-900" aria-label="Post">
         <MediaGallery media={post.media} postId={post.id} card />
         {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
           {cardMenu}
         </div>
-        {/* Caption, then reactions, comments, repost, share and save, straight on the photo over a soft dark fade. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pb-2 pt-20 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+        {/* Reactions, comments, repost, share and save, then the caption, straight on the photo over a soft dark fade
+            (the photo is slightly blurred behind the words so they stay readable on busy pictures). */}
+        <div className="cards-overlay pointer-events-none absolute inset-x-0 bottom-0 isolate bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pb-3 pt-12 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+          {cardActions}
           {post.text && (
-            <Link to={`/p/${post.id}`} className="block px-1.5 pt-0.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
+            <Link to={`/p/${post.id}`} className="block px-1.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
               <RichText text={post.text.slice(0, 300)} light />
             </Link>
           )}
           {post.visibility === 'town' && <p className="px-1.5 text-[11px] text-white/75">Shared in this town's feed only</p>}
-          {cardActions}
         </div>
         {dialogs}
       </article>
