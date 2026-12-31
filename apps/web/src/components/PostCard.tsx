@@ -785,8 +785,8 @@ export function PostCard({
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
           {cardMenu}
         </div>
-        {/* Caption, then reactions, comments, repost, share and save, in a frosted glass bar over the bottom of the photo. */}
-        <div className="absolute inset-x-3 bottom-3 rounded-[22px] bg-black/40 px-3 py-2 text-white ring-1 ring-white/20 backdrop-blur-md">
+        {/* Caption, then reactions, comments, repost, share and save, straight on the photo over a soft dark fade. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pb-2 pt-20 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
           {post.text && (
             <Link to={`/p/${post.id}`} className="block px-1.5 pt-0.5 text-[13.5px] leading-snug [&>p]:line-clamp-2 [&_a]:!text-gold-400">
               <RichText text={post.text.slice(0, 300)} light />
