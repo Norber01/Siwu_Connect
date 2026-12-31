@@ -732,7 +732,7 @@ export function PostCard({
   // Text posts, reposts and polls in the photo cards look: the same dark, edge-to-edge block as photo posts.
   if (cards && !photoCard)
     return (
-      <article ref={viewRef} className="relative -mx-2 mb-3 overflow-hidden rounded-[22px] bg-brand-900 pt-3 text-white" aria-label="Post">
+      <article ref={viewRef} className="relative -mx-4 mb-3 overflow-hidden rounded-[18px] bg-brand-900 pt-3 text-white" aria-label="Post">
         <div className="flex items-start justify-between gap-2 px-3">
           <CardWho uid={post.authorId} townId={post.townId} date={post.createdAt} pinned={post.pinned} />
           {cardMenu}
@@ -778,7 +778,7 @@ export function PostCard({
 
   if (photoCard)
     return (
-      <article ref={viewRef} className="relative -mx-2 mb-3 overflow-hidden rounded-[22px] bg-brand-900" aria-label="Post">
+      <article ref={viewRef} className="relative -mx-4 mb-3 overflow-hidden rounded-[18px] bg-brand-900" aria-label="Post">
         <MediaGallery media={post.media} postId={post.id} card />
         {/* Who posted, in a see-through bubble over the photo; the ⋯ menu in a round button. */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
