@@ -1,3 +1,4 @@
+import { setFeedOrder, useFeedOrder } from '../lib/hooks';
 import { ChristmasCard } from '../components/Christmas';
 import { PushPrompt } from '../components/PushSettings';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -19,6 +20,28 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
 import { useCardsLook, useClassicLook } from '../lib/look';
 import { friendlyError } from '../lib/util';
+
+/** Classic preview: "For you" (best first) and "Latest" (newest first) as tabs at the top of Home. */
+function ClassicTabs() {
+  const order = useFeedOrder();
+  const tab = (value: 'top' | 'latest', label: string) => (
+    <button
+      key={value}
+      type="button"
+      aria-pressed={order === value}
+      onClick={() => setFeedOrder(value)}
+      className={`relative py-2.5 ${order === value ? 'text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900 dark:text-white dark:after:bg-white' : 'text-gray-400'}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <nav aria-label="Feed order tabs" className="-mx-4 -mt-3 flex justify-center gap-6 border-b border-gray-200 text-[14px] font-semibold dark:border-white/10">
+      {tab('top', 'For you')}
+      {tab('latest', 'Latest')}
+    </nav>
+  );
+}
 
 export function HomePage() {
   const { profile } = useMe();
@@ -57,25 +80,14 @@ export function HomePage() {
     return (
       <div className="space-y-3">
         <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
-        {/* For you / My town, with a dot under the one you're on. */}
-        <nav aria-label="Feeds" className="-mx-4 -mt-3 flex justify-center gap-6 border-b border-gray-200 text-[14px] font-semibold dark:border-white/10">
-          {[
-            { label: 'For you', on: selected !== profile.hometownId, to: {} as Record<string, string> },
-            { label: 'My town', on: selected === profile.hometownId, to: { town: profile.hometownId } as Record<string, string> },
-          ].map((t) => (
-            <button
-              key={t.label}
-              type="button"
-              aria-pressed={t.on}
-              onClick={() => setParams(t.to, { replace: true })}
-              className={`relative py-2.5 ${t.on ? 'text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900 dark:text-white dark:after:bg-white' : 'text-gray-400'}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        {/* For you / Latest (the feed order), with a dot under the one you're on. */}
+        <ClassicTabs />
+        <StoriesBar />
+        {towns}
+        <WordOfTheDayBar />
         <PushPrompt />
         <TesterChecklist />
+        <BirthdaysToday />
         <Announcements townId={selected === 'all' ? null : selected} />
         {feed}
       </div>

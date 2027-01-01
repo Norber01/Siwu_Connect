@@ -16,7 +16,9 @@ async function signIn(page: Page, username: string) {
 test('Christmas decorations at Christmas, none in January', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile');
   execFileSync('node', ['scripts/demo-data.mjs'], { stdio: 'ignore' });
-  const year = new Date().getFullYear();
+  // The Christmas that is on now or just passed (in January that's last year's), so the clock stays close to today.
+  const now = new Date();
+  const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
   await signIn(page, 'kofi_mensah');
   await page.clock.setFixedTime(new Date(year, 11, 24, 10, 0));
   await page.goto('/');

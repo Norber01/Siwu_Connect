@@ -898,7 +898,7 @@ export function PostCard({
         <div className="min-w-0 flex-1">
           <PostHeader uid={post.authorId} townId={post.townId} date={post.createdAt} />
         </div>
-        {!classic && <AddFriendPill uid={post.authorId} />}
+        <AddFriendPill uid={post.authorId} />
         {author?.official && (
           <span className="shrink-0 rounded-lg bg-gradient-to-r from-gold-100 to-gold-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-gold-800">OFFICIAL</span>
         )}
@@ -948,6 +948,7 @@ export function PostCard({
             <span className="classic-repost">
               <RepostButton post={post} disabled={!active} compact />
             </span>
+            <ShareButton post={post} compact />
             <button onClick={saveToggle} aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save post'} className={`${CARD_ACTION} ml-auto ${saved ? 'text-gold-400' : ''}`}>
               <Icon name="bookmark" filled={saved} className="h-[22px] w-[22px]" />
             </button>
