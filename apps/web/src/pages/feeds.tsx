@@ -1,44 +1,58 @@
-import { setFeedOrder, useFeedOrder } from '../lib/hooks';
-import { ChristmasCard } from '../components/Christmas';
-import { PushPrompt } from '../components/PushSettings';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { TOWNS, isTownId, townName } from '@siwu/shared';
-import { useMe } from '../auth/AuthProvider';
-import { useCanSeePost } from '../lib/visibility';
-import { Announcements, CreatePostPrompt, Feed, QuickActions, UpcomingEvents } from '../components/Feed';
-import { TownChips } from '../components/TownChips';
-import { TownBanner, TownPicture } from '../components/TownBanner';
-import { WordOfTheDayBar } from '../components/WordOfTheDay';
-import { BirthdaysToday } from '../components/CommunityCards';
-import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
-import { TesterChecklist } from '../components/TesterChecklist';
-import { Icon } from '../components/Icon';
-import { EmptyState, ErrorState, PageHeader, PageSpinner } from '../components/ui';
-import { PostCard } from '../components/PostCard';
-import { StoriesBar } from './stories';
-import { useQuery } from '@tanstack/react-query';
-import { fetchMyLikes, fetchTagPosts } from '../lib/queries';
-import { useCardsLook, useClassicLook } from '../lib/look';
-import { friendlyError } from '../lib/util';
+import { setFeedOrder, useFeedOrder } from "../lib/hooks";
+import { ChristmasCard } from "../components/Christmas";
+import { PushPrompt } from "../components/PushSettings";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { TOWNS, isTownId, townName } from "@siwu/shared";
+import { useMe } from "../auth/AuthProvider";
+import { useCanSeePost } from "../lib/visibility";
+import {
+  Announcements,
+  CreatePostPrompt,
+  Feed,
+  QuickActions,
+  UpcomingEvents,
+} from "../components/Feed";
+import { TownChips } from "../components/TownChips";
+import { TownBanner, TownPicture } from "../components/TownBanner";
+import { WordOfTheDayBar } from "../components/WordOfTheDay";
+import { BirthdaysToday } from "../components/CommunityCards";
+import { PeopleYouMayKnow } from "../components/PeopleYouMayKnow";
+import { TesterChecklist } from "../components/TesterChecklist";
+import { Icon } from "../components/Icon";
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  PageSpinner,
+} from "../components/ui";
+import { PostCard } from "../components/PostCard";
+import { StoriesBar } from "./stories";
+import { useQuery } from "@tanstack/react-query";
+import { fetchMyLikes, fetchTagPosts } from "../lib/queries";
+import { useCardsLook, useClassicLook } from "../lib/look";
+import { friendlyError } from "../lib/util";
 
 /** Classic preview: "For you" (best first) and "Latest" (newest first) as tabs at the top of Home. */
 function ClassicTabs({ townId }: { townId: string }) {
   const order = useFeedOrder();
-  const tab = (value: 'top' | 'latest', label: string) => (
+  const tab = (value: "top" | "latest", label: string) => (
     <button
       key={value}
       type="button"
       aria-pressed={order === value}
       onClick={() => setFeedOrder(value)}
-      className={`relative py-2.5 ${order === value ? 'text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900 dark:text-white dark:after:bg-white' : 'text-gray-400'}`}
+      className={`relative py-2.5 ${order === value ? "text-gray-900 after:absolute after:bottom-1 after:left-1/2 after:h-[5px] after:w-[5px] after:-translate-x-1/2 after:rounded-full after:bg-gray-900 dark:text-white dark:after:bg-white" : "text-gray-400"}`}
     >
       {label}
     </button>
   );
   return (
-    <nav aria-label="Feed order tabs" className="-mx-4 -mt-3 flex justify-center gap-6 border-b border-gray-200 text-[14px] font-semibold dark:border-white/10">
-      {tab('top', 'For you')}
-      {tab('latest', 'Latest')}
+    <nav
+      aria-label="Feed order tabs"
+      className="-mx-4 -mt-3 flex justify-center gap-6 border-b border-gray-200 text-[14px] font-semibold dark:border-white/10"
+    >
+      {tab("top", "For you")}
+      {tab("latest", "Latest")}
       <Link to={`/towns/${townId}/photos`} className="py-2.5 text-gray-400">
         Photos
       </Link>
@@ -49,29 +63,31 @@ function ClassicTabs({ townId }: { townId: string }) {
 export function HomePage() {
   const { profile } = useMe();
   const [params, setParams] = useSearchParams();
-  const requested = params.get('town');
+  const requested = params.get("town");
   // Opens on the All Akpafu feed; the town tabs switch to one town.
-  const selected = isTownId(requested) ? requested : 'all';
+  const selected = isTownId(requested) ? requested : "all";
   const cards = useCardsLook();
   const towns = (
     <TownChips
       variant="towns"
       value={selected}
-      onChange={(v) => setParams(v === 'all' ? {} : { town: v }, { replace: true })}
+      onChange={(v) =>
+        setParams(v === "all" ? {} : { town: v }, { replace: true })
+      }
     />
   );
   const feed =
-    selected === 'all' ? (
+    selected === "all" ? (
       <Feed
         key="all"
-        feed={{ kind: 'akpafu', townId: profile.hometownId }}
+        feed={{ kind: "akpafu", townId: profile.hometownId }}
         emptyTitle="No posts yet"
         emptyText="Public posts from all five towns will appear here."
       />
     ) : (
       <Feed
         key={selected}
-        feed={{ kind: 'town', townId: selected }}
+        feed={{ kind: "town", townId: selected }}
         emptyTitle={`No posts in ${townName(selected)} yet`}
         emptyText="Be the first to share news or ask a question."
       />
@@ -81,18 +97,26 @@ export function HomePage() {
   // Classic preview (Super Admin only): the tabs are in the top bar, then straight into the posts.
   if (classic)
     return (
-      <div className="space-y-3">
-        <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
-        {/* For you / Latest (the feed order), with a dot under the one you're on. */}
-        <ClassicTabs townId={selected === 'all' ? profile.hometownId : selected} />
-        <StoriesBar />
-        {towns}
-        <WordOfTheDayBar />
-        <PushPrompt />
-        <TesterChecklist />
-        <BirthdaysToday />
-        <Announcements townId={selected === 'all' ? null : selected} />
-        {feed}
+      <div>
+        <h1 className="sr-only">
+          {selected === "all"
+            ? "All Akpafu feed"
+            : `${townName(selected)} feed`}
+        </h1>
+        {/* For you / Latest / Photos, right under the top banner (no gap), with a dot under the one you're on. */}
+        <ClassicTabs
+          townId={selected === "all" ? profile.hometownId : selected}
+        />
+        <div className="mt-3 space-y-3">
+          <StoriesBar />
+          {towns}
+          <WordOfTheDayBar />
+          <PushPrompt />
+          <TesterChecklist />
+          <BirthdaysToday />
+          <Announcements townId={selected === "all" ? null : selected} />
+          {feed}
+        </div>
       </div>
     );
 
@@ -100,7 +124,11 @@ export function HomePage() {
   if (cards)
     return (
       <div className="space-y-3">
-        <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
+        <h1 className="sr-only">
+          {selected === "all"
+            ? "All Akpafu feed"
+            : `${townName(selected)} feed`}
+        </h1>
         <StoriesBar />
         {towns}
         <WordOfTheDayBar />
@@ -108,43 +136,49 @@ export function HomePage() {
         <TesterChecklist />
         <BirthdaysToday />
         {/* Announcements stay on the home screen: they are how admins reach every member. */}
-        <Announcements townId={selected === 'all' ? null : selected} />
+        <Announcements townId={selected === "all" ? null : selected} />
         {feed}
       </div>
     );
 
   return (
     <div className="space-y-3">
-      <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
+      <h1 className="sr-only">
+        {selected === "all" ? "All Akpafu feed" : `${townName(selected)} feed`}
+      </h1>
       <TownChips
         variant="towns"
         value={selected}
-        onChange={(v) => setParams(v === 'all' ? {} : { town: v }, { replace: true })}
+        onChange={(v) =>
+          setParams(v === "all" ? {} : { town: v }, { replace: true })
+        }
       />
       <WordOfTheDayBar />
       <div>
-        <h2 className="mb-1.5 text-[13px] font-extrabold text-brand-900">Stories</h2>
+        <h2 className="mb-1.5 text-[13px] font-extrabold text-brand-900">
+          Stories
+        </h2>
         <StoriesBar />
       </div>
       <ChristmasCard />
-      <QuickActions townId={selected === 'all' ? undefined : selected} />
+      <QuickActions townId={selected === "all" ? undefined : selected} />
       <PushPrompt />
       <TesterChecklist />
       <BirthdaysToday />
       <PeopleYouMayKnow />
-      <Announcements townId={selected === 'all' ? null : selected} />
-      <UpcomingEvents townId={selected === 'all' ? null : selected} />
-      {selected === 'all' ? (
+      <Announcements townId={selected === "all" ? null : selected} />
+      <UpcomingEvents townId={selected === "all" ? null : selected} />
+      {selected === "all" ? (
         <Feed
           key="all"
-          feed={{ kind: 'akpafu', townId: profile.hometownId }}
+          feed={{ kind: "akpafu", townId: profile.hometownId }}
           emptyTitle="No posts yet"
           emptyText="Public posts from all five towns will appear here."
         />
       ) : (
         <Feed
           key={selected}
-          feed={{ kind: 'town', townId: selected }}
+          feed={{ kind: "town", townId: selected }}
           emptyTitle={`No posts in ${townName(selected)} yet`}
           emptyText="Be the first to share news or ask a question."
         />
@@ -197,10 +231,14 @@ export function TownsPage() {
 }
 
 export function TownPage() {
-  const { townId = '' } = useParams();
+  const { townId = "" } = useParams();
   const classic = useClassicLook();
   if (!isTownId(townId)) {
-    return <EmptyState title="Town not found" icon="towns">Choose one of the five towns from the Towns page.</EmptyState>;
+    return (
+      <EmptyState title="Town not found" icon="towns">
+        Choose one of the five towns from the Towns page.
+      </EmptyState>
+    );
   }
   return (
     <div className="space-y-4">
@@ -209,7 +247,10 @@ export function TownPage() {
         back
         actions={
           classic ? (
-            <Link to={`/towns/${townId}/photos`} className="rounded-full bg-sand-100 px-3 py-1.5 text-[13px] font-bold text-brand-900 dark:bg-white/10 dark:text-white">
+            <Link
+              to={`/towns/${townId}/photos`}
+              className="rounded-full bg-sand-100 px-3 py-1.5 text-[13px] font-bold text-brand-900 dark:bg-white/10 dark:text-white"
+            >
               Photos
             </Link>
           ) : undefined
@@ -220,7 +261,7 @@ export function TownPage() {
       <Announcements townId={townId} />
       <Feed
         key={townId}
-        feed={{ kind: 'town', townId }}
+        feed={{ kind: "town", townId }}
         emptyTitle={`No posts in ${townName(townId)} yet`}
         emptyText="Be the first to share news or ask a question."
       />
@@ -229,14 +270,20 @@ export function TownPage() {
 }
 
 export function TagPage() {
-  const { tag = '' } = useParams();
+  const { tag = "" } = useParams();
   const { user, blocked } = useMe();
   const canSee = useCanSeePost();
   const q = useQuery({
-    queryKey: ['tag', tag],
+    queryKey: ["tag", tag],
     queryFn: async () => {
       const items = await fetchTagPosts(tag.toLowerCase());
-      return { items, liked: await fetchMyLikes(user.uid, items.map((p) => p.id)) };
+      return {
+        items,
+        liked: await fetchMyLikes(
+          user.uid,
+          items.map((p) => p.id),
+        ),
+      };
     },
   });
   return (
@@ -245,7 +292,10 @@ export function TagPage() {
       {q.isPending ? (
         <PageSpinner />
       ) : q.isError ? (
-        <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />
+        <ErrorState
+          message={friendlyError(q.error)}
+          onRetry={() => q.refetch()}
+        />
       ) : q.data.items.length === 0 ? (
         <EmptyState title={`No posts with #${tag} yet`} icon="search">
           Start the conversation: write a post and include #{tag}.
@@ -255,7 +305,11 @@ export function TagPage() {
           {q.data.items
             .filter((p) => !blocked.has(p.authorId) && canSee(p))
             .map((p) => (
-              <PostCard key={p.id} post={p} liked={q.data.liked.get(p.id) ?? null} />
+              <PostCard
+                key={p.id}
+                post={p}
+                liked={q.data.liked.get(p.id) ?? null}
+              />
             ))}
         </div>
       )}
