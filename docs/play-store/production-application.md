@@ -14,8 +14,8 @@ Choose what's true for you. If getting 12 people took some chasing, "Neutral" or
 > Our testers are members of the five Akpafu towns (Odomi, Mempeasem, Todzi, Adokor and Sokpo), the community the
 > app is built for, recruited with the help of people in each town. They used the app the way members will: posting news and photos,
 > commenting and replying, reacting to posts, chatting one-to-one and in group and town chats, sending voice notes,
-> posting stories, and following football matches. We saw steady daily use across the test, and we released new
-> test versions (1.0.1 to 1.0.3) as feedback came in. [Add something real here, e.g. "Testers from all five towns posted
+> posting stories, and following football matches. We released new test versions (up to 1.0.3) as feedback
+> came in, and updated the app itself almost every day. [Add something real here, e.g. "Testers from all five towns posted
 > every week" or "the town chats were used daily".]
 
 **Summarise the feedback you received from testers and how you collected it.**
