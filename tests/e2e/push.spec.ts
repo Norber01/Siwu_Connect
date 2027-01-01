@@ -472,6 +472,18 @@ test('chat: long messages, hold a message for options (copy, forward), and video
   await expect(page.getByText('Copied')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(long);
 
+  // Swipe a message to the right to reply, like WhatsApp (a real touch drag, not a menu).
+  const cdp = await context.newCDPSession(page);
+  const sb = (await bubble.boundingBox())!;
+  // A point on the message that is on screen (this long message is taller than the screen).
+  const y = Math.min(Math.max(sb.y + 30, 150), sb.y + sb.height - 20, page.viewportSize()!.height - 200);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sb.x + 40, y }] });
+  for (let dx = 10; dx <= 110; dx += 10) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sb.x + 40 + dx, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByText(/^Replying to/)).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel reply' }).click();
+
   // Forward it (right-click works too): it arrives marked "Forwarded".
   await page.waitForTimeout(1100); // one message per second
   await bubble.click({ button: 'right' });

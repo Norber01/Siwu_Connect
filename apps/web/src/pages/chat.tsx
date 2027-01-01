@@ -3,7 +3,7 @@ import { PeopleYouMayKnow } from '../components/PeopleYouMayKnow';
 import { ChatWallpaperLayer, WallpaperButton } from '../components/ChatWallpaper';
 import { useWallpaper } from '../lib/wallpaper';
 import { useCrop } from '../components/Cropper';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Lightbox, inspectVideo, uploadWithProgress } from '../components/media';
 import { useDownload } from '../components/Download';
@@ -2170,6 +2170,69 @@ function TagPicker({ chat, query: q, me, onPick }: { chat: Chat; query: string; 
   );
 }
 
+/**
+ * Swipe a message to the right to reply to it, like WhatsApp. The message follows the finger (up to 80 px) and a
+ * reply arrow fades in; past 60 px the phone buzzes once and letting go starts the reply. Up-and-down scrolling is
+ * left to the browser; only a clearly sideways move counts.
+ */
+function useSwipeToReply(onReply: (() => void) | null, cancelHold: () => void) {
+  const row = useRef<HTMLDivElement>(null);
+  const icon = useRef<HTMLSpanElement>(null);
+  const st = useRef<{ x: number; y: number; dx: number; on: boolean | null; buzzed: boolean } | null>(null);
+  const paint = (dx: number, animate: boolean) => {
+    const kids = row.current ? (Array.from(row.current.children) as HTMLElement[]).filter((el) => el !== icon.current) : [];
+    for (const el of kids) {
+      el.style.transition = animate ? 'transform 180ms ease-out' : 'none';
+      el.style.transform = dx ? `translateX(${dx}px)` : '';
+    }
+    if (icon.current) {
+      icon.current.style.transition = animate ? 'opacity 180ms, transform 180ms' : 'none';
+      icon.current.style.opacity = String(Math.min(1, dx / 60));
+      icon.current.style.transform = `translateY(-50%) scale(${0.6 + Math.min(1, dx / 60) * 0.4})`;
+    }
+  };
+  return {
+    row,
+    icon,
+    start: (e: TouchEvent) => {
+      if (!onReply || e.touches.length !== 1) return;
+      const t = e.touches[0]!;
+      // Not from the very left edge: that's Android's Back gesture.
+      if (t.clientX < 24) return;
+      st.current = { x: t.clientX, y: t.clientY, dx: 0, on: null, buzzed: false };
+    },
+    move: (e: TouchEvent) => {
+      const s = st.current;
+      const t = e.touches[0];
+      if (!s || !t) return;
+      const dx = t.clientX - s.x;
+      const dy = t.clientY - s.y;
+      if (s.on === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        s.on = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.5;
+        if (!s.on) {
+          st.current = null;
+          return;
+        }
+        cancelHold();
+      }
+      s.dx = Math.max(0, Math.min(80, dx * 0.8));
+      if (s.dx >= 60 && !s.buzzed) {
+        s.buzzed = true;
+        navigator.vibrate?.(10);
+      }
+      paint(s.dx, false);
+    },
+    end: () => {
+      const s = st.current;
+      st.current = null;
+      if (!s?.on) return;
+      paint(0, true);
+      if (s.dx >= 60) onReply?.();
+    },
+  };
+}
+
 function Bubble({
   m,
   mine,
@@ -2227,8 +2290,20 @@ function Bubble({
   };
   const longText = !!m.text && m.text.length > LONG_MESSAGE && !expanded;
   const text = longText ? `${m.text.slice(0, LONG_MESSAGE - 200).trimEnd()}…` : m.text;
+  const swipe = useSwipeToReply(gone ? null : onReply, endHold);
   return (
-    <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${isNew ? (mine ? 'animate-msg-in-right' : 'animate-msg-in-left') : ''}`}>
+    <div
+      ref={swipe.row}
+      data-no-swipe
+      onTouchStart={swipe.start}
+      onTouchMove={swipe.move}
+      onTouchEnd={swipe.end}
+      onTouchCancel={swipe.end}
+      className={`relative flex touch-pan-y items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${isNew ? (mine ? 'animate-msg-in-right' : 'animate-msg-in-left') : ''}`}
+    >
+      <span ref={swipe.icon} aria-hidden="true" className="pointer-events-none absolute left-0 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-sand-100 text-brand-700 opacity-0 dark:bg-white/10 dark:text-white">
+        <Icon name="back" className="h-4 w-4" />
+      </span>
       {!mine && avatarSpace && (
         // Beside the sender's name at the top (not at the bottom, where it looked like the next message's).
         <span className="w-8 shrink-0 self-start">
