@@ -22,7 +22,7 @@ import { useCardsLook, useClassicLook } from '../lib/look';
 import { friendlyError } from '../lib/util';
 
 /** Classic preview: "For you" (best first) and "Latest" (newest first) as tabs at the top of Home. */
-function ClassicTabs() {
+function ClassicTabs({ townId }: { townId: string }) {
   const order = useFeedOrder();
   const tab = (value: 'top' | 'latest', label: string) => (
     <button
@@ -39,6 +39,9 @@ function ClassicTabs() {
     <nav aria-label="Feed order tabs" className="-mx-4 -mt-3 flex justify-center gap-6 border-b border-gray-200 text-[14px] font-semibold dark:border-white/10">
       {tab('top', 'For you')}
       {tab('latest', 'Latest')}
+      <Link to={`/towns/${townId}/photos`} className="py-2.5 text-gray-400">
+        Photos
+      </Link>
     </nav>
   );
 }
@@ -81,7 +84,7 @@ export function HomePage() {
       <div className="space-y-3">
         <h1 className="sr-only">{selected === 'all' ? 'All Akpafu feed' : `${townName(selected)} feed`}</h1>
         {/* For you / Latest (the feed order), with a dot under the one you're on. */}
-        <ClassicTabs />
+        <ClassicTabs townId={selected === 'all' ? profile.hometownId : selected} />
         <StoriesBar />
         {towns}
         <WordOfTheDayBar />
