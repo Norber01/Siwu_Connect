@@ -376,7 +376,7 @@ function ClassicNav({ badges, onCreate, canCreate, hidden }: { badges: Badges; o
   const item = (on: boolean) => `press flex h-[52px] w-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${on ? 'text-brand-900 dark:text-white' : 'text-gray-400'}`;
   const links: { to: string; label: string; icon: IconName; end?: boolean; badge?: number; mine?: boolean }[] = [
     { to: '/', label: 'Home', icon: 'home', end: true },
-    { to: '/videos', label: 'Video', icon: 'play' },
+    { to: '/watch', label: 'Video', icon: 'play' },
     { to: '/sports', label: 'Sports', icon: 'ball' },
     { to: '/chat', label: 'Chat', icon: 'message', badge: badges.chat },
     { to: '/me', label: 'Profile', icon: 'user', mine: true },

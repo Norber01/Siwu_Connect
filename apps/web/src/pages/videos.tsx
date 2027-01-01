@@ -21,14 +21,14 @@ import { friendlyError } from '../lib/util';
 import { useNewLook } from '../lib/look';
 import { townShortName } from '@siwu/shared';
 
-type Cursor = DocumentSnapshot | null | 'end';
-interface VideoCursor {
+export type Cursor = DocumentSnapshot | null | 'end';
+export interface VideoCursor {
   all: Cursor;
   town: Cursor;
 }
 
 /** One page of posts from one source (All Akpafu, or my town), newest first. */
-async function readPage(constraints: QueryConstraint[], cursor: Cursor): Promise<{ posts: Post[]; next: Cursor }> {
+export async function readPage(constraints: QueryConstraint[], cursor: Cursor): Promise<{ posts: Post[]; next: Cursor }> {
   if (cursor === 'end') return { posts: [], next: 'end' };
   const snap = await getDocs(query(collection(db, 'posts'), ...constraints, orderBy('createdAt', 'desc'), limit(40), ...(cursor ? [startAfter(cursor)] : [])));
   return { posts: snap.docs.map(toPost), next: snap.docs.length === 40 ? snap.docs[snap.docs.length - 1]! : 'end' };
@@ -48,7 +48,7 @@ function shuffle<T>(list: T[]): T[] {
  * Videos for all of Akpafu plus my town's own videos (posts without a video are skipped), shuffled: each time the
  * videos load (opening, refreshing) they come in a new order, not newest first.
  */
-async function fetchVideoPage(townId: string, c: VideoCursor): Promise<{ items: Post[]; cursor: VideoCursor | null }> {
+export async function fetchVideoPage(townId: string, c: VideoCursor): Promise<{ items: Post[]; cursor: VideoCursor | null }> {
   const [all, town] = await Promise.all([
     readPage([where('visibility', '==', 'akpafu'), where('status', '==', 'published')], c.all),
     readPage([where('townId', '==', townId), where('status', '==', 'published')], c.town),

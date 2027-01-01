@@ -195,12 +195,23 @@ export function TownsPage() {
 
 export function TownPage() {
   const { townId = '' } = useParams();
+  const classic = useClassicLook();
   if (!isTownId(townId)) {
     return <EmptyState title="Town not found" icon="towns">Choose one of the five towns from the Towns page.</EmptyState>;
   }
   return (
     <div className="space-y-4">
-      <PageHeader title={townName(townId)} back />
+      <PageHeader
+        title={townName(townId)}
+        back
+        actions={
+          classic ? (
+            <Link to={`/towns/${townId}/photos`} className="rounded-full bg-sand-100 px-3 py-1.5 text-[13px] font-bold text-brand-900 dark:bg-white/10 dark:text-white">
+              Photos
+            </Link>
+          ) : undefined
+        }
+      />
       <TownBanner townId={townId} />
       <CreatePostPrompt townId={townId} />
       <Announcements townId={townId} />
