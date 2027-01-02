@@ -152,7 +152,7 @@ export function AppLayout() {
                       Siwu <span className="text-gold-600">Connect</span>
                     </span>
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-gray-500">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-gray-500">
                     {xmas ? 'Merry Christmas' : 'Five towns · One community'}
                     <button
                       type="button"

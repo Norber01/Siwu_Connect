@@ -55,7 +55,7 @@ export function LiveBanner() {
         </Link>
         <button
           onClick={() => setDismissed(live.map((x) => x.id).join(','))}
-          className="shrink-0 rounded-full px-1.5 text-lg leading-none text-white/70 hover:text-white"
+          className="hit shrink-0 rounded-full px-1.5 text-lg leading-none text-white/70 hover:text-white"
           aria-label="Hide live score"
         >
           ×

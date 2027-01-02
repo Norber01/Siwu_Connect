@@ -2417,7 +2417,7 @@ function Bubble({
             type="button"
             onClick={() => setWhoReacted(true)}
             aria-label={`See who reacted (${reactions.length})`}
-            className={`-mt-1.5 flex gap-1 ${mine ? 'mr-2' : 'ml-2'}`}
+            className={`hit -mt-1.5 flex gap-1 ${mine ? 'mr-2' : 'ml-2'}`}
           >
             {Object.entries(counts).map(([e, n]) => (
               <span key={e} className={`rounded-full bg-white px-1.5 text-sm shadow ring-1 ${myReaction === e ? 'ring-brand-400' : 'ring-sand-200'}`}>

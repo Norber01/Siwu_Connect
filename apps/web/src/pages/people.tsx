@@ -1046,7 +1046,7 @@ function ProfileTabs({ uid, isMe }: { uid: string; isMe: boolean }) {
   ];
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label="Profile" className="flex rounded-2xl bg-sky-100 p-1">
+      <div role="tablist" aria-label="Profile" className="flex rounded-2xl bg-sky-100 p-1 dark:bg-white/10">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -1054,7 +1054,7 @@ function ProfileTabs({ uid, isMe }: { uid: string; isMe: boolean }) {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`flex-1 rounded-xl px-2 py-2 text-[13px] font-bold ${tab === t.id ? 'bg-white text-gray-900 shadow-sm' : 'text-brand-700'}`}
+            className={`flex-1 rounded-xl px-2 py-2 text-[13px] font-bold ${tab === t.id ? 'bg-white text-gray-900 shadow-sm dark:bg-white/20 dark:text-white' : 'text-brand-700 dark:text-sky-200'}`}
           >
             {t.label}
           </button>

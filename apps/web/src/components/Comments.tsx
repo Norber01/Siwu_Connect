@@ -172,7 +172,7 @@ export function Comments({ post, canComment, sheet = false }: { post: Post; canC
             maxLength={LIMITS.commentMaxChars}
             value={val}
             onChange={(e) => onType(e.target)}
-            placeholder={r ? `Reply to ${r.name}…` : 'Add a comment… (@ to tag someone)'}
+            placeholder={r ? `Reply to ${r.name}…` : 'Add a comment…'}
             className="max-h-40 min-h-[44px] flex-1 resize-none rounded-full bg-sand-100 px-4 py-2.5 text-base outline-none focus:ring-2 focus:ring-brand-200"
           />
           <Button type="submit" busy={busy} disabled={!val.trim()}>
@@ -366,13 +366,13 @@ function CommentItem({
             disabled={profile.status !== 'active'}
             aria-pressed={liked}
             aria-label={liked ? 'Unlike comment' : 'Like comment'}
-            className={`inline-flex items-center gap-1 font-semibold ${liked ? 'text-pink-600' : 'hover:text-pink-600'}`}
+            className={`hit inline-flex items-center gap-1 font-semibold ${liked ? 'text-pink-600' : 'hover:text-pink-600'}`}
           >
             <Icon name="heart" filled={liked} className="h-3.5 w-3.5" />
             {likes > 0 ? likes : 'Like'}
           </button>
           {onReply && (
-            <button type="button" onClick={() => onReply(comment, author?.displayName ?? 'comment')} className="font-semibold hover:text-brand-700">
+            <button type="button" onClick={() => onReply(comment, author?.displayName ?? 'comment')} className="hit font-semibold hover:text-brand-700">
               Reply
             </button>
           )}

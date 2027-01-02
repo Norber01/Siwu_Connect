@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // Dark colours follow the app's own Light / Dark / Auto setting (the "dark" class on <html>), not the phone's.
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {

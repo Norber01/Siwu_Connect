@@ -126,7 +126,7 @@ export function AuthorLine({ uid, townId, date }: { uid: string; townId?: string
   return (
     <div className="flex min-w-0 items-center gap-3">
       {author ? (
-        <Link to={`/u/${author.username}`} className="shrink-0">
+        <Link to={`/u/${author.username}`} aria-label={`${name}'s profile`} className="shrink-0">
           <Avatar url={author.photoUrl} name={name} size={44} />
         </Link>
       ) : (
@@ -756,7 +756,7 @@ export function PostCard({
         {reactIcon('h-5 w-5')}
       </button>
       {likes > 0 && (
-        <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="-ml-2 rounded-full px-1 text-[13.5px] font-bold tabular-nums">
+        <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="hit -ml-2 rounded-full px-1 text-[13.5px] font-bold tabular-nums">
           {likes}
         </button>
       )}
@@ -936,7 +936,7 @@ export function PostCard({
               {reactIcon('h-[22px] w-[22px]')}
             </button>
             {likes > 0 && (
-              <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="-ml-3 rounded-full px-1 text-[13.5px] tabular-nums">
+              <button type="button" onClick={() => setWho(true)} aria-label={`See who reacted (${likes})`} className="hit -ml-3 rounded-full px-1 text-[13.5px] tabular-nums">
                 {likes}
               </button>
             )}

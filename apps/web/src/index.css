@@ -329,3 +329,7 @@ html.dark .classic-post { background-color: #0f2f41; border-color: rgb(255 255 2
 .classic-look .cards-head { background-color: #fff; }
 html.dark .classic-look .cards-head { background-color: #0b2533; }
 html.dark .cards-text .bg-black\/40 { background-color: rgb(0 0 0 / 0.3) !important; }
+
+/* A bigger tap area for small text buttons (Like, Reply, who reacted, close) without moving anything. */
+.hit { position: relative; }
+.hit::after { content: ''; position: absolute; inset: -10px -6px; }

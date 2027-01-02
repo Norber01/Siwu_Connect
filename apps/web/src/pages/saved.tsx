@@ -29,7 +29,7 @@ export function SavedPage() {
         <ErrorState message={friendlyError(q.error)} onRetry={() => q.refetch()} />
       ) : q.data.items.length === 0 ? (
         <EmptyState title="Nothing saved yet" icon="bookmark">
-          Tap ⋯ on any post and choose <strong>Save post</strong> to keep it here.
+          Tap the bookmark on any post to keep it here.
         </EmptyState>
       ) : (
         <div className="-mx-4 border-t border-sand-200 px-4">

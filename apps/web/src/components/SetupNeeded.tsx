@@ -22,7 +22,7 @@ export function SetupNeeded() {
   });
   if (!superAdmin || !q.data?.setupNeeded || location.pathname === '/setup') return null;
   return (
-    <Link to="/setup" role="alert" className="flex items-center gap-2 bg-gold-400 px-4 py-2.5 text-sm font-bold text-[#0f2f41]">
+    <Link to="/setup" aria-live="polite" className="flex items-center gap-2 bg-gold-400 px-4 py-2.5 text-sm font-bold text-[#0f2f41]">
       <Icon name="alert" className="h-5 w-5 shrink-0" />
       <span className="flex-1">An update needs setup — tap to run it</span>
       <span aria-hidden="true">›</span>
