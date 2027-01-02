@@ -11,6 +11,7 @@ import {
   deleteDoc,
   deleteField,
   FieldPath,
+  type FieldValue,
   getDoc,
   doc,
   increment,
@@ -30,9 +31,12 @@ import {
   type ProfileInput,
   type PushNotifyInput,
   type ReportTargetType,
+  clockTimes,
+  matchClock,
   nameTokens,
   searchTokens,
 } from '@siwu/shared';
+import type { Match } from './types';
 
 // ---------------- phone notifications ----------------
 type PushPing = (kind: PushNotifyInput['kind'], path: string, event?: PushNotifyInput['event']) => void;
@@ -654,13 +658,87 @@ export async function voteOnMatch(db: Firestore, uid: string, matchId: string, p
 }
 
 /** Reporter clock controls. The clock itself runs automatically from these times. */
+/** A fresh clock from kick-off: no half-time end, stoppage time or pause carried over. */
+const freshClock = { secondHalfStartAt: null, firstHalfEndAt: null, pausedAt: null, addedFirst: 0, addedSecond: 0 };
+
 export async function startMatchNow(db: Firestore, id: string): Promise<void> {
-  await updateDoc(doc(db, 'matches', id), { actualKickoffAt: serverTimestamp(), secondHalfStartAt: null, status: 'live', updatedAt: serverTimestamp() });
+  await updateDoc(doc(db, 'matches', id), { actualKickoffAt: serverTimestamp(), ...freshClock, status: 'live', updatedAt: serverTimestamp() });
   ping('match', `matches/${id}`, 'kickoff');
 }
 
-export async function startSecondHalfNow(db: Firestore, id: string): Promise<void> {
-  await updateDoc(doc(db, 'matches', id), { secondHalfStartAt: serverTimestamp(), status: 'live', updatedAt: serverTimestamp() });
+/** "Kick-off was at 17:05": the clock counts from that time (e.g. the game started later than planned). */
+export async function setKickoffTime(db: Firestore, m: Match, at: Date): Promise<void> {
+  const wasScheduled = matchClock(m).phase === 'scheduled';
+  await updateDoc(doc(db, 'matches', m.id), { actualKickoffAt: Timestamp.fromDate(at), ...freshClock, status: 'live', updatedAt: serverTimestamp() });
+  if (wasScheduled && at.getTime() <= Date.now()) ping('match', `matches/${m.id}`, 'kickoff');
+}
+
+export async function startSecondHalfNow(db: Firestore, m: Match): Promise<void> {
+  // If the first half was still running, it ends now too.
+  const { firstEnd } = clockTimes(m);
+  await updateDoc(doc(db, 'matches', m.id), {
+    secondHalfStartAt: serverTimestamp(),
+    firstHalfEndAt: firstEnd > Date.now() ? serverTimestamp() : Timestamp.fromMillis(firstEnd),
+    pausedAt: null,
+    status: 'live',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** "2nd half started at 17:58". */
+export async function setSecondHalfTime(db: Firestore, m: Match, at: Date): Promise<void> {
+  const { firstEnd } = clockTimes(m);
+  await updateDoc(doc(db, 'matches', m.id), {
+    secondHalfStartAt: Timestamp.fromDate(at),
+    firstHalfEndAt: Timestamp.fromMillis(Math.min(firstEnd, at.getTime())),
+    pausedAt: null,
+    status: 'live',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** The referee blows for half time now (before or after the planned 45 minutes). */
+export async function endFirstHalfNow(db: Firestore, id: string): Promise<void> {
+  await updateDoc(doc(db, 'matches', id), { firstHalfEndAt: serverTimestamp(), secondHalfStartAt: null, pausedAt: null, updatedAt: serverTimestamp() });
+}
+
+/** Stoppage time for the half being played (0–30 minutes in all). */
+export async function setAddedTime(db: Firestore, id: string, half: 'first' | 'second', minutes: number): Promise<void> {
+  await updateDoc(doc(db, 'matches', id), {
+    [half === 'first' ? 'addedFirst' : 'addedSecond']: Math.max(0, Math.min(30, Math.round(minutes))),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** A longer or shorter half-time break, while it is running. */
+export async function setBreakMinutes(db: Firestore, id: string, minutes: number): Promise<void> {
+  await updateDoc(doc(db, 'matches', id), { breakMinutes: Math.max(0, Math.min(60, Math.round(minutes))), updatedAt: serverTimestamp() });
+}
+
+/** Pause the clock for everyone (injury, rain, a problem on the pitch). */
+export async function pauseClock(db: Firestore, id: string): Promise<void> {
+  await updateDoc(doc(db, 'matches', id), { pausedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+}
+
+/** Carry on from where the clock stopped: the part being played moves later by the time it was paused. */
+export async function resumeClock(db: Firestore, m: Match): Promise<void> {
+  if (!m.pausedAt) return;
+  const gap = Math.max(0, Date.now() - m.pausedAt.getTime());
+  const phase = matchClock(m).phase;
+  const { start, firstEnd, secondStart } = clockTimes(m);
+  const patch: Record<string, Timestamp | FieldValue | null> = { pausedAt: null, updatedAt: serverTimestamp() };
+  if (phase === 'first') {
+    patch.actualKickoffAt = Timestamp.fromMillis(start + gap);
+    if (m.firstHalfEndAt) patch.firstHalfEndAt = Timestamp.fromMillis(firstEnd + gap);
+    if (m.secondHalfStartAt) patch.secondHalfStartAt = Timestamp.fromMillis(secondStart + gap);
+  } else if (phase === 'break') {
+    patch.firstHalfEndAt = Timestamp.fromMillis(firstEnd);
+    patch.secondHalfStartAt = Timestamp.fromMillis(secondStart + gap);
+  } else if (phase === 'second') {
+    patch.firstHalfEndAt = Timestamp.fromMillis(firstEnd);
+    patch.secondHalfStartAt = Timestamp.fromMillis(secondStart + gap);
+  }
+  await updateDoc(doc(db, 'matches', m.id), patch);
 }
 
 export async function setMatchStatus(db: Firestore, id: string, status: MatchStatus): Promise<void> {

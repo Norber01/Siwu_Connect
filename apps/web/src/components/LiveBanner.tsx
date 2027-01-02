@@ -50,7 +50,7 @@ export function LiveBanner() {
             {m.homeScore} – {m.awayScore}
           </span>
           <span className="min-w-0 truncate font-semibold">{m.away.name}</span>
-          <span className="shrink-0 text-xs font-bold text-gold-400">{clock.phase === 'break' ? 'HT' : clock.label}</span>
+          <span className="shrink-0 text-xs font-bold text-gold-400">{clock.phase === 'break' ? 'HT' : clock.paused ? `⏸ ${clock.label}` : clock.label}</span>
           {live.length > 1 && <span className="shrink-0 text-xs text-white/70">+{live.length - 1}</span>}
         </Link>
         <button

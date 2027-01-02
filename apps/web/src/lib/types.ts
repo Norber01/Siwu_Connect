@@ -256,6 +256,10 @@ export interface Match {
   breakMinutes: number;
   actualKickoffAt: Date | null;
   secondHalfStartAt: Date | null;
+  firstHalfEndAt: Date | null;
+  pausedAt: Date | null;
+  addedFirst: number;
+  addedSecond: number;
   status: 'scheduled' | 'live' | 'halftime' | 'finished' | 'postponed' | 'cancelled';
   homeScore: number;
   awayScore: number;
@@ -348,6 +352,10 @@ export function toMatch(s: DocumentSnapshot): Match {
     breakMinutes: d.breakMinutes ?? 15,
     actualKickoffAt: date(d.actualKickoffAt),
     secondHalfStartAt: date(d.secondHalfStartAt),
+    firstHalfEndAt: date(d.firstHalfEndAt),
+    pausedAt: date(d.pausedAt),
+    addedFirst: d.addedFirst ?? 0,
+    addedSecond: d.addedSecond ?? 0,
     status: d.status,
     homeScore: d.homeScore ?? 0,
     awayScore: d.awayScore ?? 0,

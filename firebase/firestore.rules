@@ -671,7 +671,12 @@ service cloud.firestore {
         && m.durationMinutes is int && m.durationMinutes >= 10 && m.durationMinutes <= 150
         && m.breakMinutes is int && m.breakMinutes >= 0 && m.breakMinutes <= 60
         && (m.actualKickoffAt == null || m.actualKickoffAt is timestamp)
-        && (m.secondHalfStartAt == null || m.secondHalfStartAt is timestamp);
+        && (m.secondHalfStartAt == null || m.secondHalfStartAt is timestamp)
+        // Clock corrections by the reporter (missing on older matches).
+        && (m.get('firstHalfEndAt', null) == null || m.firstHalfEndAt is timestamp)
+        && (m.get('pausedAt', null) == null || m.pausedAt is timestamp)
+        && m.get('addedFirst', 0) is int && m.get('addedFirst', 0) >= 0 && m.get('addedFirst', 0) <= 30
+        && m.get('addedSecond', 0) is int && m.get('addedSecond', 0) >= 0 && m.get('addedSecond', 0) <= 30;
     }
     function votingOpen(m) { return m.status in ['scheduled', 'live', 'halftime']; }
     function voteCountersOk(before, after, pick) {
@@ -696,7 +701,7 @@ service cloud.firestore {
         (canReportMatch(resource.data) && canReportMatch(d())
           && changed().hasOnly(['competition', 'home', 'away', 'venue', 'kickoffAt', 'durationMinutes', 'breakMinutes',
                                 'actualKickoffAt', 'secondHalfStartAt', 'status', 'homeScore', 'awayScore',
-                                'minute', 'updatedAt'])
+                                'minute', 'firstHalfEndAt', 'pausedAt', 'addedFirst', 'addedSecond', 'updatedAt'])
           && validMatch(d()) && d().updatedAt == request.time)
         || (signedIn() && votingOpen(resource.data)
           && changed().hasOnly(['votesHome', 'votesDraw', 'votesAway'])

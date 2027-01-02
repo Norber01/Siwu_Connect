@@ -281,6 +281,33 @@ test('events, marketplace, sports, notifications and feedback', async ({ page })
   await expect(page.getByText('Match added to the Sports Centre.')).toBeVisible();
   await expect(page.getByText(/⏱ [23]:\d\d/)).toBeVisible();
   await expect(page.getByText('20 min, 5-min break')).toBeVisible();
+  // The reporter corrects the clock: pause and resume, added time, early half time, a longer break, a late kick-off.
+  await page.getByRole('button', { name: '⏸ Pause clock' }).click();
+  await expect(page.getByText(/The clock is paused for everyone at [23]:\d\d/)).toBeVisible();
+  await expect(page.getByText(/⏸ [23]:\d\d · paused/)).toBeVisible();
+  await page.getByRole('button', { name: '▶ Resume clock' }).click();
+  await expect(page.getByText('The clock is running again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Added time, 1st half: 1 more' }).click();
+  await expect(page.getByText('Added time: 1 min.')).toBeVisible();
+  await page.getByRole('button', { name: '⏹ End 1st half now' }).click();
+  await expect(page.getByText(/Half time · 2nd half in [45]:\d\d/)).toBeVisible();
+  await page.getByRole('button', { name: 'Half-time break: 5 more' }).click();
+  await expect(page.getByText(/Half time · 2nd half in (9|10):\d\d/)).toBeVisible();
+  await page.getByRole('button', { name: '▶ Start 2nd half now' }).click();
+  await expect(page.getByText(/⏱ 10:0\d/)).toBeVisible();
+  // Kick-off really happened 7 minutes ago: set it and the clock counts from then.
+  await page.getByRole('button', { name: 'End match' }).waitFor();
+  await page.goto('/sports/new');
+  await page.getByLabel('Competition').fill(`Late kick-off ${tag}`);
+  const planned = new Date(Date.now() + 60 * 60_000);
+  await page.getByLabel('Kick-off (date and time)').fill(new Date(planned.getTime() - planned.getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
+  await page.getByRole('button', { name: 'Add match' }).click();
+  await expect(page.getByText('Match added to the Sports Centre.')).toBeVisible();
+  const real = new Date(Date.now() - 7 * 60_000);
+  await page.getByLabel('Kick-off was at').fill(`${String(real.getHours()).padStart(2, '0')}:${String(real.getMinutes()).padStart(2, '0')}`);
+  await page.getByRole('button', { name: 'Set time' }).click();
+  await expect(page.getByText(/Clock now counts from/)).toBeVisible();
+  await expect(page.getByText(/⏱ [67]:\d\d/)).toBeVisible();
 
   // Siwu word of the day: added by an admin, shown on the home feed.
   await page.goto('/admin/words');

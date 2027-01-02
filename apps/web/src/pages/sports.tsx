@@ -27,6 +27,13 @@ import {
   deleteMatchUpdate,
   setMatchScore,
   setMatchStatus,
+  endFirstHalfNow,
+  pauseClock,
+  resumeClock,
+  setAddedTime,
+  setBreakMinutes,
+  setKickoffTime,
+  setSecondHalfTime,
   startMatchNow,
   startSecondHalfNow,
   voteOnMatch,
@@ -253,7 +260,7 @@ function StatusBadge({ clock }: { clock: Clock }) {
   if (clock.phase === 'first' || clock.phase === 'second' || clock.phase === 'break')
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white">
-        <span className={`h-1.5 w-1.5 rounded-full bg-white ${clock.phase === 'break' ? '' : 'animate-pulse'}`} />
+        <span className={`h-1.5 w-1.5 rounded-full bg-white ${clock.phase === 'break' || clock.paused ? '' : 'animate-pulse'}`} />
         {clock.phase === 'break' ? 'HT' : 'LIVE'}
       </span>
     );
@@ -266,7 +273,9 @@ function StatusBadge({ clock }: { clock: Clock }) {
 
 /** "32:15", "HT · 2nd half in 3:12", "FT"... */
 function ClockText({ clock, fallback }: { clock: Clock; fallback: string }) {
+  if (clock.paused && clock.phase !== 'break') return <>⏸ {clock.display} · paused</>;
   if (clock.phase === 'first' || clock.phase === 'second') return <>⏱ {clock.display}</>;
+  if (clock.phase === 'break' && clock.paused) return <>Half time · paused</>;
   if (clock.phase === 'break') {
     const r = Math.ceil(clock.breakRemaining ?? 0);
     return <>Half time · 2nd half in {Math.floor(r / 60)}:{String(r % 60).padStart(2, '0')}</>;
@@ -518,6 +527,55 @@ export function MatchDetailPage() {
   );
 }
 
+const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** A number with − and + buttons (added time, break length). */
+function Stepper({ label, value, max, unit, step = 1, hint, busy, onChange }: { label: string; value: number; max: number; unit: string; step?: number; hint?: string; busy: boolean; onChange: (v: number) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="min-w-[9rem] text-sm font-semibold text-gray-800">{label}</span>
+      <Button small variant="secondary" aria-label={`${label}: ${step} less`} disabled={busy || value <= 0} onClick={() => onChange(Math.max(0, value - step))}>
+        −
+      </Button>
+      <span className="min-w-[4rem] text-center text-lg font-black tabular-nums" aria-live="polite">
+        {value} {unit}
+      </span>
+      <Button small variant="secondary" aria-label={`${label}: ${step} more`} disabled={busy || value >= max} onClick={() => onChange(Math.min(max, value + step))}>
+        +
+      </Button>
+      {hint && <span className="text-xs text-gray-600">{hint}</span>}
+    </div>
+  );
+}
+
+/** "Kick-off was at 17:05": a time today (or yesterday, if that time hasn't come yet by more than an hour). */
+function TimeSetter({ label, hint, busy, onSet }: { label: string; hint?: string; busy: boolean; onSet: (at: Date) => void }) {
+  const now = new Date();
+  const [value, setValue] = useState(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+  const set = () => {
+    const [h, min] = value.split(':').map(Number);
+    if (h === undefined || min === undefined || Number.isNaN(h) || Number.isNaN(min)) return;
+    const at = new Date();
+    at.setHours(h, min, 0, 0);
+    if (at.getTime() - Date.now() > 60 * 60_000) at.setDate(at.getDate() - 1);
+    onSet(at);
+  };
+  return (
+    <div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm font-semibold text-gray-800">
+          {label}
+          <input type="time" value={value} onChange={(e) => setValue(e.target.value)} className="ml-2 rounded-lg border border-sand-200 bg-white px-2 py-1.5 text-base tabular-nums" />
+        </label>
+        <Button small variant="secondary" busy={busy} onClick={set}>
+          Set time
+        </Button>
+      </div>
+      {hint && <p className="mt-1 text-xs text-gray-600">{hint}</p>}
+    </div>
+  );
+}
+
 function ReporterPanel({ match: m, clock }: { match: Match; clock: Clock }) {
   const { user } = useMe();
   const toast = useToast();
@@ -592,29 +650,91 @@ function ReporterPanel({ match: m, clock }: { match: Match; clock: Clock }) {
         <p className="font-semibold text-gray-900">⏱️ The clock runs by itself</p>
         <p className="mt-0.5 text-gray-600">
           {m.durationMinutes} minutes ({m.durationMinutes / 2} each half) with a {m.breakMinutes}-minute break. It starts at kick-off, pauses at
-          half time and resumes for the second half. Use the buttons only if the real game is early or late.
+          half time and resumes for the second half. If the real game is different (late kick-off, a stoppage, added time, a longer
+          break), correct it below and everyone's clock follows.
         </p>
         {!finished && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(clock.phase === 'scheduled' || clock.phase === 'postponed') && (
-              <Button small busy={busy === 'start'} onClick={() => act('start', () => startMatchNow(db, m.id), 'Kick-off! The clock is running.')}>
-                ▶ Start match now
-              </Button>
+          <div className="mt-3 space-y-3">
+            {clock.paused && (
+              <p role="status" className="rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-900">
+                ⏸ The clock is paused for everyone at {clock.display}.
+              </p>
             )}
-            {(clock.phase === 'first' || clock.phase === 'break') && (
-              <Button small busy={busy === 'second'} onClick={() => act('second', () => startSecondHalfNow(db, m.id), 'Second half started.')}>
-                ▶ Start 2nd half now
-              </Button>
+            <div className="flex flex-wrap gap-2">
+              {(clock.phase === 'scheduled' || clock.phase === 'postponed') && (
+                <Button small busy={busy === 'start'} onClick={() => act('start', () => startMatchNow(db, m.id), 'Kick-off! The clock is running.')}>
+                  ▶ Start match now
+                </Button>
+              )}
+              {(clock.phase === 'first' || clock.phase === 'second' || clock.phase === 'break') &&
+                (clock.paused ? (
+                  <Button small busy={busy === 'resume'} onClick={() => act('resume', () => resumeClock(db, m), 'The clock is running again.')}>
+                    ▶ Resume clock
+                  </Button>
+                ) : (
+                  <Button small variant="secondary" busy={busy === 'pause'} onClick={() => act('pause', () => pauseClock(db, m.id), 'Clock paused.')}>
+                    ⏸ Pause clock
+                  </Button>
+                ))}
+              {clock.phase === 'first' && (
+                <Button small variant="secondary" busy={busy === 'ht'} onClick={() => act('ht', () => endFirstHalfNow(db, m.id), 'Half time. The break has started.')}>
+                  ⏹ End 1st half now
+                </Button>
+              )}
+              {(clock.phase === 'first' || clock.phase === 'break') && (
+                <Button small busy={busy === 'second'} onClick={() => act('second', () => startSecondHalfNow(db, m), 'Second half started.')}>
+                  ▶ Start 2nd half now
+                </Button>
+              )}
+              {clock.phase !== 'scheduled' && clock.phase !== 'postponed' && (
+                <Button small variant={clock.phase === 'ended' ? 'primary' : 'secondary'} onClick={() => setConfirmEnd(true)}>
+                  ■ {clock.phase === 'ended' ? 'Confirm full time' : 'End match'}
+                </Button>
+              )}
+              {clock.phase === 'scheduled' && (
+                <Button small variant="ghost" busy={busy === 'postpone'} onClick={() => act('postpone', () => setMatchStatus(db, m.id, 'postponed'), 'Match postponed.')}>
+                  Postpone
+                </Button>
+              )}
+            </div>
+
+            {(clock.phase === 'first' || (clock.phase === 'second' || clock.phase === 'ended')) && (
+              <Stepper
+                label={clock.phase === 'first' ? 'Added time, 1st half' : 'Added time, 2nd half'}
+                value={clock.phase === 'first' ? m.addedFirst : m.addedSecond}
+                max={30}
+                unit="min"
+                busy={busy === 'added'}
+                onChange={(v) => act('added', () => setAddedTime(db, m.id, clock.phase === 'first' ? 'first' : 'second', v), `Added time: ${v} min.`)}
+              />
             )}
-            {clock.phase !== 'scheduled' && clock.phase !== 'postponed' && (
-              <Button small variant={clock.phase === 'ended' ? 'primary' : 'secondary'} onClick={() => setConfirmEnd(true)}>
-                ■ {clock.phase === 'ended' ? 'Confirm full time' : 'End match'}
-              </Button>
+            {clock.phase === 'break' && (
+              <Stepper
+                label="Half-time break"
+                value={m.breakMinutes}
+                max={60}
+                unit="min"
+                step={5}
+                hint={clock.breakRemaining !== null ? `2nd half in ${Math.floor(clock.breakRemaining / 60)}:${String(Math.floor(clock.breakRemaining % 60)).padStart(2, '0')}` : undefined}
+                busy={busy === 'break'}
+                onChange={(v) => act('break', () => setBreakMinutes(db, m.id, v), `Break: ${v} minutes.`)}
+              />
             )}
-            {clock.phase === 'scheduled' && (
-              <Button small variant="ghost" busy={busy === 'postpone'} onClick={() => act('postpone', () => setMatchStatus(db, m.id, 'postponed'), 'Match postponed.')}>
-                Postpone
-              </Button>
+
+            {(clock.phase === 'scheduled' || clock.phase === 'postponed' || clock.phase === 'first') && (
+              <TimeSetter
+                label="Kick-off was at"
+                hint="If the game started at a different time, enter the real time and the clock counts from it."
+                busy={busy === 'kickoff'}
+                onSet={(at) => act('kickoff', () => setKickoffTime(db, m, at), `Clock now counts from ${fmtTime(at)}.`)}
+              />
+            )}
+            {(clock.phase === 'second' || clock.phase === 'ended') && (
+              <TimeSetter
+                label="2nd half started at"
+                busy={busy === 'secondAt'}
+                onSet={(at) => act('secondAt', () => setSecondHalfTime(db, m, at), `2nd half now counts from ${fmtTime(at)}.`)}
+              />
             )}
           </div>
         )}

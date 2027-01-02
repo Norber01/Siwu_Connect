@@ -5,6 +5,10 @@ import type { Match } from './types';
 const m = (home: string, away: string, hs: number, as: number, status: Match['status'] = 'finished'): Match => ({
   id: `${home}-${away}`,
   competition: 'Cup',
+  firstHalfEndAt: null,
+  pausedAt: null,
+  addedFirst: 0,
+  addedSecond: 0,
   home: { name: home, townId: null },
   away: { name: away, townId: null },
   venue: '',

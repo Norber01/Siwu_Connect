@@ -33,6 +33,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as ops from '../../apps/web/src/lib/ops';
+import { toMatch } from '../../apps/web/src/lib/types';
 
 let env: RulesTestEnvironment;
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
@@ -841,9 +842,31 @@ describe('sports centre', () => {
     const data = (await getDoc(doc(db('alice'), 'matches', id))).data()!;
     expect([data.homeScore, data.status, data.minute]).toEqual([1, 'live', 32]);
     await assertFails(updateDoc(doc(db('alice'), 'matches', id), { homeScore: 5 }));
-    await assertSucceeds(ops.startSecondHalfNow(db('rep'), id));
+    const full = async () => toMatch(await getDoc(doc(db('rep'), 'matches', id)));
+    await assertSucceeds(ops.startSecondHalfNow(db('rep'), await full()));
     await assertFails(ops.startMatchNow(db('alice'), id));
     await assertFails(updateDoc(doc(db('rep'), 'matches', id), { breakMinutes: 500 }));
+  });
+
+  it('reporters correct the clock: kick-off time, pause and resume, half time, added time, break length', async () => {
+    const id = await ops.createMatch(db('rep'), 'rep', match());
+    const full = async () => toMatch(await getDoc(doc(db('rep'), 'matches', id)));
+    await assertSucceeds(ops.setKickoffTime(db('rep'), await full(), new Date(Date.now() - 5 * 60_000)));
+    await assertSucceeds(ops.pauseClock(db('rep'), id));
+    expect((await full()).pausedAt).not.toBeNull();
+    await assertSucceeds(ops.resumeClock(db('rep'), await full()));
+    expect((await full()).pausedAt).toBeNull();
+    await assertSucceeds(ops.setAddedTime(db('rep'), id, 'first', 3));
+    await assertSucceeds(ops.endFirstHalfNow(db('rep'), id));
+    await assertSucceeds(ops.setBreakMinutes(db('rep'), id, 20));
+    await assertSucceeds(ops.setSecondHalfTime(db('rep'), await full(), new Date()));
+    await assertSucceeds(ops.setAddedTime(db('rep'), id, 'second', 4));
+    const m = await full();
+    expect([m.addedFirst, m.addedSecond, m.breakMinutes, m.firstHalfEndAt !== null]).toEqual([3, 4, 20, true]);
+    // Members can't touch the clock; silly values are refused.
+    await assertFails(ops.pauseClock(db('alice'), id));
+    await assertFails(updateDoc(doc(db('rep'), 'matches', id), { addedFirst: 31, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db('rep'), 'matches', id), { pausedAt: 'soon', updatedAt: serverTimestamp() }));
   });
 
   it('one vote per member, only while voting is open', async () => {
